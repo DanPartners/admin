@@ -2,7 +2,7 @@
 
 Dan's own admin panel (DAN-46). Private: only Dan uses it, and only two Google accounts can sign in: `admin@slashie.app` and `slashie.ltd@gmail.com`. The list lives in the cloud's settings (`DAN_ADMIN_EMAILS`), and the cloud checks every sign-in itself. Nothing in this app decides who is let in.
 
-It talks to the [Dan cloud](https://github.com/DanPartners/cloud)'s admin API (`POST /graphql` on the cloud's own address, `api.dan.partners`; see the cloud README, "Dan's admin API", and the wiki note Cloud-GraphQL-API).
+It talks to the [Dan cloud](https://github.com/DanPartners/cloud)'s admin API (`POST /graphql` on the cloud's own address, `https://cloud.dan.partners`; see the cloud README, "The one API", and the wiki note Cloud-GraphQL-API).
 
 ## What it shows and does
 
@@ -33,7 +33,7 @@ It runs on port 3010.
 
 | Variable | Meaning |
 | --- | --- |
-| `NEXT_PUBLIC_DAN_API_URL` | The Dan cloud (`https://api.dan.partners` in production). |
+| `NEXT_PUBLIC_DAN_API_URL` | The Dan cloud (`https://cloud.dan.partners` in production). |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Dan's Google OAuth client id (web). Public, not a secret; the cloud must have the same one in `DAN_GOOGLE_CLIENT_ID`. |
 | `NEXT_PUBLIC_DAN_STAND_IN_GOOGLE` | Local runs and tests only: the stand-in for Google (`e2e/stand-ins/google.mjs`). Ignored in a production build. |
 
