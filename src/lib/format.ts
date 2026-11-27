@@ -1,0 +1,98 @@
+import type { Deal, Shop } from "./api";
+
+const LONDON = "Europe/London";
+
+/** "27 Nov 2026, 14:02", in London time. */
+export function when(iso: string | null | undefined): string {
+  if (!iso) return "-";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: LONDON }).format(date);
+}
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago". */
+export function ago(iso: string | null | undefined, now: number = Date.now()): string {
+  if (!iso) return "never";
+  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (Number.isNaN(seconds)) return "never";
+  if (seconds < 60) return "just now";
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)} h ago`;
+  const days = Math.floor(seconds / 86_400);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+export function money(pence: number): string {
+  return pence < 100 && pence > 0 ? `${pence}p` : `£${(pence / 100).toFixed(2)}`;
+}
+
+/** "0.5% + 10p, at most £1.00; 100 free card orders a month for 6 months". */
+export function dealText(deal: Deal | null | undefined): string {
+  if (!deal) return "-";
+  const percent = (deal.percentBp / 100).toFixed(2).replace(/\.?0+$/, "");
+  const parts = [`${percent}%${deal.fixedPence > 0 ? ` + ${money(deal.fixedPence)}` : ""}, at most ${money(deal.capPence)}`];
+  if (deal.freeCardOrders > 0) parts.push(`first ${deal.freeCardOrders} card orders free`);
+  if (deal.offerOrdersPerMonth > 0) parts.push(`${deal.offerOrdersPerMonth} free card orders a month for ${deal.offerMonths} months`);
+  return parts.join("; ");
+}
+
+/** "0.5" to 50 basis points; null when not a percent from 0 to 20 with at most two decimals. */
+export function basisPoints(text: string): number | null {
+  const match = text.trim().replace(/%$/, "").match(/^(\d{1,2})(?:\.(\d{1,2}))?$/);
+  if (!match) return null;
+  const bp = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return bp <= 2000 ? bp : null;
+}
+
+/** "0.10" or "£1" to pence; null when not an amount from £0 to £50. */
+export function pence(text: string): number | null {
+  const match = text.trim().replace(/^£/, "").match(/^(\d{1,2})(?:\.(\d{1,2}))?$/);
+  if (!match) return null;
+  const value = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
+  return value <= 5000 ? value : null;
+}
+
+/** What a shop's shop server is, in a few words. */
+export function shopServerWords(shop: Shop): string {
+  const server = shop.shopServer;
+  switch (server.state) {
+    case "own_machine":
+      return "Own machine (before DAN-34)";
+    case "on":
+      return server.withoutPayment ? "On (without payment)" : "On";
+    case "withdrawn":
+      return "Withdrawn";
+    default:
+      return "None";
+  }
+}
+
+export const PURCHASE_WORDS: Record<Shop["shopServer"]["purchase"], string> = {
+  none: "Not bought",
+  checkout: "At checkout, not paid",
+  paid: "Paid",
+  payment_failed: "Payment failed",
+  cancelling: "Cancelled, ending",
+  ended: "Ended",
+};
+
+export const ACTION_WORDS: Record<string, string> = {
+  signed_in: "Signed in",
+  invited: "Invited",
+  reset_link: "Made a reset link",
+  activated_shop_server: "Switched the shop server on",
+  deactivated_shop_server: "Withdrew the shop server",
+  rotated_key: "Issued a new key",
+  set_deal: "Set a deal",
+  closed_shop: "Closed the shop",
+  reopened_shop: "Reopened the shop",
+  published_terms: "Published terms",
+};
+
+export function statusTone(shop: Shop): string {
+  return shop.status === "open" ? "good" : shop.status === "closed" ? "bad" : "quiet";
+}
+
+export function purchaseTone(purchase: Shop["shopServer"]["purchase"]): string {
+  return purchase === "paid" ? "good" : purchase === "payment_failed" ? "bad" : purchase === "cancelling" ? "warn" : "quiet";
+}

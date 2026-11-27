@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/* The Dan palette and type, as in the dashboard (its default preset). Admin has no themes. */
+@theme inline {
+  --color-paper: #f5eedc;
+  --color-paper-raised: #faf7ee;
+  --color-paper-deep: #dfd9c8;
+  --color-ink: #1b1916;
+  --color-ink-soft: #656159;
+  --color-accent: #b83a2e;
+  --color-accent-deep: #902d24;
+  --color-on-accent: #ffffff;
+  --color-rule: #1b191629;
+  --color-ok: #2f6b3a;
+  --color-warn: #8a5a00;
+
+  --font-display: var(--font-plex-sans), "Helvetica Neue", Arial, sans-serif;
+  --font-body: var(--font-plex-sans), "Helvetica Neue", Arial, sans-serif;
+  --font-wordmark: var(--font-bodoni), "Didot", "Bodoni MT", "Times New Roman", serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+html {
+  color-scheme: light;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-body);
+  min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+dialog::backdrop {
+  background: rgb(27 25 22 / 0.55);
+}

@@ -1,0 +1,130 @@
+/**
+ * Dan's admin API on the cloud (DAN-46): one GraphQL endpoint at
+ * NEXT_PUBLIC_DAN_API_URL/graphql. Every call but signInAdmin carries the
+ * admin's token; the cloud checks every rule.
+ */
+export const API_URL = (process.env.NEXT_PUBLIC_DAN_API_URL ?? "http://localhost:2290").replace(/\/+$/, "");
+
+export class AdminError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type Answer<T> = { data?: T | null; errors?: { message: string; extensions?: { code?: string } }[] };
+
+/** The first error of an answer, as an AdminError, or the data. */
+export function unwrap<T>(answer: Answer<T> | null): T {
+  const first = answer?.errors?.[0];
+  if (first) throw new AdminError(first.extensions?.code ?? "error", first.message);
+  if (!answer?.data) throw new AdminError("bad_answer", "The Dan cloud answered in a way the admin app could not read.");
+  return answer.data;
+}
+
+export async function gql<T>(query: string, variables: Record<string, unknown> = {}, token?: string | null, fetchImpl: typeof fetch = fetch): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetchImpl(`${API_URL}/graphql`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ query, variables }),
+      cache: "no-store",
+      credentials: "omit",
+    });
+  } catch {
+    throw new AdminError("unreachable", "The Dan cloud could not be reached.");
+  }
+  const answer = (await response.json().catch(() => null)) as Answer<T> | null;
+  return unwrap(answer);
+}
+
+// ---------------------------------------------------------------- types
+
+export type Service = { name: string; state: "ok" | "off" | "down"; detail: string };
+export type Overview = {
+  services: Service[];
+  counts: { shops: number; openShops: number; shopServersOn: number; paymentsFailed: number; waitingToJoin: number };
+};
+export type Deal = { percentBp: number; fixedPence: number; capPence: number; freeCardOrders: number; offerOrdersPerMonth: number; offerMonths: number };
+export type Shop = {
+  id: string;
+  name: string;
+  addressName: string | null;
+  status: "open" | "closed" | "demo";
+  home: "cloud" | "shop_machine" | "demo";
+  ownerEmail: string | null;
+  createdAt: string;
+  domains: string[];
+  ordersToday: number;
+  cards: { stripeConnected: boolean; stripeReady: boolean; termsAccepted: string | null; acceptedDeal: Deal | null; ownDeal: Deal | null };
+  shopServer: {
+    state: "none" | "on" | "withdrawn" | "own_machine";
+    activatedAt: string | null;
+    withoutPayment: boolean;
+    machineSeenAt: string | null;
+    purchase: "none" | "checkout" | "paid" | "payment_failed" | "cancelling" | "ended";
+    purchaseEndsAt: string | null;
+  };
+};
+export type Order = { number: number; createdAt: string; status: string; source: string; fulfilment: string; totalPence: number; payment: string };
+export type WaitingEntry = { email: string; askedAt: string; invitedAt: string | null; shopId: string | null };
+export type Terms = { version: string; publishedAt: string; text: string };
+export type Activity = { at: string; email: string; action: string; shop: string | null; detail: string };
+export type Session = { token: string; email: string; endsAt: string };
+
+const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
+export const SHOP = `id name addressName status home ownerEmail createdAt domains ordersToday
+  cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } }
+  shopServer { state activatedAt withoutPayment machineSeenAt purchase purchaseEndsAt }`;
+
+// ---------------------------------------------------------------- calls
+
+export const signInAdmin = (googleIdToken: string) =>
+  gql<{ signInAdmin: Session }>("mutation($t: String!) { signInAdmin(googleIdToken: $t) { token email endsAt } }", { t: googleIdToken }).then((d) => d.signInAdmin);
+
+export const signOut = (token: string) => gql<{ signOut: boolean }>("mutation { signOut }", {}, token).catch(() => undefined);
+
+export const getOverview = (token: string) =>
+  gql<{ overview: Overview }>("{ overview { services { name state detail } counts { shops openShops shopServersOn paymentsFailed waitingToJoin } } }", {}, token).then((d) => d.overview);
+
+export const getShops = (token: string) => gql<{ shops: Shop[] }>(`{ shops { ${SHOP} } }`, {}, token).then((d) => d.shops);
+
+export const getShop = (token: string, id: string) =>
+  gql<{ shop: Shop; recentOrders: Order[] }>(
+    `query($id: String!) { shop(id: $id) { ${SHOP} } recentOrders(shop: $id, limit: 20) { number createdAt status source fulfilment totalPence payment } }`,
+    { id },
+    token,
+  );
+
+export const getWaitlist = (token: string) =>
+  gql<{ waitlist: WaitingEntry[] }>("{ waitlist { email askedAt invitedAt shopId } }", {}, token).then((d) => d.waitlist);
+
+export const getTerms = (token: string) => gql<{ terms: Terms | null }>("{ terms { version publishedAt text } }", {}, token).then((d) => d.terms);
+
+export const getActivity = (token: string) =>
+  gql<{ activity: Activity[] }>("{ activity(limit: 200) { at email action shop detail } }", {}, token).then((d) => d.activity);
+
+export type LinkResult = { link: string; email: string };
+export type KeyResult = { key: string | null; message: string };
+
+export const invite = (token: string, email: string) =>
+  gql<{ invite: LinkResult }>("mutation($e: String!) { invite(email: $e) { link email } }", { e: email }, token).then((d) => d.invite);
+export const resetLink = (token: string, shop: string) =>
+  gql<{ resetLink: LinkResult }>("mutation($s: String!) { resetLink(shop: $s) { link email } }", { s: shop }, token).then((d) => d.resetLink);
+export const activate = (token: string, shop: string, withoutPayment: boolean) =>
+  gql<{ activateShopServer: KeyResult }>("mutation($s: String!, $w: Boolean!) { activateShopServer(shop: $s, withoutPayment: $w) { key message } }", { s: shop, w: withoutPayment }, token).then(
+    (d) => d.activateShopServer,
+  );
+export const deactivate = (token: string, shop: string) =>
+  gql<{ deactivateShopServer: boolean }>("mutation($s: String!) { deactivateShopServer(shop: $s) }", { s: shop }, token);
+export const rotateKey = (token: string, shop: string) =>
+  gql<{ rotateKey: KeyResult }>("mutation($s: String!) { rotateKey(shop: $s) { key message } }", { s: shop }, token).then((d) => d.rotateKey);
+export const setDeal = (token: string, shop: string, deal: Deal) =>
+  gql<{ setDeal: Deal }>(`mutation($s: String!, $d: DealInput!) { setDeal(shop: $s, deal: $d) { ${DEAL} } }`, { s: shop, d: deal }, token).then((d) => d.setDeal);
+export const closeShop = (token: string, shop: string) => gql<{ closeShop: boolean }>("mutation($s: String!) { closeShop(shop: $s) }", { s: shop }, token);
+export const reopenShop = (token: string, shop: string) => gql<{ reopenShop: boolean }>("mutation($s: String!) { reopenShop(shop: $s) }", { s: shop }, token);
+export const publishTerms = (token: string, version: string, text: string) =>
+  gql<{ publishTerms: Terms }>("mutation($v: String!, $t: String!) { publishTerms(version: $v, text: $t) { version publishedAt text } }", { v: version, t: text }, token).then((d) => d.publishTerms);

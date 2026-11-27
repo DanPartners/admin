@@ -1,0 +1,94 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Dan's admin panel (DAN-46), against a real Dan cloud and the stand-in for
+ * Google. Opt in with DAN_E2E_ADMIN=1 and a cloud started with
+ * DAN_GOOGLE_CLIENT_ID=dan-admin-e2e.apps.googleusercontent.com,
+ * DAN_ADMIN_EMAILS=admin@slashie.app,slashie.ltd@gmail.com,
+ * DAN_ADMIN_ORIGINS=http://localhost:3010 and
+ * DAN_GOOGLE_CERTS_URL=http://127.0.0.1:9140/certs (see README).
+ */
+const on = Boolean(process.env.DAN_E2E_ADMIN);
+const cloud = process.env.DAN_E2E_CLOUD ?? "http://localhost:2290";
+const dashboard = process.env.DAN_E2E_DASHBOARD_ORIGIN ?? "http://localhost:3000";
+
+async function signIn(page: Page, email: string) {
+  await page.goto("/");
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  const form = page.getByTestId("stand-in-sign-in");
+  await form.getByLabel("Email").fill(email);
+  await form.getByRole("button", { name: "Sign in with the stand-in" }).click();
+}
+
+test("only the admin accounts sign in; Dan invites, switches a shop server on and off, sets a deal, and it is all recorded", async ({ page, request }) => {
+  test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // Another Google account is refused by the cloud.
+  await signIn(page, "someone@gmail.com");
+  await expect(page.getByTestId("problem")).toHaveText("That Google account cannot sign in to Dan's admin.");
+
+  // Dan's account: the overview.
+  await signIn(page, "admin@slashie.app");
+  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.locator('[data-testid="service"][data-service="Database"]')).toContainText("ok");
+  await expect(page.locator('[data-testid="count"][data-count="Shops"]')).toBeVisible();
+
+  // Invite someone; join with the link, as they would.
+  const stamp = Date.now().toString(36);
+  const email = `admin-e2e-${stamp}@e2e.example`;
+  await page.getByRole("link", { name: "Waiting list" }).click();
+  await page.getByTestId("invite-email").fill(email);
+  await page.getByTestId("invite-new").click();
+  await page.getByTestId("invite-new-confirm").click();
+  const link = await page.getByTestId("shown-value").inputValue();
+  expect(link).toMatch(/\/join#[0-9a-f]{64}$/);
+  await page.getByRole("button", { name: "Done" }).click();
+  const joined = await request.post(`${cloud}/v1/join`, {
+    headers: { origin: dashboard },
+    data: { invite: link.split("#")[1], ownerName: "Pat", password: "three small words", shopName: `Admin Test ${stamp}`, addressName: `admin-test-${stamp}`, template: "restaurant" },
+  });
+  expect(joined.ok(), await joined.text()).toBeTruthy();
+
+  // The new shop, in the list and on its page.
+  await page.getByRole("link", { name: "Shops" }).click();
+  await page.getByTestId("shop-search").fill(`admin-test-${stamp}`);
+  const row = page.getByTestId("shop-row");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(email);
+  await row.getByRole("link").click();
+  await expect(page.getByRole("heading", { name: `Admin Test ${stamp}` })).toBeVisible();
+  await expect(page.getByTestId("shop-server-state")).toHaveText("None");
+  // Not bought: switching on needs "without payment".
+  await expect(page.getByTestId("activate")).toBeDisabled();
+  await page.getByTestId("activate-free").click();
+  await page.getByTestId("activate-free-confirm").click();
+  await expect(page.getByTestId("shown-value")).toHaveValue(/^dan_[0-9a-f]{16}_[0-9a-f]+$/);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("shop-server-state")).toHaveText("On (without payment)");
+  await page.getByTestId("deactivate").click();
+  await page.getByTestId("deactivate-confirm").click();
+  await expect(page.getByTestId("shop-server-state")).toHaveText("Withdrawn");
+
+  // Its own deal.
+  await page.getByText("Give this shop its own deal").click();
+  await page.locator('input[name="percent"]').fill("0.4");
+  await page.locator('input[name="fixed"]').fill("0.10");
+  await page.locator('input[name="cap"]').fill("1.00");
+  await page.getByTestId("set-deal").click();
+  await page.getByTestId("set-deal-confirm").click();
+  await expect(page.getByTestId("cards")).toContainText("0.4% + 10p, at most £1.00");
+
+  // Everything is on the activity log, with who did it.
+  await page.getByRole("link", { name: "Activity" }).click();
+  for (const action of ["invited", "activated_shop_server", "deactivated_shop_server", "set_deal", "signed_in"]) {
+    await expect(page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).first()).toContainText("admin@slashie.app");
+  }
+
+  // Signing out ends it.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByTestId("stand-in-sign-in")).toBeVisible();
+});

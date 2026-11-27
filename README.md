@@ -1,0 +1,68 @@
+# Dan admin
+
+Dan's own admin panel (DAN-46). Private: only Dan uses it, and only two Google accounts can sign in: `admin@slashie.app` and `slashie.ltd@gmail.com`. The list lives in the cloud's settings (`DAN_ADMIN_EMAILS`), and the cloud checks every sign-in itself. Nothing in this app decides who is let in.
+
+It talks to the [Dan cloud](https://github.com/DanPartners/cloud)'s admin API (`POST /graphql` on the cloud's own address, `api.dan.partners`; see the cloud README, "Dan's admin API", and the wiki note Cloud-GraphQL-API).
+
+## What it shows and does
+
+| Page | What is there |
+| --- | --- |
+| Overview | The platform's services (database, Stripe card payments, Stripe billing, Dan's card fee, Uber Direct, Google sign-in), each ok, off or down, and the counts: shops, open, shop servers on, payments failed, waiting to join. |
+| Shops | Every shop, newest first, with a search: status (open, closed, demo), where it lives, its shop server and when its machine last called, card payments, the shop server purchase, the owner's email, orders today. |
+| A shop | The same in full, and its last 20 orders (read only). Actions: a reset link for the owner, close and reopen, switch the shop server on (or on without payment) and withdraw it, a new key, the shop's own deal. |
+| Waiting list | Who asked to join; invite them, or invite any email. |
+| Terms | The terms in force; publish a new version (pasted or from a file). |
+| Activity | Every sign-in and action, who did it and when. |
+
+Every action says what will happen and asks to confirm. A key or link is shown once, with a copy button. The page refreshes only after you close it, so the key cannot vanish before you copy it. Keys and links are never recorded. Dan can read every shop but changes only Dan's own things, never a shop's menu or orders (decided 27 Nov 2026).
+
+## Run it
+
+Node 22.
+
+```bash
+npm install
+```
+
+```bash
+NEXT_PUBLIC_DAN_API_URL=http://localhost:2290 NEXT_PUBLIC_GOOGLE_CLIENT_ID=<client id> npm run dev
+```
+
+It runs on port 3010.
+
+| Variable | Meaning |
+| --- | --- |
+| `NEXT_PUBLIC_DAN_API_URL` | The Dan cloud (`https://api.dan.partners` in production). |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Dan's Google OAuth client id (web). Public, not a secret; the cloud must have the same one in `DAN_GOOGLE_CLIENT_ID`. |
+| `NEXT_PUBLIC_DAN_STAND_IN_GOOGLE` | Local runs and tests only: the stand-in for Google (`e2e/stand-ins/google.mjs`). Ignored in a production build. |
+
+The sign-in is kept for the browser tab only (sessionStorage) and ends after 12 hours. No secret is ever set here.
+
+## Deploy
+
+A Vercel project from this repo, at `admin.dan.partners`, with the two `NEXT_PUBLIC_` settings above. The Google client and the cloud's settings are in the cloud's DEPLOY.md, step 9a. The app sends `X-Frame-Options: DENY` and tells search engines to stay away.
+
+## Testing
+
+```bash
+npm test
+```
+
+```bash
+npm run lint
+```
+
+The browser test drives the real panel against a real Dan cloud and the stand-in for Google:
+
+```bash
+node e2e/stand-ins/google.mjs
+```
+
+Start the cloud with `DAN_GOOGLE_CLIENT_ID=dan-admin-e2e.apps.googleusercontent.com DAN_ADMIN_EMAILS=admin@slashie.app,slashie.ltd@gmail.com DAN_ADMIN_ORIGINS=http://localhost:3010 DAN_GOOGLE_CERTS_URL=http://127.0.0.1:9140/certs`, then:
+
+```bash
+DAN_E2E_ADMIN=1 npx playwright test
+```
+
+It checks that another Google account is refused, and that Dan can sign in, read the overview, invite someone (who then joins), switch their shop server on without payment and off again, set a deal, and see it all in the activity log.
