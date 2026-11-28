@@ -67,6 +67,19 @@ export function shopServerWords(shop: Shop): string {
   }
 }
 
+/**
+ * A shop machine's version, and whether it is behind (DAN-49): "v0.1.0",
+ * "v0.1.0, update available (v0.2.0)" or "v0.1.0, update required (v0.2.0)".
+ * `tone` is for the pill: bad when it no longer syncs, warn when behind.
+ */
+export function machineVersionWords(server: Shop["shopServer"]): { text: string; tone: "ok" | "warn" | "bad" | "quiet" } {
+  if (!server.machineVersion) return { text: "Not said yet", tone: "quiet" };
+  const current = `v${server.machineVersion}`;
+  if (server.updateRequired) return { text: `${current}, update required (v${server.latestVersion})`, tone: "bad" };
+  if (server.updateAvailable) return { text: `${current}, update available (v${server.latestVersion})`, tone: "warn" };
+  return { text: `${current}, latest`, tone: "ok" };
+}
+
 export const PURCHASE_WORDS: Record<Shop["shopServer"]["purchase"], string> = {
   none: "Not bought",
   checkout: "At checkout, not paid",

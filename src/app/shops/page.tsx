@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { getShops } from "@/lib/api";
-import { ago, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone } from "@/lib/format";
+import { ago, machineVersionWords, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone } from "@/lib/format";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 
@@ -51,7 +51,22 @@ export default function ShopsPage() {
                     <span className="block text-xs text-ink-soft">{shop.home.replace("_", " ")}</span>
                   </td>
                   <td className="p-2">{shopServerWords(shop)}</td>
-                  <td className="p-2 text-xs">{shop.shopServer.state === "on" || shop.shopServer.state === "own_machine" ? ago(shop.shopServer.machineSeenAt) : "-"}</td>
+                  <td className="p-2 text-xs">
+                    {shop.shopServer.state === "on" || shop.shopServer.state === "own_machine" ? (
+                      <>
+                        {ago(shop.shopServer.machineSeenAt)}
+                        {shop.shopServer.updateAvailable || shop.shopServer.updateRequired ? (
+                          <span className="block">
+                            <Pill tone={machineVersionWords(shop.shopServer).tone} testId="machine-update">
+                              {shop.shopServer.updateRequired ? "Update required" : "Update available"}
+                            </Pill>
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      "-"
+                    )}
+                  </td>
                   <td className="p-2 text-xs">{shop.cards.stripeReady ? (shop.cards.termsAccepted ? "On" : "Waiting for terms") : shop.cards.stripeConnected ? "Stripe not finished" : "No Stripe"}</td>
                   <td className="p-2">
                     {shop.shopServer.purchase === "none" ? <span className="text-xs text-ink-soft">-</span> : <Pill tone={purchaseTone(shop.shopServer.purchase)}>{PURCHASE_WORDS[shop.shopServer.purchase]}</Pill>}

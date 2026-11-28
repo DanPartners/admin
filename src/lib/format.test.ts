@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, basisPoints, dealText, money, pence } from "./format";
+import { ago, basisPoints, dealText, machineVersionWords, money, pence } from "./format";
 import { AdminError, unwrap } from "./api";
 
 describe("the admin's words and numbers", () => {
@@ -21,6 +21,14 @@ describe("the admin's words and numbers", () => {
     expect(dealText(null)).toBe("-");
     expect(money(5)).toBe("5p");
     expect(money(990)).toBe("£9.90");
+  });
+
+  it("says a machine's version and whether it is behind", () => {
+    const server = { machineVersion: "0.1.0", latestVersion: "0.2.0", updateAvailable: true, updateRequired: false } as Parameters<typeof machineVersionWords>[0];
+    expect(machineVersionWords(server)).toEqual({ text: "v0.1.0, update available (v0.2.0)", tone: "warn" });
+    expect(machineVersionWords({ ...server, updateRequired: true })).toEqual({ text: "v0.1.0, update required (v0.2.0)", tone: "bad" });
+    expect(machineVersionWords({ ...server, latestVersion: "0.1.0", updateAvailable: false })).toEqual({ text: "v0.1.0, latest", tone: "ok" });
+    expect(machineVersionWords({ ...server, machineVersion: null })).toEqual({ text: "Not said yet", tone: "quiet" });
   });
 
   it("says how long ago a machine called", () => {

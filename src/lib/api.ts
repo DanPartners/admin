@@ -65,6 +65,13 @@ export type Shop = {
     activatedAt: string | null;
     withoutPayment: boolean;
     machineSeenAt: string | null;
+    /** The shop server version the machine last said it runs (DAN-49). */
+    machineVersion: string | null;
+    /** The newest shop server version: the one the cloud was built with. */
+    latestVersion: string;
+    updateAvailable: boolean;
+    /** Older than the cloud syncs with: nothing syncs until it is updated. */
+    updateRequired: boolean;
     purchase: "none" | "checkout" | "paid" | "payment_failed" | "cancelling" | "ended";
     purchaseEndsAt: string | null;
   };
@@ -78,7 +85,7 @@ export type Session = { token: string; email: string; endsAt: string };
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
 export const SHOP = `id name addressName status home ownerEmail createdAt domains ordersToday
   cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } }
-  shopServer { state activatedAt withoutPayment machineSeenAt purchase purchaseEndsAt }`;
+  shopServer { state activatedAt withoutPayment machineSeenAt machineVersion latestVersion updateAvailable updateRequired purchase purchaseEndsAt }`;
 
 // ---------------------------------------------------------------- calls
 

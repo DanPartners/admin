@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { activate, closeShop, deactivate, getShop, reopenShop, resetLink, rotateKey, setDeal, type Shop } from "@/lib/api";
-import { ago, basisPoints, dealText, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, when } from "@/lib/format";
+import { ago, basisPoints, dealText, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
@@ -146,6 +146,15 @@ function ShopServerSection({ shop, token, reload }: { shop: Shop; token: string;
         </Row>
         <Row label="Switched on">{when(server.activatedAt)}</Row>
         <Row label="Machine last called">{server.state === "on" || server.state === "own_machine" ? ago(server.machineSeenAt) : "-"}</Row>
+        <Row label="Machine's version">
+          {server.state === "on" || server.state === "own_machine" ? (
+            <Pill tone={machineVersionWords(server).tone} testId="machine-version">
+              {machineVersionWords(server).text}
+            </Pill>
+          ) : (
+            "-"
+          )}
+        </Row>
         <Row label="Purchase">
           {server.purchase === "none" ? "Not bought" : <Pill tone={purchaseTone(server.purchase)}>{PURCHASE_WORDS[server.purchase]}</Pill>}
           {server.purchaseEndsAt ? <span className="ml-2 text-xs">ends {when(server.purchaseEndsAt)}</span> : null}
