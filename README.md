@@ -26,14 +26,14 @@ npm install
 ```
 
 ```bash
-NEXT_PUBLIC_DAN_API_URL=http://localhost:2290 NEXT_PUBLIC_GOOGLE_CLIENT_ID=<client id> npm run dev
+NEXT_PUBLIC_DAN_CLOUD_URL=http://localhost:2290 NEXT_PUBLIC_GOOGLE_CLIENT_ID=<client id> npm run dev
 ```
 
 It runs on port 3010.
 
 | Variable | Meaning |
 | --- | --- |
-| `NEXT_PUBLIC_DAN_API_URL` | The Dan cloud (`https://cloud.dan.partners` in production). |
+| `NEXT_PUBLIC_DAN_CLOUD_URL` | The Dan cloud (`https://cloud.dan.partners` in production). |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Dan's Google OAuth client id (web). Public, not a secret; the cloud must have the same one in `DAN_GOOGLE_CLIENT_ID`. |
 | `NEXT_PUBLIC_DAN_STAND_IN_GOOGLE` | Local runs and tests only: the stand-in for Google (`e2e/stand-ins/google.mjs`). Ignored in a production build. |
 

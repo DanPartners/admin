@@ -19,7 +19,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
-      NEXT_PUBLIC_DAN_API_URL: process.env.DAN_E2E_CLOUD ?? "http://localhost:2290",
+      NEXT_PUBLIC_DAN_CLOUD_URL: process.env.DAN_E2E_CLOUD ?? "http://localhost:2290",
       NEXT_PUBLIC_DAN_STAND_IN_GOOGLE: process.env.DAN_E2E_STAND_IN_GOOGLE ?? "http://127.0.0.1:9140",
     },
   },

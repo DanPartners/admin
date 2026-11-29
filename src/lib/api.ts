@@ -1,9 +1,9 @@
 /**
  * Dan's admin API on the cloud (DAN-46): one GraphQL endpoint at
- * NEXT_PUBLIC_DAN_API_URL/graphql. Every call but signInAdmin carries the
+ * NEXT_PUBLIC_DAN_CLOUD_URL/graphql. Every call but signInAdmin carries the
  * admin's token; the cloud checks every rule.
  */
-export const API_URL = (process.env.NEXT_PUBLIC_DAN_API_URL ?? "http://localhost:2290").replace(/\/+$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_DAN_CLOUD_URL ?? "http://localhost:2290").replace(/\/+$/, "");
 
 export class AdminError extends Error {
   constructor(
