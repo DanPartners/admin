@@ -26,14 +26,14 @@ npm install
 ```
 
 ```bash
-NEXT_PUBLIC_DAN_API_URL=http://localhost:2290 NEXT_PUBLIC_GOOGLE_CLIENT_ID=<client id> npm run dev
+NEXT_PUBLIC_DAN_CLOUD_URL=http://localhost:2290 NEXT_PUBLIC_GOOGLE_CLIENT_ID=<client id> npm run dev
 ```
 
 It runs on port 3010.
 
 | Variable | Meaning |
 | --- | --- |
-| `NEXT_PUBLIC_DAN_API_URL` | The Dan cloud (`https://cloud.dan.partners` in production). |
+| `NEXT_PUBLIC_DAN_CLOUD_URL` | The Dan cloud (`https://cloud.dan.partners` in production). |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Dan's Google OAuth client id (web). Public, not a secret; the cloud must have the same one in `DAN_GOOGLE_CLIENT_ID`. |
 | `NEXT_PUBLIC_DAN_STAND_IN_GOOGLE` | Local runs and tests only: the stand-in for Google (`e2e/stand-ins/google.mjs`). Ignored in a production build. |
 
@@ -41,7 +41,7 @@ The sign-in is kept for the browser tab only (sessionStorage) and ends after 12 
 
 ## Deploy
 
-A Vercel project from this repo, at `admin.dan.partners`, with the two `NEXT_PUBLIC_` settings above. The Google client and the cloud's settings are in the cloud's DEPLOY.md, step 9a. The app sends `X-Frame-Options: DENY` and tells search engines to stay away.
+A Vercel project from this repo, at `admin.dan.partners`, with the two `NEXT_PUBLIC_` settings above. The Google client and the cloud's settings are in the cloud's DEPLOY.md, step 5. The app sends `X-Frame-Options: DENY` and tells search engines to stay away.
 
 ## Testing
 
