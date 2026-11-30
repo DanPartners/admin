@@ -46,7 +46,30 @@ test("only the admin accounts sign in; Dan invites, switches a shop server on an
   await page.getByTestId("invite-new-confirm").click();
   const link = await page.getByTestId("shown-value").inputValue();
   expect(link).toMatch(/\/join#[0-9a-f]{64}$/);
+  await expect(page.getByTestId("email-status")).toBeVisible();
+  await expect(page.getByTestId("shown-value")).toBeVisible();
+  await expect(page.getByTestId("invite-new-dialog")).not.toContainText("sends no email");
   await page.getByRole("button", { name: "Done" }).click();
+
+  // Send again makes a new link and says the earlier one stops. No mailbox: the link stays on screen.
+  const waiting = `admin-e2e-wait-${stamp}@e2e.example`;
+  await page.getByTestId("invite-email").fill(waiting);
+  await page.getByTestId("invite-new").click();
+  await page.getByTestId("invite-new-confirm").click();
+  const firstWaitingLink = await page.getByTestId("shown-value").inputValue();
+  expect(firstWaitingLink).toMatch(/\/join#[0-9a-f]{64}$/);
+  await page.getByRole("button", { name: "Done" }).click();
+  const waitingRow = page.locator(`[data-testid="waiting"][data-email="${waiting}"]`);
+  await waitingRow.getByRole("button", { name: "Send again" }).click();
+  await expect(page.getByRole("dialog")).toContainText("earlier link stops working");
+  await page.getByRole("dialog").getByRole("button", { name: "Send again" }).click();
+  const sentAgain = await page.getByTestId("shown-value").inputValue();
+  expect(sentAgain).toMatch(/\/join#[0-9a-f]{64}$/);
+  expect(sentAgain).not.toBe(firstWaitingLink);
+  await expect(page.getByTestId("email-status")).toBeVisible();
+  await expect(page.getByTestId("shown-value")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+
   const joined = await request.post(`${cloud}/v1/join`, {
     headers: { origin: dashboard },
     data: { invite: link.split("#")[1], ownerName: "Pat", password: "three small words", shopName: `Admin Test ${stamp}`, addressName: `admin-test-${stamp}`, template: "restaurant" },
@@ -82,9 +105,27 @@ test("only the admin accounts sign in; Dan invites, switches a shop server on an
   await page.getByTestId("set-deal-confirm").click();
   await expect(page.getByTestId("cards")).toContainText("0.4% + 10p, at most £1.00");
 
+  // A password-reset link stays copyable. Send again issues a new one; the earlier one stops.
+  await page.getByTestId("reset-link").click();
+  await expect(page.getByRole("dialog")).toContainText("stops working");
+  await expect(page.getByRole("dialog")).not.toContainText("sends no email");
+  await page.getByRole("dialog").getByRole("button", { name: "Make the link" }).click();
+  const reset = await page.getByTestId("shown-value").inputValue();
+  expect(reset).toMatch(/\/reset#[0-9a-f]{64}$/);
+  await expect(page.getByTestId("email-status")).toBeVisible();
+  await expect(page.getByTestId("shown-value")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Send again" }).click();
+  await expect(page.getByRole("dialog")).toContainText("earlier link stops working");
+  await page.getByRole("dialog").getByRole("button", { name: "Send again" }).click();
+  const resetAgain = await page.getByTestId("shown-value").inputValue();
+  expect(resetAgain).toMatch(/\/reset#[0-9a-f]{64}$/);
+  expect(resetAgain).not.toBe(reset);
+  await page.getByRole("button", { name: "Done" }).click();
+
   // Everything is on the activity log, with who did it.
   await page.getByRole("link", { name: "Activity" }).click();
-  for (const action of ["invited", "activated_shop_server", "deactivated_shop_server", "set_deal", "signed_in"]) {
+  for (const action of ["invited", "reset_link", "activated_shop_server", "deactivated_shop_server", "set_deal", "signed_in"]) {
     await expect(page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).first()).toContainText("admin@slashie.app");
   }
 

@@ -2,19 +2,19 @@
 
 import { useState } from "react";
 import { getWaitlist, invite } from "@/lib/api";
-import { when } from "@/lib/format";
+import { emailDeliveryWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Problem } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 
-const NOTE = "Works once, for 14 days. It is not shown again; making another stops this one. Send it yourself: the cloud sends no email.";
+const NOTE = "Works once, for 14 days. It is not shown again. Making another stops this one.";
 
 export default function WaitlistPage() {
   const { data, problem, reload, admin } = useLoad(getWaitlist);
   const [email, setEmail] = useState("");
   const inviteFor = (to: string) => async () => {
     const made = await invite(admin.token, to);
-    return { label: `Invite for ${made.email}`, value: made.link, note: NOTE };
+    return { label: `Invite for ${made.email}`, value: made.link, note: NOTE, delivery: emailDeliveryWords(made.emailDelivery) };
   };
   return (
     <>
@@ -30,7 +30,7 @@ export default function WaitlistPage() {
           variant="ink"
           disabled={!email.includes("@")}
           title={`Invite ${email}?`}
-          body={<p>Makes a one-time link for {email} to make their shop.</p>}
+          body={<p>Makes a one-time link for {email} to make their shop. The cloud emails it when email sending is set up, and the link is shown here either way.</p>}
           confirm="Make the invite"
           run={inviteFor(email)}
           onDone={() => {
@@ -57,10 +57,16 @@ export default function WaitlistPage() {
                 </span>
                 {entry.shopId ? null : (
                   <ActionButton
-                    label={entry.invitedAt ? "Invite again" : "Invite"}
+                    label={entry.invitedAt ? "Send again" : "Invite"}
                     title={`Invite ${entry.email}?`}
-                    body={<p>Makes a one-time link for {entry.email} to make their shop.{entry.invitedAt ? " Their earlier link stops working." : ""}</p>}
-                    confirm="Make the invite"
+                    body={
+                      entry.invitedAt ? (
+                        <p>Makes a new one-time link for {entry.email} to make their shop. The cloud emails it when email sending is set up. Their earlier link stops working.</p>
+                      ) : (
+                        <p>Makes a one-time link for {entry.email} to make their shop. The cloud emails it when email sending is set up, and the link is shown here either way.</p>
+                      )
+                    }
+                    confirm={entry.invitedAt ? "Send again" : "Make the invite"}
                     run={inviteFor(entry.email)}
                     onDone={reload}
                     testId="invite"

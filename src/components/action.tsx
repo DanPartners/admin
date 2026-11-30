@@ -3,8 +3,13 @@
 import { useState } from "react";
 import { Button, Dialog, Problem } from "./ui";
 
-/** What an action gives back to show once: a key or a link. */
-export type Shown = { label: string; value: string; note: string } | null;
+/** What an action gives back to show once: a key or a link. `delivery` is how the cloud's email of a link went. */
+export type Shown = {
+  label: string;
+  value: string;
+  note: string;
+  delivery?: { text: string; tone: "plain" | "bad" | "quiet"; code: string };
+} | null;
 
 /**
  * One of Dan's actions: a button, then a dialog that says what will happen
@@ -52,6 +57,15 @@ export function ActionButton({
         {shown ? (
           <>
             <p className="text-sm text-ink-soft">{shown.note}</p>
+            {shown.delivery ? (
+              <p
+                className={`text-sm ${shown.delivery.tone === "bad" ? "text-accent" : shown.delivery.tone === "quiet" ? "text-ink-soft" : ""}`}
+                data-testid="email-status"
+                data-email-status={shown.delivery.code}
+              >
+                {shown.delivery.text}
+              </p>
+            ) : null}
             <div className="flex gap-2">
               <input readOnly className="min-w-0 flex-1 border border-rule bg-paper-raised px-2 py-1.5 font-mono text-sm" value={shown.value} data-testid="shown-value" onFocus={(e) => e.target.select()} />
               <Button onClick={() => void navigator.clipboard?.writeText(shown.value)}>Copy</Button>

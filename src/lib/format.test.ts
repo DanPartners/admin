@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, basisPoints, dealText, machineVersionWords, money, pence } from "./format";
+import { ago, basisPoints, dealText, emailDeliveryWords, machineVersionWords, money, pence } from "./format";
 import { AdminError, unwrap } from "./api";
 
 describe("the admin's words and numbers", () => {
@@ -38,6 +38,15 @@ describe("the admin's words and numbers", () => {
     expect(ago("2026-11-27T11:59:40Z", now)).toBe("just now");
     expect(ago("2026-11-27T11:55:00Z", now)).toBe("5 min ago");
     expect(ago("2026-11-25T12:00:00Z", now)).toBe("2 days ago");
+  });
+
+  it("says whether the cloud emailed a link, and stays quiet when it did not say", () => {
+    expect(emailDeliveryWords({ status: "sent", message: null })).toEqual({ code: "sent", tone: "plain", text: "The cloud has emailed it." });
+    expect(emailDeliveryWords({ status: "failed", message: "Resend refused it." }).text).toBe("The cloud could not email it. Resend refused it.");
+    expect(emailDeliveryWords({ status: "failed", message: "Resend refused it." }).tone).toBe("bad");
+    expect(emailDeliveryWords({ status: "not configured" }).text).toBe("Email sending is not set up on this cloud, so send the link yourself.");
+    expect(emailDeliveryWords(null).code).toBe("unknown");
+    expect(emailDeliveryWords({ status: "later" }).text).toBe("This cloud did not say whether it emailed the link.");
   });
 
   it("turns the cloud's refusals into errors with their code", () => {
