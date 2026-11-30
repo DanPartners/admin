@@ -137,6 +137,11 @@ export const rotateKey = (token: string, shop: string) =>
   gql<{ rotateKey: KeyResult }>("mutation($s: String!) { rotateKey(shop: $s) { key message } }", { s: shop }, token).then((d) => d.rotateKey);
 export const setDeal = (token: string, shop: string, deal: Deal) =>
   gql<{ setDeal: Deal }>(`mutation($s: String!, $d: DealInput!) { setDeal(shop: $s, deal: $d) { ${DEAL} } }`, { s: shop, d: deal }, token).then((d) => d.setDeal);
+/** A one-time link that opens the shop's dashboard as its owner, for support (DAN-62). */
+export const openSupport = (token: string, shop: string) =>
+  gql<{ openSupport: { link: string; linkMinutes: number; sessionMinutes: number } }>("mutation($s: String!) { openSupport(shop: $s) { link linkMinutes sessionMinutes } }", { s: shop }, token).then(
+    (d) => d.openSupport,
+  );
 /** Forgets the shop's Stripe account in Dan, so the owner connects again (DAN-61). */
 export const resetStripe = (token: string, shop: string) => gql<{ resetStripe: boolean }>("mutation($s: String!) { resetStripe(shop: $s) }", { s: shop }, token);
 /** Forgets the shop's Uber Direct keys and switches courier delivery off (DAN-61). */

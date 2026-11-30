@@ -99,6 +99,7 @@ export const ACTION_WORDS: Record<string, string> = {
   rotated_key: "Issued a new key",
   set_deal: "Set a deal",
   reset_stripe: "Reset the Stripe connection",
+  opened_support: "Made a support session link",
   reset_uber: "Reset Uber Direct",
   closed_shop: "Closed the shop",
   reopened_shop: "Reopened the shop",
