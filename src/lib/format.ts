@@ -104,6 +104,7 @@ export const ACTION_WORDS: Record<string, string> = {
   closed_shop: "Closed the shop",
   reopened_shop: "Reopened the shop",
   published_terms: "Published terms",
+  withdrew_terms: "Withdrew terms",
 };
 
 export function statusTone(shop: Shop): string {

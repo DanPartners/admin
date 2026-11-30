@@ -148,5 +148,8 @@ export const resetStripe = (token: string, shop: string) => gql<{ resetStripe: b
 export const resetUber = (token: string, shop: string) => gql<{ resetUber: boolean }>("mutation($s: String!) { resetUber(shop: $s) }", { s: shop }, token);
 export const closeShop = (token: string, shop: string) => gql<{ closeShop: boolean }>("mutation($s: String!) { closeShop(shop: $s) }", { s: shop }, token);
 export const reopenShop = (token: string, shop: string) => gql<{ reopenShop: boolean }>("mutation($s: String!) { reopenShop(shop: $s) }", { s: shop }, token);
+/** Takes a published version of the terms down (DAN-73). Answers the version in force afterwards, or null. */
+export const withdrawTerms = (token: string, version: string) =>
+  gql<{ withdrawTerms: Pick<Terms, "version"> | null }>("mutation($v: String!) { withdrawTerms(version: $v) { version } }", { v: version }, token).then((d) => d.withdrawTerms);
 export const publishTerms = (token: string, version: string, text: string) =>
   gql<{ publishTerms: Terms }>("mutation($v: String!, $t: String!) { publishTerms(version: $v, text: $t) { version publishedAt text } }", { v: version, t: text }, token).then((d) => d.publishTerms);

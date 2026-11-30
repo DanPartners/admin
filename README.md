@@ -12,7 +12,7 @@ It talks to the [Dan cloud](https://github.com/DanPartners/cloud)'s admin API (`
 | Shops | Every shop, newest first, with a search: status (open, closed, demo), where it lives, its shop server and when its machine last called, card payments, the shop server purchase, the owner's email. For today, 7 days or 30 days (DAN-60): all shops' orders, sales and online share of sales together, and each shop's, which the list can be ordered by. |
 | A shop | The same in full, its usage and sales (orders, sales, online share and average order, with the sales split by where the order came from, how it is received and how it is paid), and its last 20 orders (read only). Actions: open as owner (a support session, DAN-62), a reset link for the owner, close and reopen, switch the shop server on (or on without payment) and withdraw it, a new key, the shop's own deal, and resetting its Stripe connection or Uber Direct (DAN-61). |
 | Waiting list | Who asked to join; invite them, or invite any email. |
-| Terms | The terms in force; publish a new version (pasted or from a file). |
+| Terms | The terms in force; publish a new version (pasted or from a file); withdraw the version in force (DAN-73), which the page suggests when the text looks like a draft. |
 | Activity | Every sign-in and action, who did it and when. |
 
 Every action says what will happen and asks to confirm. A key or link is shown once, with a copy button. The page refreshes only after you close it, so the key cannot vanish before you copy it. Keys and links are never recorded. Dan can read every shop but changes only Dan's own things, never a shop's menu or orders (decided 27 Nov 2026).
