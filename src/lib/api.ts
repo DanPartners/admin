@@ -63,6 +63,8 @@ export type Shop = {
   ordersToday: number;
   /** Orders and sales for today, 7 and 30 days, split three ways (DAN-60). */
   usage: Usage;
+  /** The shop's own Uber Direct account is connected (DAN-61). Asked for on one shop's page only. */
+  uberConnected?: boolean;
   cards: { stripeConnected: boolean; stripeReady: boolean; termsAccepted: string | null; acceptedDeal: Deal | null; ownDeal: Deal | null };
   shopServer: {
     state: "none" | "on" | "withdrawn" | "own_machine";
@@ -105,7 +107,7 @@ export const getShops = (token: string) => gql<{ shops: Shop[] }>(`{ shops { ${S
 
 export const getShop = (token: string, id: string) =>
   gql<{ shop: Shop; recentOrders: Order[] }>(
-    `query($id: String!) { shop(id: $id) { ${SHOP} } recentOrders(shop: $id, limit: 20) { number createdAt status source fulfilment totalPence payment } }`,
+    `query($id: String!) { shop(id: $id) { ${SHOP} uberConnected } recentOrders(shop: $id, limit: 20) { number createdAt status source fulfilment totalPence payment } }`,
     { id },
     token,
   );
@@ -135,6 +137,10 @@ export const rotateKey = (token: string, shop: string) =>
   gql<{ rotateKey: KeyResult }>("mutation($s: String!) { rotateKey(shop: $s) { key message } }", { s: shop }, token).then((d) => d.rotateKey);
 export const setDeal = (token: string, shop: string, deal: Deal) =>
   gql<{ setDeal: Deal }>(`mutation($s: String!, $d: DealInput!) { setDeal(shop: $s, deal: $d) { ${DEAL} } }`, { s: shop, d: deal }, token).then((d) => d.setDeal);
+/** Forgets the shop's Stripe account in Dan, so the owner connects again (DAN-61). */
+export const resetStripe = (token: string, shop: string) => gql<{ resetStripe: boolean }>("mutation($s: String!) { resetStripe(shop: $s) }", { s: shop }, token);
+/** Forgets the shop's Uber Direct keys and switches courier delivery off (DAN-61). */
+export const resetUber = (token: string, shop: string) => gql<{ resetUber: boolean }>("mutation($s: String!) { resetUber(shop: $s) }", { s: shop }, token);
 export const closeShop = (token: string, shop: string) => gql<{ closeShop: boolean }>("mutation($s: String!) { closeShop(shop: $s) }", { s: shop }, token);
 export const reopenShop = (token: string, shop: string) => gql<{ reopenShop: boolean }>("mutation($s: String!) { reopenShop(shop: $s) }", { s: shop }, token);
 export const publishTerms = (token: string, version: string, text: string) =>

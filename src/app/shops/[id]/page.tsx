@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { activate, closeShop, deactivate, getShop, reopenShop, resetLink, rotateKey, setDeal, type Shop } from "@/lib/api";
+import { activate, closeShop, deactivate, getShop, reopenShop, resetLink, resetStripe, resetUber, rotateKey, setDeal, type Shop } from "@/lib/api";
 import { ago, basisPoints, dealText, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Pill, Problem } from "@/components/ui";
@@ -260,7 +260,44 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
         <Row label="Terms accepted">{cards.termsAccepted ?? "-"}</Row>
         <Row label="Deal accepted">{dealText(cards.acceptedDeal)}</Row>
         <Row label="Own deal">{cards.ownDeal ? dealText(cards.ownDeal) : "None: the standard deal from Stripe"}</Row>
+        <Row label="Uber Direct">
+          <span data-testid="uber-state">{shop.uberConnected ? "Connected" : "Not connected"}</span>
+        </Row>
       </dl>
+      {/* Resets (DAN-61): each shows only when there is something to reset. */}
+      {shop.status !== "demo" && (cards.stripeConnected || shop.uberConnected) ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {cards.stripeConnected ? (
+            <ActionButton
+              label="Reset Stripe connection"
+              variant="danger"
+              title={`Reset ${shop.name}'s Stripe connection?`}
+              body={
+                <p>
+                  Dan forgets this shop&apos;s Stripe account, so the owner connects again from the start under Settings, Integrations. Customers cannot pay by card at this shop until they do. Nothing is deleted at Stripe, and the terms and deal
+                  the owner accepted stay accepted.
+                </p>
+              }
+              confirm="Yes, reset Stripe"
+              run={async () => void (await resetStripe(token, shop.id))}
+              onDone={reload}
+              testId="reset-stripe"
+            />
+          ) : null}
+          {shop.uberConnected ? (
+            <ActionButton
+              label="Reset Uber Direct"
+              variant="danger"
+              title={`Reset ${shop.name}'s Uber Direct?`}
+              body={<p>Dan forgets this shop&apos;s Uber Direct keys and switches courier delivery off, so customers are no longer offered it. The owner enters the keys again under Settings, Integrations.</p>}
+              confirm="Yes, reset Uber Direct"
+              run={async () => void (await resetUber(token, shop.id))}
+              onDone={reload}
+              testId="reset-uber"
+            />
+          ) : null}
+        </div>
+      ) : null}
       <details className="mt-3">
         <summary className="cursor-pointer font-display text-sm font-medium">Give this shop its own deal</summary>
         <div className="mt-3 grid grid-cols-2 gap-3">

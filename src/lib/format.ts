@@ -98,6 +98,8 @@ export const ACTION_WORDS: Record<string, string> = {
   deactivated_shop_server: "Withdrew the shop server",
   rotated_key: "Issued a new key",
   set_deal: "Set a deal",
+  reset_stripe: "Reset the Stripe connection",
+  reset_uber: "Reset Uber Direct",
   closed_shop: "Closed the shop",
   reopened_shop: "Reopened the shop",
   published_terms: "Published terms",
