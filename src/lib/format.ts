@@ -23,7 +23,8 @@ export function ago(iso: string | null | undefined, now: number = Date.now()): s
 }
 
 export function money(pence: number): string {
-  return pence < 100 && pence > 0 ? `${pence}p` : `£${(pence / 100).toFixed(2)}`;
+  // Thousands are grouped: a month's sales reads as £2,661.61.
+  return pence < 100 && pence > 0 ? `${pence}p` : `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 /** "0.5% + 10p, at most £1.00; 100 free card orders a month for 6 months". */

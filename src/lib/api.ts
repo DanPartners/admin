@@ -3,6 +3,8 @@
  * NEXT_PUBLIC_DAN_CLOUD_URL/graphql. Every call but signInAdmin carries the
  * admin's token; the cloud checks every rule.
  */
+import { USAGE, type Usage } from "./usage";
+
 export const API_URL = (process.env.NEXT_PUBLIC_DAN_CLOUD_URL ?? "http://localhost:2290").replace(/\/+$/, "");
 
 export class AdminError extends Error {
@@ -59,6 +61,8 @@ export type Shop = {
   createdAt: string;
   domains: string[];
   ordersToday: number;
+  /** Orders and sales for today, 7 and 30 days, split three ways (DAN-60). */
+  usage: Usage;
   cards: { stripeConnected: boolean; stripeReady: boolean; termsAccepted: string | null; acceptedDeal: Deal | null; ownDeal: Deal | null };
   shopServer: {
     state: "none" | "on" | "withdrawn" | "own_machine";
@@ -83,7 +87,7 @@ export type Activity = { at: string; email: string; action: string; shop: string
 export type Session = { token: string; email: string; endsAt: string };
 
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
-export const SHOP = `id name addressName status home ownerEmail createdAt domains ordersToday
+export const SHOP = `id name addressName status home ownerEmail createdAt domains ordersToday ${USAGE}
   cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } }
   shopServer { state activatedAt withoutPayment machineSeenAt machineVersion latestVersion updateAvailable updateRequired purchase purchaseEndsAt }`;
 

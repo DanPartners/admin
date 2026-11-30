@@ -7,6 +7,7 @@ import { activate, closeShop, deactivate, getShop, reopenShop, resetLink, rotate
 import { ago, basisPoints, dealText, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Pill, Problem } from "@/components/ui";
+import { UsageSection } from "@/components/usage";
 import { useLoad } from "@/components/use-load";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -93,6 +94,7 @@ export default function ShopPage() {
 
             <ShopServerSection shop={shop} token={admin.token} reload={reload} />
             <CardsSection shop={shop} token={admin.token} reload={reload} />
+            <UsageSection shop={shop} />
 
             <Section title="Recent orders" testId="recent-orders">
               {data.recentOrders.length === 0 ? (

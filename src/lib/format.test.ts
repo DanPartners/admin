@@ -21,6 +21,7 @@ describe("the admin's words and numbers", () => {
     expect(dealText(null)).toBe("-");
     expect(money(5)).toBe("5p");
     expect(money(990)).toBe("£9.90");
+    expect(money(266161)).toBe("£2,661.61");
   });
 
   it("says a machine's version and whether it is behind", () => {
