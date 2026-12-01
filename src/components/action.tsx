@@ -3,11 +3,17 @@
 import { useState } from "react";
 import { Button, Dialog, Problem } from "./ui";
 
-/** What an action gives back to show once: a key or a link. `delivery` is how the cloud's email of a link went. */
+/**
+ * What an action gives back to show once: a key or a link to copy. With
+ * `open`, a link to follow in a new tab instead (its words are the button's):
+ * it is for Dan alone and works once, so it is not offered for copying.
+ * `delivery` is how the cloud's email of a link went.
+ */
 export type Shown = {
   label: string;
   value: string;
   note: string;
+  open?: string;
   delivery?: { text: string; tone: "plain" | "bad" | "quiet"; code: string };
 } | null;
 
@@ -66,15 +72,33 @@ export function ActionButton({
                 {shown.delivery.text}
               </p>
             ) : null}
-            <div className="flex gap-2">
-              <input readOnly className="min-w-0 flex-1 border border-rule bg-paper-raised px-2 py-1.5 font-mono text-sm" value={shown.value} data-testid="shown-value" onFocus={(e) => e.target.select()} />
-              <Button onClick={() => void navigator.clipboard?.writeText(shown.value)}>Copy</Button>
-            </div>
-            <div className="flex justify-end">
-              <Button variant="ink" onClick={close}>
-                Done
-              </Button>
-            </div>
+            {shown.open ? (
+              <div className="flex justify-end gap-2">
+                <Button onClick={close}>Not now</Button>
+                <a
+                  href={shown.value}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-10 items-center justify-center bg-accent px-4 font-display text-sm font-medium text-on-accent hover:bg-accent-deep"
+                  onClick={close}
+                  data-testid="shown-open"
+                >
+                  {shown.open}
+                </a>
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-2">
+                  <input readOnly className="min-w-0 flex-1 border border-rule bg-paper-raised px-2 py-1.5 font-mono text-sm" value={shown.value} data-testid="shown-value" onFocus={(e) => e.target.select()} />
+                  <Button onClick={() => void navigator.clipboard?.writeText(shown.value)}>Copy</Button>
+                </div>
+                <div className="flex justify-end">
+                  <Button variant="ink" onClick={close}>
+                    Done
+                  </Button>
+                </div>
+              </>
+            )}
           </>
         ) : (
           <>

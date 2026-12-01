@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { activate, closeShop, deactivate, getShop, reopenShop, resetLink, resetStripe, resetUber, rotateKey, setDeal, type Shop } from "@/lib/api";
+import { activate, closeShop, deactivate, getShop, openSupport, reopenShop, resetLink, resetStripe, resetUber, rotateKey, setDeal, type Shop } from "@/lib/api";
 import { ago, basisPoints, dealText, emailDeliveryWords, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Pill, Problem } from "@/components/ui";
@@ -64,6 +64,34 @@ export default function ShopPage() {
                 <Row label="Orders today">{shop.ordersToday}</Row>
               </dl>
               <div className="mt-3 flex flex-wrap gap-2">
+                {/* Support (DAN-62): for a shop whose settings are in the cloud, and the demo. */}
+                {shop.status !== "closed" && shop.home !== "shop_machine" ? (
+                  <ActionButton
+                    label="Open as owner"
+                    variant="ink"
+                    title={`Open ${shop.name} as its owner?`}
+                    body={
+                      <>
+                        <p>Opens this shop&apos;s dashboard in a new tab as a support session. You can change what the owner can, for 30 minutes, and a band at the top says it is Dan support.</p>
+                        <p className="mt-2">
+                          Not in a support session: accepting the terms or deal, connecting Stripe, buying or managing the shop server, and cancelling an order paid by card. Those are the owner&apos;s own.
+                        </p>
+                        <p className="mt-2">It is recorded here, and everything you change shows in the shop&apos;s own Activity as Dan support, with your email on the line that opens the session.</p>
+                      </>
+                    }
+                    confirm="Make the session"
+                    run={async () => {
+                      const made = await openSupport(admin.token, shop.id);
+                      return {
+                        label: "Support session ready",
+                        value: made.link,
+                        note: `Open it within ${made.linkMinutes} minutes; it works once. The session then lasts ${made.sessionMinutes} minutes, in that tab only. End it there when you are done.`,
+                        open: "Open the dashboard",
+                      };
+                    }}
+                    testId="open-support"
+                  />
+                ) : null}
                 {shop.ownerEmail && shop.status === "open" ? (
                   <ActionButton
                     label={resetIssued ? "Send again" : "Reset link"}
