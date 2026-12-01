@@ -107,6 +107,29 @@ export const ACTION_WORDS: Record<string, string> = {
   withdrew_terms: "Withdrew terms",
 };
 
+export type EmailDeliveryWords = {
+  text: string;
+  tone: "plain" | "bad" | "quiet";
+  /** sent, failed, not_configured, or unknown when the cloud did not say. */
+  code: "sent" | "failed" | "not_configured" | "unknown";
+};
+
+/** What to tell Dan about the cloud's email of an invite or a reset link (DAN-59). */
+export function emailDeliveryWords(delivery: { status?: string | null; message?: string | null } | null | undefined): EmailDeliveryWords {
+  const status = delivery?.status?.trim().toLowerCase().replace(/\s+/g, "_") ?? "";
+  const detail = delivery?.message?.trim() ?? "";
+  if (status === "sent") return { code: "sent", tone: "plain", text: detail ? `The cloud has emailed it. ${detail}` : "The cloud has emailed it." };
+  if (status === "failed") return { code: "failed", tone: "bad", text: detail ? `The cloud could not email it. ${detail}` : "The cloud could not email it." };
+  if (status === "not_configured") {
+    return {
+      code: "not_configured",
+      tone: "quiet",
+      text: detail ? `Email sending is not set up on this cloud, so send the link yourself. ${detail}` : "Email sending is not set up on this cloud, so send the link yourself.",
+    };
+  }
+  return { code: "unknown", tone: "quiet", text: "This cloud did not say whether it emailed the link." };
+}
+
 export function statusTone(shop: Shop): string {
   return shop.status === "open" ? "good" : shop.status === "closed" ? "bad" : "quiet";
 }
