@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { activate, closeShop, deactivate, getShop, openSupport, reopenShop, resetLink, resetStripe, resetUber, rotateKey, setDeal, type Shop } from "@/lib/api";
-import { ago, basisPoints, dealText, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, when } from "@/lib/format";
+import { ago, basisPoints, dealText, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { UsageSection } from "@/components/usage";
@@ -49,8 +49,18 @@ export default function ShopPage() {
               <dl>
                 <Row label="Status">
                   <Pill tone={statusTone(shop)} testId="shop-status">
-                    {shop.status}
+                    {statusWords(shop)}
                   </Pill>
+                </Row>
+                {/* The owner's own open and closed (DAN-88), apart from Dan's suspension above. */}
+                <Row label="Orders">
+                  {shop.takingOrders === true || shop.takingOrders === false ? (
+                    <Pill tone={shop.takingOrders ? "good" : "warn"} testId="shop-taking-orders">
+                      {shop.takingOrders ? "taking orders" : "closed by the owner"}
+                    </Pill>
+                  ) : (
+                    "-"
+                  )}
                 </Row>
                 <Row label="Id">
                   <span className="font-mono">{shop.id}</span>
@@ -105,17 +115,17 @@ export default function ShopPage() {
                 ) : null}
                 {shop.status === "open" ? (
                   <ActionButton
-                    label="Close shop"
+                    label="Suspend shop"
                     variant="danger"
-                    title={`Close ${shop.name}?`}
-                    body={<p>Its ordering address, staff sign-in and machine key stop at once. Its data stays, and it can be reopened.</p>}
-                    confirm={`Yes, close ${shop.name}`}
+                    title={`Suspend ${shop.name}?`}
+                    body={<p>Its ordering address and sign-in stop at once. Its data stays, and it can be restored. This is Dan&apos;s action, not the owner&apos;s open and closed.</p>}
+                    confirm={`Yes, suspend ${shop.name}`}
                     run={async () => void (await closeShop(admin.token, shop.id))}
                     onDone={reload}
                     testId="close-shop"
                   />
                 ) : shop.status === "closed" ? (
-                  <ActionButton label="Reopen shop" title={`Reopen ${shop.name}?`} body={<p>Its address and sign-in work again.</p>} confirm="Reopen" run={async () => void (await reopenShop(admin.token, shop.id))} onDone={reload} testId="reopen-shop" />
+                  <ActionButton label="Restore shop" title={`Restore ${shop.name}?`} body={<p>Its address and sign-in work again.</p>} confirm="Restore" run={async () => void (await reopenShop(admin.token, shop.id))} onDone={reload} testId="reopen-shop" />
                 ) : null}
               </div>
             </Section>

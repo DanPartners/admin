@@ -101,14 +101,24 @@ export const ACTION_WORDS: Record<string, string> = {
   reset_stripe: "Reset the Stripe connection",
   opened_support: "Made a support session link",
   reset_uber: "Reset Uber Direct",
-  closed_shop: "Closed the shop",
-  reopened_shop: "Reopened the shop",
+  // Dan's own suspension (DAN-88): not the owner's open and closed. The action names stay, so older entries read the same.
+  closed_shop: "Suspended the shop",
+  reopened_shop: "Restored the shop",
   published_terms: "Published terms",
   withdrew_terms: "Withdrew terms",
 };
 
 export function statusTone(shop: Shop): string {
   return shop.status === "open" ? "good" : shop.status === "closed" ? "bad" : "quiet";
+}
+
+/**
+ * Dan's status for a shop, in words that do not clash with the owner's own
+ * open and closed (DAN-88): the API's `open` is "active", `closed` (Dan's
+ * suspension) is "suspended".
+ */
+export function statusWords(shop: Shop): string {
+  return shop.status === "open" ? "active" : shop.status === "closed" ? "suspended" : shop.status;
 }
 
 export function purchaseTone(purchase: Shop["shopServer"]["purchase"]): string {

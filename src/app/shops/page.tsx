@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { getShops, type Shop } from "@/lib/api";
-import { ago, machineVersionWords, money, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone } from "@/lib/format";
+import { ago, machineVersionWords, money, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, statusWords } from "@/lib/format";
 import { onlineShare, periodOf, PERIODS, totalOf, type PeriodKey } from "@/lib/usage";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { PeriodPicker } from "@/components/usage";
@@ -130,7 +130,7 @@ export default function ShopsPage() {
                     <span className="block font-mono text-xs text-ink-soft">{shop.addressName ?? shop.id}</span>
                   </td>
                   <td className="p-2">
-                    <Pill tone={statusTone(shop)}>{shop.status}</Pill>
+                    <Pill tone={statusTone(shop)}>{statusWords(shop)}</Pill>
                     <span className="block text-xs text-ink-soft">{shop.home.replace("_", " ")}</span>
                   </td>
                   <td className="p-2">{shopServerWords(shop)}</td>

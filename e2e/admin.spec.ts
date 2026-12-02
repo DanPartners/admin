@@ -47,11 +47,17 @@ test("only the admin accounts sign in; Dan invites, switches a shop server on an
   const link = await page.getByTestId("shown-value").inputValue();
   expect(link).toMatch(/\/join#[0-9a-f]{64}$/);
   await page.getByRole("button", { name: "Done" }).click();
-  const joined = await request.post(`${cloud}/v1/join`, {
+  // The owner joins as the dashboard does, through the cloud's one GraphQL address (DAN-48 removed `/v1/join`).
+  const joined = await request.post(`${cloud}/graphql`, {
     headers: { origin: dashboard },
-    data: { invite: link.split("#")[1], ownerName: "Pat", password: "three small words", shopName: `Admin Test ${stamp}`, addressName: `admin-test-${stamp}`, template: "restaurant" },
+    data: {
+      query: "mutation($input: JoinInput!) { join(input: $input) { token } }",
+      variables: { input: { invite: link.split("#")[1], ownerName: "Pat", password: "three small words", shopName: `Admin Test ${stamp}`, addressName: `admin-test-${stamp}` } },
+    },
   });
   expect(joined.ok(), await joined.text()).toBeTruthy();
+  const answer = (await joined.json()) as { data?: { join?: { token?: string } }; errors?: unknown };
+  expect(answer.data?.join?.token, JSON.stringify(answer.errors)).toBeTruthy();
 
   // The new shop, in the list and on its page.
   await page.getByRole("link", { name: "Shops" }).click();
@@ -61,6 +67,9 @@ test("only the admin accounts sign in; Dan invites, switches a shop server on an
   await expect(row).toContainText(email);
   await row.getByRole("link").click();
   await expect(page.getByRole("heading", { name: `Admin Test ${stamp}` })).toBeVisible();
+  // Dan's status, apart from the owner's own open and closed (DAN-88).
+  await expect(page.getByTestId("shop-status")).toHaveText("active");
+  await expect(page.getByTestId("shop-taking-orders")).toHaveText("taking orders");
   await expect(page.getByTestId("shop-server-state")).toHaveText("None");
   // Not bought: switching on needs "without payment".
   await expect(page.getByTestId("activate")).toBeDisabled();

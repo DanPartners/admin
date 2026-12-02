@@ -16,7 +16,7 @@ export default function OverviewPage() {
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-5" aria-label="Counts" data-testid="counts">
             {[
               ["Shops", data.counts.shops, "/shops"],
-              ["Open", data.counts.openShops, "/shops"],
+              ["Active", data.counts.openShops, "/shops"],
               ["Shop servers on", data.counts.shopServersOn, "/shops"],
               ["Payments failed", data.counts.paymentsFailed, "/shops"],
               ["Waiting to join", data.counts.waitingToJoin, "/waitlist"],

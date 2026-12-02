@@ -65,6 +65,8 @@ export type Shop = {
   usage: Usage;
   /** The shop's own Uber Direct account is connected (DAN-61). Asked for on one shop's page only. */
   uberConnected?: boolean;
+  /** The owner has the shop open, taking online and table orders (DAN-88). Read on one shop's page only; null when unknown. */
+  takingOrders?: boolean | null;
   cards: { stripeConnected: boolean; stripeReady: boolean; termsAccepted: string | null; acceptedDeal: Deal | null; ownDeal: Deal | null };
   shopServer: {
     state: "none" | "on" | "withdrawn" | "own_machine";
@@ -107,7 +109,7 @@ export const getShops = (token: string) => gql<{ shops: Shop[] }>(`{ shops { ${S
 
 export const getShop = (token: string, id: string) =>
   gql<{ shop: Shop; recentOrders: Order[] }>(
-    `query($id: String!) { shop(id: $id) { ${SHOP} uberConnected } recentOrders(shop: $id, limit: 20) { number createdAt status source fulfilment totalPence payment } }`,
+    `query($id: String!) { shop(id: $id) { ${SHOP} uberConnected takingOrders } recentOrders(shop: $id, limit: 20) { number createdAt status source fulfilment totalPence payment } }`,
     { id },
     token,
   );
