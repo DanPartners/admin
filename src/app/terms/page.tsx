@@ -16,7 +16,7 @@ export default function TermsPage() {
   const ready = /^\d{4}-\d{2}-\d{2}$/.test(version.trim()) && text.trim().length > 100;
   return (
     <>
-      <PageTitle title="Terms" lede="Dan's terms for shops. The version in force is shown to anyone joining, who accepts it as they join, and to every owner who has not accepted it, before they carry on in the dashboard. Staff are not asked." />
+      <PageTitle title="Terms" lede="Dan's terms for shops. The version in force is shown to anyone joining, who accepts it as they join, and to every owner who has not accepted it, before they carry on in the dashboard." />
       <Problem>{problem}</Problem>
       {data ? (
         <section className="mb-8" data-testid="terms-in-force">

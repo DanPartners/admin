@@ -48,7 +48,7 @@ export async function gql<T>(query: string, variables: Record<string, unknown> =
 export type Service = { name: string; state: "ok" | "off" | "down"; detail: string };
 export type Overview = {
   services: Service[];
-  counts: { shops: number; openShops: number; shopServersOn: number; paymentsFailed: number; waitingToJoin: number };
+  counts: { shops: number; openShops: number; waitingToJoin: number };
 };
 export type Deal = { percentBp: number; fixedPence: number; capPence: number; freeCardOrders: number; offerOrdersPerMonth: number; offerMonths: number };
 export type Shop = {
@@ -56,7 +56,6 @@ export type Shop = {
   name: string;
   addressName: string | null;
   status: "open" | "closed" | "demo";
-  home: "cloud" | "shop_machine" | "demo";
   ownerEmail: string | null;
   createdAt: string;
   domains: string[];
@@ -68,21 +67,6 @@ export type Shop = {
   /** The owner has the shop open, taking online and table orders (DAN-88). Read on one shop's page only; null when unknown. */
   takingOrders?: boolean | null;
   cards: { stripeConnected: boolean; stripeReady: boolean; termsAccepted: string | null; acceptedDeal: Deal | null; ownDeal: Deal | null };
-  shopServer: {
-    state: "none" | "on" | "withdrawn" | "own_machine";
-    activatedAt: string | null;
-    withoutPayment: boolean;
-    machineSeenAt: string | null;
-    /** The shop server version the machine last said it runs (DAN-49). */
-    machineVersion: string | null;
-    /** The newest shop server version: the one the cloud was built with. */
-    latestVersion: string;
-    updateAvailable: boolean;
-    /** Older than the cloud syncs with: nothing syncs until it is updated. */
-    updateRequired: boolean;
-    purchase: "none" | "checkout" | "paid" | "payment_failed" | "cancelling" | "ended";
-    purchaseEndsAt: string | null;
-  };
 };
 export type Order = { number: number; createdAt: string; status: string; source: string; fulfilment: string; totalPence: number; payment: string };
 export type WaitingEntry = { email: string; askedAt: string; invitedAt: string | null; shopId: string | null };
@@ -91,9 +75,8 @@ export type Activity = { at: string; email: string; action: string; shop: string
 export type Session = { token: string; email: string; endsAt: string };
 
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
-export const SHOP = `id name addressName status home ownerEmail createdAt domains ordersToday ${USAGE}
-  cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } }
-  shopServer { state activatedAt withoutPayment machineSeenAt machineVersion latestVersion updateAvailable updateRequired purchase purchaseEndsAt }`;
+export const SHOP = `id name addressName status ownerEmail createdAt domains ordersToday ${USAGE}
+  cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } }`;
 
 // ---------------------------------------------------------------- calls
 
@@ -103,7 +86,7 @@ export const signInAdmin = (googleIdToken: string) =>
 export const signOut = (token: string) => gql<{ signOut: boolean }>("mutation { signOut }", {}, token).catch(() => undefined);
 
 export const getOverview = (token: string) =>
-  gql<{ overview: Overview }>("{ overview { services { name state detail } counts { shops openShops shopServersOn paymentsFailed waitingToJoin } } }", {}, token).then((d) => d.overview);
+  gql<{ overview: Overview }>("{ overview { services { name state detail } counts { shops openShops waitingToJoin } } }", {}, token).then((d) => d.overview);
 
 export const getShops = (token: string) => gql<{ shops: Shop[] }>(`{ shops { ${SHOP} } }`, {}, token).then((d) => d.shops);
 
@@ -130,7 +113,6 @@ export const getActivity = (token: string) =>
  */
 export type EmailDelivery = { status: string; message?: string | null };
 export type LinkResult = { link: string; email: string; emailDelivery?: EmailDelivery | null };
-export type KeyResult = { key: string | null; message: string };
 
 /** An unknown `emailDelivery` field is refused before a link is made, so asking again without it does not issue a second token. */
 function cloudHasNoEmailDelivery(error: unknown): boolean {
@@ -153,14 +135,6 @@ export const invite = (token: string, email: string) =>
   linkResult((fields) => gql<{ invite: LinkResult }>(`mutation($e: String!) { invite(email: $e) { ${fields} } }`, { e: email }, token).then((d) => d.invite));
 export const resetLink = (token: string, shop: string) =>
   linkResult((fields) => gql<{ resetLink: LinkResult }>(`mutation($s: String!) { resetLink(shop: $s) { ${fields} } }`, { s: shop }, token).then((d) => d.resetLink));
-export const activate = (token: string, shop: string, withoutPayment: boolean) =>
-  gql<{ activateShopServer: KeyResult }>("mutation($s: String!, $w: Boolean!) { activateShopServer(shop: $s, withoutPayment: $w) { key message } }", { s: shop, w: withoutPayment }, token).then(
-    (d) => d.activateShopServer,
-  );
-export const deactivate = (token: string, shop: string) =>
-  gql<{ deactivateShopServer: boolean }>("mutation($s: String!) { deactivateShopServer(shop: $s) }", { s: shop }, token);
-export const rotateKey = (token: string, shop: string) =>
-  gql<{ rotateKey: KeyResult }>("mutation($s: String!) { rotateKey(shop: $s) { key message } }", { s: shop }, token).then((d) => d.rotateKey);
 export const setDeal = (token: string, shop: string, deal: Deal) =>
   gql<{ setDeal: Deal }>(`mutation($s: String!, $d: DealInput!) { setDeal(shop: $s, deal: $d) { ${DEAL} } }`, { s: shop, d: deal }, token).then((d) => d.setDeal);
 /** A one-time link that opens the shop's dashboard as its owner, for support (DAN-62). */

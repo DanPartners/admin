@@ -10,7 +10,7 @@ export default function ActivityPage() {
   const { data, problem } = useLoad(getActivity);
   return (
     <>
-      <PageTitle title="Activity" lede="Everything done in Dan's admin, and who did it, newest first. Keys and links are never recorded." />
+      <PageTitle title="Activity" lede="Everything done in Dan's admin, and who did it, newest first. Links are never recorded." />
       <Problem>{problem}</Problem>
       {data ? (
         data.length === 0 ? (

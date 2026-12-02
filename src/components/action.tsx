@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Dialog, Problem } from "./ui";
 
 /**
- * What an action gives back to show once: a key or a link to copy. With
+ * What an action gives back to show once: a link to copy. With
  * `open`, a link to follow in a new tab instead (its words are the button's):
  * it is for Dan alone and works once, so it is not offered for copying.
  * `delivery` is how the cloud's email of a link went.
@@ -19,7 +19,7 @@ export type Shown = {
 
 /**
  * One of Dan's actions: a button, then a dialog that says what will happen
- * and asks to confirm, then what came back (a key or link, shown once).
+ * and asks to confirm, then what came back (a link, shown once).
  */
 export function ActionButton({
   label,
@@ -49,8 +49,8 @@ export function ActionButton({
   const close = () => {
     setOpen(false);
     setProblem(null);
-    // A key or link is shown first; the page refreshes once it is closed, so
-    // the refresh cannot take the dialog (and the key) away before it is copied.
+    // A link is shown first; the page refreshes once it is closed, so
+    // the refresh cannot take the dialog (and the link) away before it is copied.
     if (shown) onDone?.();
     setShown(null);
   };

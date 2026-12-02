@@ -21,7 +21,7 @@ async function signIn(page: Page, email: string) {
   await form.getByRole("button", { name: "Sign in with the stand-in" }).click();
 }
 
-test("only the admin accounts sign in; Dan invites, switches a shop server on and off, sets a deal, and it is all recorded", async ({ page, request }) => {
+test("only the admin accounts sign in; Dan invites, sets a deal, and it is all recorded", async ({ page, request }) => {
   test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -93,17 +93,8 @@ test("only the admin accounts sign in; Dan invites, switches a shop server on an
   // Dan's status, apart from the owner's own open and closed (DAN-88).
   await expect(page.getByTestId("shop-status")).toHaveText("active");
   await expect(page.getByTestId("shop-taking-orders")).toHaveText("taking orders");
-  await expect(page.getByTestId("shop-server-state")).toHaveText("None");
-  // Not bought: switching on needs "without payment".
-  await expect(page.getByTestId("activate")).toBeDisabled();
-  await page.getByTestId("activate-free").click();
-  await page.getByTestId("activate-free-confirm").click();
-  await expect(page.getByTestId("shown-value")).toHaveValue(/^dan_[0-9a-f]{16}_[0-9a-f]+$/);
-  await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByTestId("shop-server-state")).toHaveText("On (without payment)");
-  await page.getByTestId("deactivate").click();
-  await page.getByTestId("deactivate-confirm").click();
-  await expect(page.getByTestId("shop-server-state")).toHaveText("Withdrawn");
+  // Support is offered for every shop Dan has not suspended (DAN-94: there is no shop server).
+  await expect(page.getByTestId("open-support")).toBeVisible();
 
   // Its own deal.
   await page.getByText("Give this shop its own deal").click();
@@ -134,7 +125,7 @@ test("only the admin accounts sign in; Dan invites, switches a shop server on an
 
   // Everything is on the activity log, with who did it.
   await page.getByRole("link", { name: "Activity" }).click();
-  for (const action of ["invited", "reset_link", "activated_shop_server", "deactivated_shop_server", "set_deal", "signed_in"]) {
+  for (const action of ["invited", "reset_link", "set_deal", "signed_in"]) {
     await expect(page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).first()).toContainText("admin@slashie.app");
   }
 

@@ -39,7 +39,7 @@ const STATE_LOOK: Record<string, string> = {
   warn: "border-warn text-warn",
 };
 
-/** A small word in a box: "ok", "Paid", "Withdrawn". `tone` picks the colour. */
+/** A small word in a box: "ok", "active", "taking orders". `tone` picks the colour. */
 export function Pill({ tone, children, testId }: { tone: keyof typeof STATE_LOOK | string; children: React.ReactNode; testId?: string }) {
   return (
     <span className={`inline-block border px-1.5 py-0.5 text-xs font-medium tracking-wide uppercase ${STATE_LOOK[tone] ?? STATE_LOOK.quiet}`} data-testid={testId} data-tone={tone}>

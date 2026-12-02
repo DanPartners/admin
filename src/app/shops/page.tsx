@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { getShops, type Shop } from "@/lib/api";
-import { ago, machineVersionWords, money, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, statusWords } from "@/lib/format";
+import { money, statusTone, statusWords } from "@/lib/format";
 import { onlineShare, periodOf, PERIODS, totalOf, type PeriodKey } from "@/lib/usage";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { PeriodPicker } from "@/components/usage";
@@ -53,7 +53,7 @@ export default function ShopsPage() {
   const online = onlineShare(platform.period);
   return (
     <>
-      <PageTitle title="Shops" lede="Every shop, newest first: where it lives, its machine, its card payments, its shop server, and how much it is used." />
+      <PageTitle title="Shops" lede="Every shop, newest first: its card payments, its owner and how much it is used." />
       {data ? (
         <section className="mb-4 border border-rule bg-paper-raised p-4" data-testid="platform-usage">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -85,15 +85,12 @@ export default function ShopsPage() {
       <Problem>{problem}</Problem>
       {data ? (
         <div className="overflow-x-auto border border-rule">
-          <table className="w-full min-w-[68rem] text-left text-sm">
+          <table className="w-full min-w-[52rem] text-left text-sm">
             <thead className="bg-paper-deep text-xs tracking-wide text-ink-soft uppercase">
               <tr>
                 <th className="p-2">Shop</th>
                 <th className="p-2">Status</th>
-                <th className="p-2">Shop server</th>
-                <th className="p-2">Machine</th>
                 <th className="p-2">Cards</th>
-                <th className="p-2">Purchase</th>
                 <th className="p-2">Owner</th>
                 {(
                   [
@@ -131,29 +128,8 @@ export default function ShopsPage() {
                   </td>
                   <td className="p-2">
                     <Pill tone={statusTone(shop)}>{statusWords(shop)}</Pill>
-                    <span className="block text-xs text-ink-soft">{shop.home.replace("_", " ")}</span>
-                  </td>
-                  <td className="p-2">{shopServerWords(shop)}</td>
-                  <td className="p-2 text-xs">
-                    {shop.shopServer.state === "on" || shop.shopServer.state === "own_machine" ? (
-                      <>
-                        {ago(shop.shopServer.machineSeenAt)}
-                        {shop.shopServer.updateAvailable || shop.shopServer.updateRequired ? (
-                          <span className="block">
-                            <Pill tone={machineVersionWords(shop.shopServer).tone} testId="machine-update">
-                              {shop.shopServer.updateRequired ? "Update required" : "Update available"}
-                            </Pill>
-                          </span>
-                        ) : null}
-                      </>
-                    ) : (
-                      "-"
-                    )}
                   </td>
                   <td className="p-2 text-xs">{shop.cards.stripeReady ? (shop.cards.termsAccepted ? "On" : "Waiting for terms") : shop.cards.stripeConnected ? "Stripe not finished" : "No Stripe"}</td>
-                  <td className="p-2">
-                    {shop.shopServer.purchase === "none" ? <span className="text-xs text-ink-soft">-</span> : <Pill tone={purchaseTone(shop.shopServer.purchase)}>{PURCHASE_WORDS[shop.shopServer.purchase]}</Pill>}
-                  </td>
                   <td className="p-2 text-xs">{shop.ownerEmail ?? "-"}</td>
                   <UsageCells shop={shop} period={period} />
                 </tr>

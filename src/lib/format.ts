@@ -53,47 +53,11 @@ export function pence(text: string): number | null {
   return value <= 5000 ? value : null;
 }
 
-/** What a shop's shop server is, in a few words. */
-export function shopServerWords(shop: Shop): string {
-  const server = shop.shopServer;
-  switch (server.state) {
-    case "own_machine":
-      return "Own machine (before DAN-34)";
-    case "on":
-      return server.withoutPayment ? "On (without payment)" : "On";
-    case "withdrawn":
-      return "Withdrawn";
-    default:
-      return "None";
-  }
-}
-
-/**
- * A shop machine's version, and whether it is behind (DAN-49): "v0.1.0",
- * "v0.1.0, update available (v0.2.0)" or "v0.1.0, update required (v0.2.0)".
- * `tone` is for the pill: bad when it no longer syncs, warn when behind.
- */
-export function machineVersionWords(server: Shop["shopServer"]): { text: string; tone: "ok" | "warn" | "bad" | "quiet" } {
-  if (!server.machineVersion) return { text: "Not said yet", tone: "quiet" };
-  const current = `v${server.machineVersion}`;
-  if (server.updateRequired) return { text: `${current}, update required (v${server.latestVersion})`, tone: "bad" };
-  if (server.updateAvailable) return { text: `${current}, update available (v${server.latestVersion})`, tone: "warn" };
-  return { text: `${current}, latest`, tone: "ok" };
-}
-
-export const PURCHASE_WORDS: Record<Shop["shopServer"]["purchase"], string> = {
-  none: "Not bought",
-  checkout: "At checkout, not paid",
-  paid: "Paid",
-  payment_failed: "Payment failed",
-  cancelling: "Cancelled, ending",
-  ended: "Ended",
-};
-
 export const ACTION_WORDS: Record<string, string> = {
   signed_in: "Signed in",
   invited: "Invited",
   reset_link: "Made a reset link",
+  // The shop server went in DAN-94. Older entries keep their action names and read the same.
   activated_shop_server: "Switched the shop server on",
   deactivated_shop_server: "Withdrew the shop server",
   rotated_key: "Issued a new key",
@@ -142,8 +106,4 @@ export function statusTone(shop: Shop): string {
  */
 export function statusWords(shop: Shop): string {
   return shop.status === "open" ? "active" : shop.status === "closed" ? "suspended" : shop.status;
-}
-
-export function purchaseTone(purchase: Shop["shopServer"]["purchase"]): string {
-  return purchase === "paid" ? "good" : purchase === "payment_failed" ? "bad" : purchase === "cancelling" ? "warn" : "quiet";
 }

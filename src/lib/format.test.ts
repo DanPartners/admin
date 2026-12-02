@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, basisPoints, dealText, emailDeliveryWords, machineVersionWords, money, pence } from "./format";
+import { ACTION_WORDS, ago, basisPoints, dealText, emailDeliveryWords, money, pence } from "./format";
 import { AdminError, unwrap } from "./api";
 
 describe("the admin's words and numbers", () => {
@@ -24,20 +24,19 @@ describe("the admin's words and numbers", () => {
     expect(money(266161)).toBe("£2,661.61");
   });
 
-  it("says a machine's version and whether it is behind", () => {
-    const server = { machineVersion: "0.1.0", latestVersion: "0.2.0", updateAvailable: true, updateRequired: false } as Parameters<typeof machineVersionWords>[0];
-    expect(machineVersionWords(server)).toEqual({ text: "v0.1.0, update available (v0.2.0)", tone: "warn" });
-    expect(machineVersionWords({ ...server, updateRequired: true })).toEqual({ text: "v0.1.0, update required (v0.2.0)", tone: "bad" });
-    expect(machineVersionWords({ ...server, latestVersion: "0.1.0", updateAvailable: false })).toEqual({ text: "v0.1.0, latest", tone: "ok" });
-    expect(machineVersionWords({ ...server, machineVersion: null })).toEqual({ text: "Not said yet", tone: "quiet" });
-  });
-
-  it("says how long ago a machine called", () => {
+  it("says how long ago", () => {
     const now = Date.parse("2026-11-27T12:00:00Z");
     expect(ago(null, now)).toBe("never");
     expect(ago("2026-11-27T11:59:40Z", now)).toBe("just now");
     expect(ago("2026-11-27T11:55:00Z", now)).toBe("5 min ago");
     expect(ago("2026-11-25T12:00:00Z", now)).toBe("2 days ago");
+  });
+
+  it("still reads older activity entries in words", () => {
+    // The shop server went in DAN-94; the cloud's log keeps what was done with it.
+    expect(ACTION_WORDS.activated_shop_server).toBe("Switched the shop server on");
+    expect(ACTION_WORDS.deactivated_shop_server).toBe("Withdrew the shop server");
+    expect(ACTION_WORDS.rotated_key).toBe("Issued a new key");
   });
 
   it("says whether the cloud emailed a link, and stays quiet when it did not say", () => {

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { activate, closeShop, deactivate, getShop, openSupport, reopenShop, resetLink, resetStripe, resetUber, rotateKey, setDeal, type Shop } from "@/lib/api";
-import { ago, basisPoints, dealText, emailDeliveryWords, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, statusWords, when } from "@/lib/format";
+import { closeShop, getShop, openSupport, reopenShop, resetLink, resetStripe, resetUber, setDeal, type Shop } from "@/lib/api";
+import { basisPoints, dealText, emailDeliveryWords, money, pence, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { UsageSection } from "@/components/usage";
@@ -45,7 +45,7 @@ export default function ShopPage() {
       <Problem>{problem}</Problem>
       {shop ? (
         <>
-          <PageTitle title={shop.name} lede={`${shop.addressName ?? shop.id} · ${shop.home.replace("_", " ")}`} />
+          <PageTitle title={shop.name} lede={shop.addressName ?? shop.id} />
           <div className="grid gap-4 lg:grid-cols-2">
             <Section title="Shop" testId="shop-details">
               <dl>
@@ -74,8 +74,8 @@ export default function ShopPage() {
                 <Row label="Orders today">{shop.ordersToday}</Row>
               </dl>
               <div className="mt-3 flex flex-wrap gap-2">
-                {/* Support (DAN-62): for a shop whose settings are in the cloud, and the demo. */}
-                {shop.status !== "closed" && shop.home !== "shop_machine" ? (
+                {/* Support (DAN-62): for every shop Dan has not suspended. The cloud says if it refuses. */}
+                {shop.status !== "closed" ? (
                   <ActionButton
                     label="Open as owner"
                     variant="ink"
@@ -84,7 +84,7 @@ export default function ShopPage() {
                       <>
                         <p>Opens this shop&apos;s dashboard in a new tab as a support session. You can change what the owner can, for 30 minutes, and a band at the top says it is Dan support.</p>
                         <p className="mt-2">
-                          Not in a support session: accepting the terms or deal, connecting Stripe, buying or managing the shop server, and cancelling an order paid by card. Those are the owner&apos;s own.
+                          Not in a support session: accepting the terms or deal, connecting Stripe, and cancelling an order paid by card. Those are the owner&apos;s own.
                         </p>
                         <p className="mt-2">It is recorded here, and everything you change shows in the shop&apos;s own Activity as Dan support, with your email on the line that opens the session.</p>
                       </>
@@ -145,7 +145,6 @@ export default function ShopPage() {
               </div>
             </Section>
 
-            <ShopServerSection shop={shop} token={admin.token} reload={reload} />
             <CardsSection shop={shop} token={admin.token} reload={reload} />
             <UsageSection shop={shop} />
 
@@ -188,99 +187,12 @@ export default function ShopPage() {
   );
 }
 
-function ShopServerSection({ shop, token, reload }: { shop: Shop; token: string; reload: () => void }) {
-  const server = shop.shopServer;
-  const cloud = shop.home === "cloud" && shop.status === "open";
-  const paid = server.purchase === "paid" || server.purchase === "payment_failed" || server.purchase === "cancelling";
-  const keyNote = "Shown once. Give it privately to whoever sets the machine up: docker compose run --rm setup.";
-  return (
-    <Section title="Shop server" testId="shop-server">
-      <dl>
-        <Row label="Shop server">
-          <span data-testid="shop-server-state">{shopServerWords(shop)}</span>
-        </Row>
-        <Row label="Switched on">{when(server.activatedAt)}</Row>
-        <Row label="Machine last called">{server.state === "on" || server.state === "own_machine" ? ago(server.machineSeenAt) : "-"}</Row>
-        <Row label="Machine's version">
-          {server.state === "on" || server.state === "own_machine" ? (
-            <Pill tone={machineVersionWords(server).tone} testId="machine-version">
-              {machineVersionWords(server).text}
-            </Pill>
-          ) : (
-            "-"
-          )}
-        </Row>
-        <Row label="Purchase">
-          {server.purchase === "none" ? "Not bought" : <Pill tone={purchaseTone(server.purchase)}>{PURCHASE_WORDS[server.purchase]}</Pill>}
-          {server.purchaseEndsAt ? <span className="ml-2 text-xs">ends {when(server.purchaseEndsAt)}</span> : null}
-        </Row>
-      </dl>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {cloud && server.state !== "on" ? (
-          <>
-            <ActionButton
-              label="Switch on"
-              variant="accent"
-              disabled={!paid && !server.withoutPayment}
-              title={`Switch on ${shop.name}'s shop server?`}
-              body={<p>{server.state === "withdrawn" ? "The key its machine already has works again." : "Makes the shop's key, shown once. Its settings stay in the cloud; its machine numbers its orders from now on."}</p>}
-              confirm="Switch it on"
-              run={async () => {
-                const result = await activate(token, shop.id, false);
-                return result.key ? { label: "The shop's key", value: result.key, note: keyNote } : undefined;
-              }}
-              onDone={reload}
-              testId="activate"
-            />
-            <ActionButton
-              label="Switch on without payment"
-              title={`Switch on ${shop.name}'s shop server without payment?`}
-              body={<p>For a shop you choose to give it to (a pilot, say). It is recorded as without payment.</p>}
-              confirm="Switch it on, without payment"
-              run={async () => {
-                const result = await activate(token, shop.id, true);
-                return result.key ? { label: "The shop's key", value: result.key, note: keyNote } : undefined;
-              }}
-              onDone={reload}
-              testId="activate-free"
-            />
-          </>
-        ) : null}
-        {cloud && server.state === "on" ? (
-          <ActionButton
-            label="Withdraw"
-            variant="danger"
-            title={`Withdraw ${shop.name}'s shop server?`}
-            body={<p>Its key stops at once. The machine carries on alone, as when the internet is down, and its tablets say the key is not valid. Switching it on again lets the same key back in.</p>}
-            confirm="Yes, withdraw it"
-            run={async () => void (await deactivate(token, shop.id))}
-            onDone={reload}
-            testId="deactivate"
-          />
-        ) : null}
-        {server.state === "on" || server.state === "own_machine" ? (
-          <ActionButton
-            label="New key"
-            title={`A new key for ${shop.name}?`}
-            body={<p>The old key stops at once: the machine is cut off until it is given the new one.</p>}
-            confirm="Issue a new key"
-            run={async () => {
-              const result = await rotateKey(token, shop.id);
-              return result.key ? { label: "The new key", value: result.key, note: keyNote } : undefined;
-            }}
-            onDone={reload}
-            testId="rotate-key"
-          />
-        ) : null}
-      </div>
-      {cloud && server.state !== "on" && !paid ? <p className="mt-2 text-xs text-ink-soft">Not bought: the owner buys it under Settings, Subscription.</p> : null}
-    </Section>
-  );
-}
-
 function CardsSection({ shop, token, reload }: { shop: Shop; token: string; reload: () => void }) {
   const cards = shop.cards;
   const start = cards.ownDeal ?? cards.acceptedDeal;
+  // Resets (DAN-61): each shows only when there is something to reset. Uber Direct's, like support, for every shop Dan has not suspended.
+  const stripeReset = shop.status !== "demo" && cards.stripeConnected;
+  const uberReset = shop.status !== "closed" && shop.uberConnected === true;
   const [form, setForm] = useState({
     percent: start ? String(start.percentBp / 100) : "",
     fixed: start ? (start.fixedPence / 100).toFixed(2) : "",
@@ -317,10 +229,9 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
           <span data-testid="uber-state">{shop.uberConnected ? "Connected" : "Not connected"}</span>
         </Row>
       </dl>
-      {/* Resets (DAN-61): each shows only when there is something to reset. */}
-      {shop.status !== "demo" && (cards.stripeConnected || shop.uberConnected) ? (
+      {stripeReset || uberReset ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          {cards.stripeConnected ? (
+          {stripeReset ? (
             <ActionButton
               label="Reset Stripe connection"
               variant="danger"
@@ -337,7 +248,7 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
               testId="reset-stripe"
             />
           ) : null}
-          {shop.uberConnected ? (
+          {uberReset ? (
             <ActionButton
               label="Reset Uber Direct"
               variant="danger"
