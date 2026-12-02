@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { activate, closeShop, deactivate, getShop, openSupport, reopenShop, resetLink, resetStripe, resetUber, rotateKey, setDeal, type Shop } from "@/lib/api";
-import { ago, basisPoints, dealText, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, statusWords, when } from "@/lib/format";
+import { ago, basisPoints, dealText, emailDeliveryWords, machineVersionWords, money, pence, PURCHASE_WORDS, purchaseTone, shopServerWords, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { UsageSection } from "@/components/usage";
@@ -33,6 +33,8 @@ export default function ShopPage() {
   const shopId = decodeURIComponent(id);
   const { data, problem, reload, admin } = useLoad((token) => getShop(token, shopId), shopId);
   const shop = data?.shop;
+  const [resetFor, setResetFor] = useState<string | null>(null);
+  const resetIssued = shop ? resetFor === shop.id : false;
   return (
     <>
       <p className="mb-2 text-sm">
@@ -102,14 +104,27 @@ export default function ShopPage() {
                 ) : null}
                 {shop.ownerEmail && shop.status === "open" ? (
                   <ActionButton
-                    label="Reset link"
-                    title={`A password-reset link for ${shop.name}`}
-                    body={<p>Makes a link that works once, for 24 hours, for {shop.ownerEmail} to choose a new password. Anyone with it can take over the shop: check it is really them, and send it only to them.</p>}
-                    confirm="Make the link"
+                    label={resetIssued ? "Send again" : "Reset link"}
+                    title={resetIssued ? `Send another password-reset link for ${shop.name}` : `A password-reset link for ${shop.name}`}
+                    body={
+                      resetIssued ? (
+                        <p>
+                          Makes a new link that works once, for 24 hours, for {shop.ownerEmail} to choose a new password. The cloud emails it when email sending is set up. The earlier link stops working. Anyone with the new link can take over the
+                          shop: check it is really them.
+                        </p>
+                      ) : (
+                        <p>
+                          Makes a link that works once, for 24 hours, for {shop.ownerEmail} to choose a new password. The cloud emails it when email sending is set up, and the link is shown here either way. Anyone with it can take over the shop:
+                          check it is really them, and send it only to them. Any earlier reset link for them stops working.
+                        </p>
+                      )
+                    }
+                    confirm={resetIssued ? "Send again" : "Make the link"}
                     run={async () => {
                       const made = await resetLink(admin.token, shop.id);
-                      return { label: "Reset link", value: made.link, note: `For ${made.email}. Works once, for 24 hours. Send it yourself; the cloud sends no email.` };
+                      return { label: "Reset link", value: made.link, note: `For ${made.email}. Works once, for 24 hours.`, delivery: emailDeliveryWords(made.emailDelivery) };
                     }}
+                    onDone={() => setResetFor(shop.id)}
                     testId="reset-link"
                   />
                 ) : null}

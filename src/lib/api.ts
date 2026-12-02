@@ -122,13 +122,37 @@ export const getTerms = (token: string) => gql<{ terms: Terms | null }>("{ terms
 export const getActivity = (token: string) =>
   gql<{ activity: Activity[] }>("{ activity(limit: 200) { at email action shop detail } }", {}, token).then((d) => d.activity);
 
-export type LinkResult = { link: string; email: string };
+/**
+ * How the cloud emailed an invite or reset link (DAN-59).
+ * Assumed shape, until the cloud names it: `emailDelivery { status message }`
+ * on `LinkResult`. `status` is `sent`, `failed` or `not_configured`.
+ * `email` stays the address. Absent on a cloud that does not report it.
+ */
+export type EmailDelivery = { status: string; message?: string | null };
+export type LinkResult = { link: string; email: string; emailDelivery?: EmailDelivery | null };
 export type KeyResult = { key: string | null; message: string };
 
+/** An unknown `emailDelivery` field is refused before a link is made, so asking again without it does not issue a second token. */
+function cloudHasNoEmailDelivery(error: unknown): boolean {
+  return error instanceof AdminError && /emailDelivery/i.test(error.message) && /unknown field|cannot query field|is not defined/i.test(error.message);
+}
+
+const LINK_WITH_DELIVERY = "link email emailDelivery { status message }";
+const LINK_ONLY = "link email";
+
+async function linkResult<T>(ask: (fields: string) => Promise<T>): Promise<T> {
+  try {
+    return await ask(LINK_WITH_DELIVERY);
+  } catch (error) {
+    if (!cloudHasNoEmailDelivery(error)) throw error;
+    return ask(LINK_ONLY);
+  }
+}
+
 export const invite = (token: string, email: string) =>
-  gql<{ invite: LinkResult }>("mutation($e: String!) { invite(email: $e) { link email } }", { e: email }, token).then((d) => d.invite);
+  linkResult((fields) => gql<{ invite: LinkResult }>(`mutation($e: String!) { invite(email: $e) { ${fields} } }`, { e: email }, token).then((d) => d.invite));
 export const resetLink = (token: string, shop: string) =>
-  gql<{ resetLink: LinkResult }>("mutation($s: String!) { resetLink(shop: $s) { link email } }", { s: shop }, token).then((d) => d.resetLink);
+  linkResult((fields) => gql<{ resetLink: LinkResult }>(`mutation($s: String!) { resetLink(shop: $s) { ${fields} } }`, { s: shop }, token).then((d) => d.resetLink));
 export const activate = (token: string, shop: string, withoutPayment: boolean) =>
   gql<{ activateShopServer: KeyResult }>("mutation($s: String!, $w: Boolean!) { activateShopServer(shop: $s, withoutPayment: $w) { key message } }", { s: shop, w: withoutPayment }, token).then(
     (d) => d.activateShopServer,
