@@ -111,6 +111,14 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   await page.getByTestId("reopen-shop").click();
   await page.getByTestId("reopen-shop-confirm").click();
   await expect(page.getByTestId("shop-status")).toHaveText("active");
+  // Its plan (DAN-109): Dan Basic, until Dan moves it to Dan Pro, and back.
+  await expect(page.getByTestId("shop-plan")).toHaveText("Dan Basic");
+  await page.getByTestId("change-plan").click();
+  await page.getByTestId("change-plan-confirm").click();
+  await expect(page.getByTestId("shop-plan")).toHaveText("Dan Pro");
+  await page.getByTestId("change-plan").click();
+  await page.getByTestId("change-plan-confirm").click();
+  await expect(page.getByTestId("shop-plan")).toHaveText("Dan Basic");
   await expect(page.getByTestId("open-support")).toBeVisible();
 
   // Its own deal.
@@ -146,7 +154,7 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   const entry = (action: string, about: string) =>
     page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: about }).first();
   await expect(entry("invited", email)).toContainText("admin@slashie.app");
-  for (const action of ["reset_link", "opened_support", "closed_shop", "reopened_shop", "set_deal"]) {
+  for (const action of ["reset_link", "opened_support", "closed_shop", "reopened_shop", "set_plan", "set_deal"]) {
     await expect(entry(action, shopId)).toContainText("admin@slashie.app");
   }
   await expect(entry("signed_in", "admin@slashie.app")).toBeVisible();

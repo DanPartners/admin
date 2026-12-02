@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { getShops, type Shop } from "@/lib/api";
-import { money, statusTone, statusWords } from "@/lib/format";
+import { money, planWords, statusTone, statusWords } from "@/lib/format";
 import { onlineShare, periodOf, PERIODS, totalOf, type PeriodKey } from "@/lib/usage";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { PeriodPicker } from "@/components/usage";
@@ -90,6 +90,7 @@ export default function ShopsPage() {
               <tr>
                 <th className="p-2">Shop</th>
                 <th className="p-2">Status</th>
+                <th className="p-2">Plan</th>
                 <th className="p-2">Cards</th>
                 <th className="p-2">Owner</th>
                 {(
@@ -128,6 +129,9 @@ export default function ShopsPage() {
                   </td>
                   <td className="p-2">
                     <Pill tone={statusTone(shop)}>{statusWords(shop)}</Pill>
+                  </td>
+                  <td className="p-2 text-xs" data-testid="shop-row-plan">
+                    {planWords(shop.plan)}
                   </td>
                   <td className="p-2 text-xs">{shop.cards.stripeReady ? (shop.cards.termsAccepted ? "On" : "Waiting for terms") : shop.cards.stripeConnected ? "Stripe not finished" : "No Stripe"}</td>
                   <td className="p-2 text-xs">{shop.ownerEmail ?? "-"}</td>

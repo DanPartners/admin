@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { closeShop, getShop, openSupport, reopenShop, resetLink, resetStripe, resetUber, setDeal, type Shop } from "@/lib/api";
-import { basisPoints, dealText, emailDeliveryWords, money, pence, statusTone, statusWords, when } from "@/lib/format";
+import { closeShop, getShop, openSupport, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type Shop } from "@/lib/api";
+import { basisPoints, dealText, emailDeliveryWords, money, pence, planWords, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { UsageSection } from "@/components/usage";
@@ -72,6 +72,12 @@ export default function ShopPage() {
                 <Row label="Owner">{shop.ownerEmail ?? "-"}</Row>
                 <Row label="Joined">{when(shop.createdAt)}</Row>
                 <Row label="Orders today">{shop.ordersToday}</Row>
+                {/* Dan Basic or Dan Pro (DAN-109). Pro unlocks every Pro feature; none is built yet. */}
+                <Row label="Plan">
+                  <Pill tone={shop.plan === "PRO" ? "good" : "quiet"} testId="shop-plan">
+                    {planWords(shop.plan)}
+                  </Pill>
+                </Row>
               </dl>
               <div className="mt-3 flex flex-wrap gap-2">
                 {/* Support (DAN-62): for every shop Dan has not suspended. The cloud says if it refuses. */}
@@ -128,6 +134,21 @@ export default function ShopPage() {
                     testId="reset-link"
                   />
                 ) : null}
+                <ActionButton
+                  label={shop.plan === "PRO" ? "Move to Dan Basic" : "Move to Dan Pro"}
+                  title={shop.plan === "PRO" ? `Move ${shop.name} to Dan Basic?` : `Move ${shop.name} to Dan Pro?`}
+                  body={
+                    <p>
+                      {shop.plan === "PRO"
+                        ? "Its Pro features lock again at once. Nothing is charged or refunded: Pro has no price yet."
+                        : "Every Pro feature unlocks for it at once. Nothing is charged: Pro has no price yet, and its features say Coming soon until each is built."}
+                    </p>
+                  }
+                  confirm={shop.plan === "PRO" ? "Move to Dan Basic" : "Move to Dan Pro"}
+                  run={async () => void (await setPlan(admin.token, shop.id, shop.plan === "PRO" ? "BASIC" : "PRO"))}
+                  onDone={reload}
+                  testId="change-plan"
+                />
                 {shop.status === "open" ? (
                   <ActionButton
                     label="Suspend shop"

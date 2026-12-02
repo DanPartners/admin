@@ -67,7 +67,10 @@ export type Shop = {
   /** The owner has the shop open, taking online and table orders (DAN-88). Read on one shop's page only; null when unknown. */
   takingOrders?: boolean | null;
   cards: { stripeConnected: boolean; stripeReady: boolean; termsAccepted: string | null; acceptedDeal: Deal | null; ownDeal: Deal | null };
+  /** Dan Basic or Dan Pro (DAN-109). Pro unlocks every Pro feature. */
+  plan: Plan;
 };
+export type Plan = "BASIC" | "PRO";
 export type Order = { number: number; createdAt: string; status: string; source: string; fulfilment: string; totalPence: number; payment: string };
 export type WaitingEntry = { email: string; askedAt: string; invitedAt: string | null; shopId: string | null };
 export type Terms = { version: string; publishedAt: string; text: string };
@@ -76,7 +79,7 @@ export type Session = { token: string; email: string; endsAt: string };
 
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
 export const SHOP = `id name addressName status ownerEmail createdAt domains ordersToday ${USAGE}
-  cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } }`;
+  cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } } plan`;
 
 // ---------------------------------------------------------------- calls
 
@@ -137,6 +140,9 @@ export const resetLink = (token: string, shop: string) =>
   linkResult((fields) => gql<{ resetLink: LinkResult }>(`mutation($s: String!) { resetLink(shop: $s) { ${fields} } }`, { s: shop }, token).then((d) => d.resetLink));
 export const setDeal = (token: string, shop: string, deal: Deal) =>
   gql<{ setDeal: Deal }>(`mutation($s: String!, $d: DealInput!) { setDeal(shop: $s, deal: $d) { ${DEAL} } }`, { s: shop, d: deal }, token).then((d) => d.setDeal);
+/** Puts a shop on Dan Basic or Dan Pro (DAN-109). Dan sets it by hand until Pro has a price. */
+export const setPlan = (token: string, shop: string, plan: Plan) =>
+  gql<{ setPlan: { plan: Plan } }>("mutation($s: String!, $p: Plan!) { setPlan(shop: $s, plan: $p) { plan } }", { s: shop, p: plan }, token).then((d) => d.setPlan.plan);
 /** A one-time link that opens the shop's dashboard as its owner, for support (DAN-62). */
 export const openSupport = (token: string, shop: string) =>
   gql<{ openSupport: { link: string; linkMinutes: number; sessionMinutes: number } }>("mutation($s: String!) { openSupport(shop: $s) { link linkMinutes sessionMinutes } }", { s: shop }, token).then(

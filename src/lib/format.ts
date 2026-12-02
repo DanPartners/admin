@@ -107,3 +107,8 @@ export function statusTone(shop: Shop): string {
 export function statusWords(shop: Shop): string {
   return shop.status === "open" ? "active" : shop.status === "closed" ? "suspended" : shop.status;
 }
+
+/** The plan's name as Dan says it (DAN-109). */
+export function planWords(plan: Shop["plan"] | undefined): string {
+  return plan === "PRO" ? "Dan Pro" : "Dan Basic";
+}
