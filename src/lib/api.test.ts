@@ -17,12 +17,12 @@ describe("invite and reset links", () => {
       const headers = init.headers as Record<string, string>;
       expect(headers.authorization).toBe("Bearer token");
       return answer({
-        data: { invite: { link: "https://my.dan.partners/join#aa", email: "owner@example.com", emailDelivery: { status: "sent", message: null } } },
+        data: { invite: { link: "https://online.dan.partners/join#aa", email: "owner@example.com", emailDelivery: { status: "sent", message: null } } },
       });
     });
     vi.stubGlobal("fetch", fetchMock);
     await expect(invite("token", "owner@example.com")).resolves.toEqual({
-      link: "https://my.dan.partners/join#aa",
+      link: "https://online.dan.partners/join#aa",
       email: "owner@example.com",
       emailDelivery: { status: "sent", message: null },
     });
@@ -35,10 +35,10 @@ describe("invite and reset links", () => {
       if (query.includes("emailDelivery")) {
         return answer({ errors: [{ message: 'Unknown field "emailDelivery" on type "LinkResult".', extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }] });
       }
-      return answer({ data: { resetLink: { link: "https://my.dan.partners/reset#bb", email: "owner@example.com" } } });
+      return answer({ data: { resetLink: { link: "https://online.dan.partners/reset#bb", email: "owner@example.com" } } });
     });
     vi.stubGlobal("fetch", fetchMock);
-    await expect(resetLink("token", "shop-1")).resolves.toEqual({ link: "https://my.dan.partners/reset#bb", email: "owner@example.com" });
+    await expect(resetLink("token", "shop-1")).resolves.toEqual({ link: "https://online.dan.partners/reset#bb", email: "owner@example.com" });
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     fetchMock.mockImplementation(async () => answer({ errors: [{ message: "That shop is closed.", extensions: { code: "closed" } }] }));
