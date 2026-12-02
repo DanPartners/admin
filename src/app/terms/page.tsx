@@ -57,7 +57,7 @@ export default function TermsPage() {
         <h2 className="font-display text-lg font-medium">Publish a new version</h2>
         <p className="text-sm text-ink-soft">Only a version reviewed by your solicitor, with every [bracket] filled in. Paste the text, or open the file.</p>
         <label className="block text-sm">
-          Version (the date, e.g. 2026-11-27)
+          Version (the date, e.g. 2026-11-30)
           <input className="mt-1 block w-48 border border-rule bg-paper px-2 py-1.5" value={version} onChange={(e) => setVersion(e.target.value)} data-testid="terms-version" />
         </label>
         <label className="block text-sm">

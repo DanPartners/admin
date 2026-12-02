@@ -21,7 +21,7 @@ async function signIn(page: Page, email: string) {
   await form.getByRole("button", { name: "Sign in with the stand-in" }).click();
 }
 
-test("only the admin accounts sign in; Dan invites, sets a deal, and it is all recorded", async ({ page, request }) => {
+test("only the admin accounts sign in; Dan invites, opens a shop as its owner, suspends and restores it, sets a deal, and it is all recorded", async ({ page, request }) => {
   test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -90,10 +90,27 @@ test("only the admin accounts sign in; Dan invites, sets a deal, and it is all r
   await expect(row).toContainText(email);
   await row.getByRole("link").click();
   await expect(page.getByRole("heading", { name: `Admin Test ${stamp}` })).toBeVisible();
+  // The shop's own id, which the activity log names it by (the page's address uses its address name).
+  const shopId = (await page.locator("dt", { hasText: /^Id$/ }).locator("xpath=following-sibling::dd").textContent())!.trim();
+  expect(shopId).not.toBe("");
   // Dan's status, apart from the owner's own open and closed (DAN-88).
   await expect(page.getByTestId("shop-status")).toHaveText("active");
   await expect(page.getByTestId("shop-taking-orders")).toHaveText("taking orders");
-  // Support is offered for every shop Dan has not suspended (DAN-94: there is no shop server).
+  // Open as owner (DAN-62): a one-time link to the dashboard's support page, for every shop Dan has not suspended.
+  await page.getByTestId("open-support").click();
+  await page.getByTestId("open-support-confirm").click();
+  await expect(page.getByTestId("shown-open")).toHaveAttribute("href", new RegExp(`^${dashboard}/support#[0-9a-f]+$`));
+  // The link is not followed here: support sessions themselves are the dashboard's to test.
+  await page.getByRole("button", { name: "Not now" }).click();
+
+  // Suspended by Dan: its status says so, and support is not offered; restored, it is active again.
+  await page.getByTestId("close-shop").click();
+  await page.getByTestId("close-shop-confirm").click();
+  await expect(page.getByTestId("shop-status")).toHaveText("suspended");
+  await expect(page.getByTestId("open-support")).toHaveCount(0);
+  await page.getByTestId("reopen-shop").click();
+  await page.getByTestId("reopen-shop-confirm").click();
+  await expect(page.getByTestId("shop-status")).toHaveText("active");
   await expect(page.getByTestId("open-support")).toBeVisible();
 
   // Its own deal.
@@ -125,9 +142,14 @@ test("only the admin accounts sign in; Dan invites, sets a deal, and it is all r
 
   // Everything is on the activity log, with who did it.
   await page.getByRole("link", { name: "Activity" }).click();
-  for (const action of ["invited", "reset_link", "set_deal", "signed_in"]) {
-    await expect(page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).first()).toContainText("admin@slashie.app");
+  // This run's own entries: on a database kept between runs, earlier runs' are there too.
+  const entry = (action: string, about: string) =>
+    page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: about }).first();
+  await expect(entry("invited", email)).toContainText("admin@slashie.app");
+  for (const action of ["reset_link", "opened_support", "closed_shop", "reopened_shop", "set_deal"]) {
+    await expect(entry(action, shopId)).toContainText("admin@slashie.app");
   }
+  await expect(entry("signed_in", "admin@slashie.app")).toBeVisible();
 
   // Signing out ends it.
   await page.getByRole("button", { name: "Sign out" }).click();

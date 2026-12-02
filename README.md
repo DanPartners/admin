@@ -61,10 +61,10 @@ The browser test drives the real panel against a real Dan cloud and the stand-in
 node e2e/stand-ins/google.mjs
 ```
 
-Start the cloud with `DAN_GOOGLE_CLIENT_ID=dan-admin-e2e.apps.googleusercontent.com DAN_ADMIN_EMAILS=admin@slashie.app,slashie.ltd@gmail.com DAN_ADMIN_ORIGINS=http://localhost:3010 DAN_GOOGLE_CERTS_URL=http://127.0.0.1:9140/certs`, then:
+Start the cloud with `DAN_DASHBOARD_ORIGINS=http://localhost:3000` first in its list (the support link goes to the first dashboard address; the test expects this one, or `DAN_E2E_DASHBOARD_ORIGIN`), `DAN_GOOGLE_CLIENT_ID=dan-admin-e2e.apps.googleusercontent.com DAN_ADMIN_EMAILS=admin@slashie.app,slashie.ltd@gmail.com DAN_ADMIN_ORIGINS=http://localhost:3010 DAN_GOOGLE_CERTS_URL=http://127.0.0.1:9140/certs`, then:
 
 ```bash
 DAN_E2E_ADMIN=1 npx playwright test
 ```
 
-It checks that another Google account is refused, and that Dan can sign in, read the overview, invite someone (who then joins), set a deal, and see it all in the activity log.
+It checks that another Google account is refused, and that Dan can sign in, read the overview, invite someone (who then joins), make the one-time link that opens that shop as its owner in the dashboard (the link is not followed: support sessions are the dashboard's to test), suspend the shop and restore it, set a deal, and see it all in the activity log. The shop it makes is the only shop it changes, though it also adds to the waiting list and Dan's activity log. It joins one shop a run, and the cloud lets one address join 20 times an hour; restarting the cloud clears the count. On 2 Dec 2026 (DAN-95) it passed against a local cloud.
