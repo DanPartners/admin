@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_WORDS, ago, basisPoints, dealText, emailDeliveryWords, money, pence } from "./format";
+import { ACTION_WORDS, ago, basisPoints, dealText, emailDeliveryWords, money, newDemoInput, pence } from "./format";
 import { AdminError, unwrap } from "./api";
 
 describe("the admin's words and numbers", () => {
@@ -37,6 +37,20 @@ describe("the admin's words and numbers", () => {
     expect(ACTION_WORDS.activated_shop_server).toBe("Switched the shop server on");
     expect(ACTION_WORDS.deactivated_shop_server).toBe("Withdrew the shop server");
     expect(ACTION_WORDS.rotated_key).toBe("Issued a new key");
+  });
+
+  it("names the demo shop actions and plan changes in the activity log", () => {
+    expect(ACTION_WORDS.created_demo).toBe("Made a demo shop");
+    expect(ACTION_WORDS.removed_demo).toBe("Removed a demo shop");
+    expect(ACTION_WORDS.set_plan).toBe("Changed the plan");
+  });
+
+  it("makes a new demo shop ready to send only with an address name, a name and a demo to copy", () => {
+    expect(newDemoInput({ addressName: "  Lotus ", name: " Lotus Kitchen ", nameZh: " 蓮花小廚 ", from: "demo" })).toEqual({ addressName: "lotus", name: "Lotus Kitchen", nameZh: "蓮花小廚", from: "demo" });
+    expect(newDemoInput({ addressName: "lotus", name: "Lotus Kitchen", nameZh: "", from: "demo" })?.nameZh).toBe("");
+    expect(newDemoInput({ addressName: " ", name: "Lotus Kitchen", nameZh: "", from: "demo" })).toBeNull();
+    expect(newDemoInput({ addressName: "lotus", name: "", nameZh: "", from: "demo" })).toBeNull();
+    expect(newDemoInput({ addressName: "lotus", name: "Lotus Kitchen", nameZh: "", from: "" })).toBeNull();
   });
 
   it("says whether the cloud emailed a link, and stays quiet when it did not say", () => {

@@ -76,6 +76,10 @@ export type WaitingEntry = { email: string; askedAt: string; invitedAt: string |
 export type Terms = { version: string; publishedAt: string; text: string };
 export type Activity = { at: string; email: string; action: string; shop: string | null; detail: string };
 export type Session = { token: string; email: string; endsAt: string };
+/** A demo shop (DAN-105): anyone can order from it and open its dashboard as a visitor. Its orders go after two hours. */
+export type DemoShop = Pick<Shop, "id" | "name" | "addressName" | "ordersToday" | "createdAt">;
+/** A new demo shop, copied from one of the demos (`from`, its id or address name). The cloud checks the address name like any shop's. */
+export type NewDemoShop = { addressName: string; name: string; nameZh: string; from: string };
 
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
 export const SHOP = `id name addressName status ownerEmail createdAt domains ordersToday ${USAGE}
@@ -99,6 +103,11 @@ export const getShop = (token: string, id: string) =>
     { id },
     token,
   );
+
+const DEMO_SHOP = "id name addressName ordersToday createdAt";
+
+/** The demo shops, by address name (DAN-105). The shop list leaves them out. */
+export const getDemoShops = (token: string) => gql<{ demoShops: DemoShop[] }>(`{ demoShops { ${DEMO_SHOP} } }`, {}, token).then((d) => d.demoShops);
 
 export const getWaitlist = (token: string) =>
   gql<{ waitlist: WaitingEntry[] }>("{ waitlist { email askedAt invitedAt shopId } }", {}, token).then((d) => d.waitlist);
@@ -154,6 +163,11 @@ export const resetStripe = (token: string, shop: string) => gql<{ resetStripe: b
 export const resetUber = (token: string, shop: string) => gql<{ resetUber: boolean }>("mutation($s: String!) { resetUber(shop: $s) }", { s: shop }, token);
 export const closeShop = (token: string, shop: string) => gql<{ closeShop: boolean }>("mutation($s: String!) { closeShop(shop: $s) }", { s: shop }, token);
 export const reopenShop = (token: string, shop: string) => gql<{ reopenShop: boolean }>("mutation($s: String!) { reopenShop(shop: $s) }", { s: shop }, token);
+/** Copies a demo to a new address: its menu, settings, logo and photos, and no orders (DAN-105). */
+export const createDemoShop = (token: string, input: NewDemoShop) =>
+  gql<{ createDemoShop: DemoShop }>(`mutation($i: NewDemoShopInput!) { createDemoShop(input: $i) { ${DEMO_SHOP} } }`, { i: input }, token).then((d) => d.createDemoShop);
+/** Deletes a demo shop for good: its orders, menu, settings, photos and record (DAN-105). The cloud refuses any shop that is not a demo. */
+export const removeDemoShop = (token: string, shop: string) => gql<{ removeDemoShop: boolean }>("mutation($s: String!) { removeDemoShop(shop: $s) }", { s: shop }, token);
 /** Takes a published version of the terms down (DAN-73). Answers the version in force afterwards, or null. */
 export const withdrawTerms = (token: string, version: string) =>
   gql<{ withdrawTerms: Pick<Terms, "version"> | null }>("mutation($v: String!) { withdrawTerms(version: $v) { version } }", { v: version }, token).then((d) => d.withdrawTerms);

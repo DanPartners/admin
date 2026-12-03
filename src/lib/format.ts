@@ -70,6 +70,10 @@ export const ACTION_WORDS: Record<string, string> = {
   reopened_shop: "Restored the shop",
   published_terms: "Published terms",
   withdrew_terms: "Withdrew terms",
+  set_plan: "Changed the plan",
+  // Demo shops (DAN-105).
+  created_demo: "Made a demo shop",
+  removed_demo: "Removed a demo shop",
 };
 
 export type EmailDeliveryWords = {
@@ -111,4 +115,14 @@ export function statusWords(shop: Shop): string {
 /** The plan's name as Dan says it (DAN-109). */
 export function planWords(plan: Shop["plan"] | undefined): string {
   return plan === "PRO" ? "Dan Pro" : "Dan Basic";
+}
+
+/**
+ * The new demo shop form, ready to send: each field trimmed, the address name
+ * in lower case. Null until it has an address name, a name and a demo to
+ * copy. The cloud checks the rest and says what it refuses.
+ */
+export function newDemoInput(form: { addressName: string; name: string; nameZh: string; from: string }): { addressName: string; name: string; nameZh: string; from: string } | null {
+  const input = { addressName: form.addressName.trim().toLowerCase(), name: form.name.trim(), nameZh: form.nameZh.trim(), from: form.from.trim() };
+  return input.addressName && input.name && input.from ? input : null;
 }

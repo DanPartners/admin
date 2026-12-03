@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { closeShop, getShop, openSupport, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type Shop } from "@/lib/api";
+import { closeShop, getShop, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type Shop } from "@/lib/api";
 import { basisPoints, dealText, emailDeliveryWords, money, pence, planWords, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
+import { OpenAsOwner } from "@/components/open-as-owner";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { UsageSection } from "@/components/usage";
 import { useLoad } from "@/components/use-load";
@@ -38,9 +39,16 @@ export default function ShopPage() {
   return (
     <>
       <p className="mb-2 text-sm">
-        <Link href="/shops" className="underline">
-          ← Shops
-        </Link>
+        {/* A demo shop (DAN-105) is listed on its own page, not in the shop list. */}
+        {shop?.status === "demo" ? (
+          <Link href="/demos" className="underline">
+            ← Demo shops
+          </Link>
+        ) : (
+          <Link href="/shops" className="underline">
+            ← Shops
+          </Link>
+        )}
       </p>
       <Problem>{problem}</Problem>
       {shop ? (
@@ -81,33 +89,7 @@ export default function ShopPage() {
               </dl>
               <div className="mt-3 flex flex-wrap gap-2">
                 {/* Support (DAN-62): for every shop Dan has not suspended. The cloud says if it refuses. */}
-                {shop.status !== "closed" ? (
-                  <ActionButton
-                    label="Open as owner"
-                    variant="ink"
-                    title={`Open ${shop.name} as its owner?`}
-                    body={
-                      <>
-                        <p>Opens this shop&apos;s dashboard in a new tab as a support session. You can change what the owner can, for 30 minutes, and a band at the top says it is Dan support.</p>
-                        <p className="mt-2">
-                          Not in a support session: accepting the terms or deal, connecting Stripe, and cancelling an order paid by card. Those are the owner&apos;s own.
-                        </p>
-                        <p className="mt-2">It is recorded here, and everything you change shows in the shop&apos;s own Activity as Dan support, with your email on the line that opens the session.</p>
-                      </>
-                    }
-                    confirm="Make the session"
-                    run={async () => {
-                      const made = await openSupport(admin.token, shop.id);
-                      return {
-                        label: "Support session ready",
-                        value: made.link,
-                        note: `Open it within ${made.linkMinutes} minutes; it works once. The session then lasts ${made.sessionMinutes} minutes, in that tab only. End it there when you are done.`,
-                        open: "Open the dashboard",
-                      };
-                    }}
-                    testId="open-support"
-                  />
-                ) : null}
+                {shop.status !== "closed" ? <OpenAsOwner token={admin.token} shop={shop} /> : null}
                 {shop.ownerEmail && shop.status === "open" ? (
                   <ActionButton
                     label={resetIssued ? "Send again" : "Reset link"}

@@ -83,7 +83,7 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   expect(answer.data?.join?.token, JSON.stringify(answer.errors)).toBeTruthy();
 
   // The new shop, in the list and on its page.
-  await page.getByRole("link", { name: "Shops" }).click();
+  await page.getByRole("link", { name: "Shops", exact: true }).click();
   await page.getByTestId("shop-search").fill(`admin-test-${stamp}`);
   const row = page.getByTestId("shop-row");
   await expect(row).toHaveCount(1);
@@ -162,4 +162,74 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   // Signing out ends it.
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByTestId("stand-in-sign-in")).toBeVisible();
+});
+
+test("Dan lists the demo shops, makes one from Takoyaki Party, opens it as its owner and removes it, and it is all recorded (DAN-105)", async ({ page }) => {
+  test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, "admin@slashie.app");
+  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+
+  // The demos the cloud makes at start, on their own page and not in the shop list.
+  await page.getByRole("link", { name: "Demo shops" }).click();
+  await expect(page.getByRole("heading", { name: "Demo shops" })).toBeVisible();
+  const demoRow = (address: string) => page.locator(`[data-testid="demo-row"][data-shop="${address}"]`);
+  for (const address of ["demo", "pearl-party", "golden-dragon"]) await expect(demoRow(address)).toHaveCount(1);
+  await expect(demoRow("demo")).toContainText("Takoyaki Party");
+  await page.getByRole("link", { name: "Shops", exact: true }).click();
+  await page.getByTestId("shop-search").fill("pearl-party");
+  await expect(page.getByText("No shop matches.")).toBeVisible();
+
+  // A new demo, copied from Takoyaki Party.
+  const stamp = Date.now().toString(36);
+  const address = `e2e-demo-${stamp}`;
+  await page.getByRole("link", { name: "Demo shops" }).click();
+  await expect(page.getByTestId("create-demo")).toBeDisabled();
+  await page.getByTestId("demo-addressName").fill(address);
+  await page.getByTestId("demo-name").fill(`Demo Test ${stamp}`);
+  await page.getByTestId("demo-nameZh").fill("測試店");
+  await expect(page.getByTestId("demo-from")).toHaveValue("demo");
+  await page.getByTestId("create-demo").click();
+  await expect(page.getByTestId("create-demo-dialog")).toContainText("A copy of Takoyaki Party");
+  await page.getByTestId("create-demo-confirm").click();
+  const made = demoRow(address);
+  await expect(made).toContainText(`Demo Test ${stamp}`);
+  await expect(made.getByTestId("demo-orders-today")).toHaveText("0");
+  await expect(page.getByTestId("demo-addressName")).toHaveValue("");
+
+  // An address any shop or demo has is refused, and the cloud says why.
+  await page.getByTestId("demo-addressName").fill(address);
+  await page.getByTestId("demo-name").fill("Taken");
+  await page.getByTestId("create-demo").click();
+  await page.getByTestId("create-demo-confirm").click();
+  await expect(page.getByTestId("create-demo-dialog").getByTestId("problem")).toHaveText("Another shop already has that address name.");
+  await page.getByTestId("create-demo-dialog").getByRole("button", { name: "Keep as it is" }).click();
+
+  // Its page has the copied menu's shop, and leads back to the demo shops.
+  await made.getByRole("link").click();
+  await expect(page.getByRole("heading", { name: `Demo Test ${stamp}` })).toBeVisible();
+  await expect(page.getByTestId("shop-status")).toHaveText("demo");
+  const shopId = (await page.locator("dt", { hasText: /^Id$/ }).locator("xpath=following-sibling::dd").textContent())!.trim();
+  await page.getByRole("link", { name: "← Demo shops" }).click();
+
+  // Open as owner works for a demo as for any shop: a one-time link to the dashboard's support page.
+  await made.getByTestId("open-support").click();
+  await made.getByTestId("open-support-confirm").click();
+  await expect(made.getByTestId("shown-open")).toHaveAttribute("href", new RegExp(`^${dashboard}/support#[0-9a-f]+$`));
+  await made.getByRole("button", { name: "Not now" }).click();
+
+  // Removed after a confirm, it is gone.
+  await made.getByTestId("remove-demo").click();
+  await expect(made.getByTestId("remove-demo-dialog")).toContainText("cannot be undone");
+  await expect(made.getByTestId("remove-demo-dialog")).not.toContainText("makes this demo again");
+  await made.getByTestId("remove-demo-confirm").click();
+  await expect(made).toHaveCount(0);
+  await expect(demoRow("demo")).toHaveCount(1);
+
+  // All of it is on the activity log, with who did it.
+  await page.getByRole("link", { name: "Activity" }).click();
+  const entry = (action: string, about: string) => page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: about }).first();
+  for (const action of ["created_demo", "opened_support", "removed_demo"]) await expect(entry(action, shopId)).toContainText("admin@slashie.app");
+  await expect(entry("created_demo", shopId)).toContainText("Made a demo shop");
 });

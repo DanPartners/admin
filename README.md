@@ -8,17 +8,18 @@ It talks to the [Dan cloud](https://github.com/DanPartners/cloud)'s admin API (`
 
 | Page | What is there |
 | --- | --- |
-| Overview | The platform's services (database, Stripe card payments, Dan's card fee, Uber Direct, Google sign-in), each ok, off or down, and the counts: shops, active (not suspended by Dan), waiting to join. |
-| Shops | Every shop, newest first, with a search: Dan's status (active, suspended, demo), card payments, the owner's email. For today, 7 days or 30 days (DAN-60): all shops' orders, sales and online share of sales together, and each shop's, which the list can be ordered by. |
+| Overview | The platform's services (database, Stripe card payments, Dan's card fee, Uber Direct, Google sign-in), each ok, off or down, and the counts: shops, active (not suspended by Dan), waiting to join. Demo shops are not counted. |
+| Shops | Every shop, newest first, with a search: Dan's status (active, suspended), card payments, the owner's email. Demo shops are on their own page. For today, 7 days or 30 days (DAN-60): all shops' orders, sales and online share of sales together, and each shop's, which the list can be ordered by. |
 | A shop | The same in full, its usage and sales (orders, sales, online share and average order, with the sales split by where the order came from, how it is received and how it is paid), its last 20 orders (read only), and whether the owner has it open, taking orders, or closed (DAN-88; the owner's own switch, which Dan only reads). Actions: open as owner (a support session, DAN-62), a reset link for the owner, suspend and restore (Dan's own, until DAN-88 called close and reopen), the shop's own deal, and resetting its Stripe connection or Uber Direct (DAN-61). |
 | Plans | Each shop's plan, Dan Basic or Dan Pro (DAN-109), in the shop list and on its page, where **Move to Dan Pro** or **Move to Dan Basic** changes it after a confirm, and the activity log keeps it. Pro unlocks every Pro feature at once; it has no price yet, so nothing is charged. |
+| Demo shops | Every demo shop (DAN-105), by address name, with its name and orders today: shops anyone can order from and open the dashboard of as a visitor, whose orders go after two hours. **Make the demo shop** copies a demo to a new address (checked by the cloud like any shop's), with names in English and Chinese: its menu, options and extras, charges and discounts, allergens, colour, logo, ordering settings and photos, and no orders or activity. **Open as owner** as for any shop. **Remove**, after a confirm, deletes its database, photos and record. The built-in ones (Takoyaki Party at `demo`, Pearl Party at `pearl-party`, Golden Dragon at `golden-dragon`) come back, as they first were, when the cloud next starts. Each action is in the activity log. |
 | Waiting list | Who asked to join; invite them, or invite any email. |
 | Terms | The terms in force; publish a new version (pasted or from a file); withdraw the version in force (DAN-73), which the page suggests when the text looks like a draft. |
 | Activity | Every sign-in and action, who did it and when. |
 
 Every action says what will happen and asks to confirm. A link is shown once, with a copy button. The page refreshes only after you close it, so the link cannot vanish before you copy it. Links are never recorded. Dan can read every shop but changes only Dan's own things, never a shop's menu or orders (decided 27 Nov 2026).
 
-**Open as owner** (DAN-62) makes a one-time link, to be opened within 5 minutes, that opens the shop's dashboard in a new tab as a support session: the owner in everything but the owner's own money and legal acts (terms and deal, Stripe, cancelling an order paid by card), for 30 minutes, in that tab only. A band at the top of the dashboard says it is Dan support and ends it. It is recorded here, and everything changed shows in the shop's own Activity as Dan support. For every shop Dan has not suspended, the demo included.
+**Open as owner** (DAN-62) makes a one-time link, to be opened within 5 minutes, that opens the shop's dashboard in a new tab as a support session: the owner in everything but the owner's own money and legal acts (terms and deal, Stripe, cancelling an order paid by card), for 30 minutes, in that tab only. A band at the top of the dashboard says it is Dan support and ends it. It is recorded here, and everything changed shows in the shop's own Activity as Dan support. For every shop Dan has not suspended, the demo shops included.
 
 ## Run it
 
@@ -62,10 +63,12 @@ The browser test drives the real panel against a real Dan cloud and the stand-in
 node e2e/stand-ins/google.mjs
 ```
 
-Start the cloud with `DAN_DASHBOARD_ORIGINS=http://localhost:3000` first in its list (the support link goes to the first dashboard address; the test expects this one, or `DAN_E2E_DASHBOARD_ORIGIN`), `DAN_GOOGLE_CLIENT_ID=dan-admin-e2e.apps.googleusercontent.com DAN_ADMIN_EMAILS=admin@slashie.app,slashie.ltd@gmail.com DAN_ADMIN_ORIGINS=http://localhost:3010 DAN_GOOGLE_CERTS_URL=http://127.0.0.1:9140/certs`, then:
+Start the cloud with `DAN_STORAGE_DIR` set to an empty folder (the demo shops' photos are kept there; the cloud makes the three built-in demos at start, which takes about half a minute in a debug build), `DAN_DASHBOARD_ORIGINS=http://localhost:3000` first in its list (the support link goes to the first dashboard address; the test expects this one, or `DAN_E2E_DASHBOARD_ORIGIN`), `DAN_GOOGLE_CLIENT_ID=dan-admin-e2e.apps.googleusercontent.com DAN_ADMIN_EMAILS=admin@slashie.app,slashie.ltd@gmail.com DAN_ADMIN_ORIGINS=http://localhost:3010 DAN_GOOGLE_CERTS_URL=http://127.0.0.1:9140/certs`, then:
 
 ```bash
 DAN_E2E_ADMIN=1 npx playwright test
 ```
 
 It checks that another Google account is refused, and that Dan can sign in, read the overview, invite someone (who then joins), make the one-time link that opens that shop as its owner in the dashboard (the link is not followed: support sessions are the dashboard's to test), suspend the shop and restore it, move it to Dan Pro and back, set a deal, and see it all in the activity log. The shop it makes is the only shop it changes, though it also adds to the waiting list and Dan's activity log. It joins one shop a run, and the cloud lets one address join 20 times an hour; restarting the cloud clears the count. On 2 Dec 2026 (DAN-95) it passed against a local cloud.
+
+A second test (DAN-105) checks the demo shops: the three built-in ones are listed there and not in the shop list; Dan makes one from Takoyaki Party, an address already taken is refused with the cloud's words, its page leads back to the demo shops, Open as owner makes its one-time link, Remove takes it away, and the activity log has it all. It removes the demo it makes. On 3 Dec 2026 both tests passed against a local cloud.

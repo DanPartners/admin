@@ -47,13 +47,13 @@ export default function ShopsPage() {
     };
     return [...found].sort((a, b) => figure(b) - figure(a));
   }, [data, search, sort, period]);
-  // The platform's own figures: every real shop, whatever the search shows.
+  // The platform's own figures: every real shop, whatever the search shows. The cloud leaves demo shops out of the list (DAN-105); an older cloud listed one.
   const platform = useMemo(() => totalOf((data ?? []).filter((shop) => shop.status !== "demo").map((shop) => shop.usage), period), [data, period]);
   const periodLabel = PERIODS.find((entry) => entry.key === period)?.label ?? "";
   const online = onlineShare(platform.period);
   return (
     <>
-      <PageTitle title="Shops" lede="Every shop, newest first: its card payments, its owner and how much it is used." />
+      <PageTitle title="Shops" lede="Every shop, newest first: its card payments, its owner and how much it is used. Demo shops have their own page." />
       {data ? (
         <section className="mb-4 border border-rule bg-paper-raised p-4" data-testid="platform-usage">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -75,7 +75,7 @@ export default function ShopsPage() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-xs text-ink-soft">The demo shop is left out. Days are London days; cancelled orders are left out.</p>
+          <p className="mt-3 text-xs text-ink-soft">Demo shops are left out. Days are London days; cancelled orders are left out.</p>
         </section>
       ) : null}
       <label className="mb-4 block max-w-sm text-sm">
