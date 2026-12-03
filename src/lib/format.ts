@@ -74,6 +74,10 @@ export const ACTION_WORDS: Record<string, string> = {
   // Demo shops (DAN-105).
   created_demo: "Made a demo shop",
   removed_demo: "Removed a demo shop",
+  // The admin MCP (DAN-116). A change an AI key made is listed under "AI key <name>, made by <email>".
+  remade_demos: "Made the built-in demos again",
+  made_ai_key: "Made an AI key",
+  revoked_ai_key: "Revoked an AI key",
 };
 
 export type EmailDeliveryWords = {

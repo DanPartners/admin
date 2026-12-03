@@ -20,7 +20,9 @@ export default function ActivityPage() {
             {data.map((entry, i) => (
               <li key={`${entry.at}-${i}`} className="grid grid-cols-[10rem_14rem_minmax(0,1fr)] gap-3 py-2" data-testid="activity-entry" data-action={entry.action}>
                 <span className="text-ink-soft">{when(entry.at)}</span>
-                <span className="truncate">{entry.email}</span>
+                <span className="truncate" title={entry.email}>
+                  {entry.email}
+                </span>
                 <span>
                   {ACTION_WORDS[entry.action] ?? entry.action}
                   {entry.shop ? (

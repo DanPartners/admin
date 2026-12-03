@@ -80,6 +80,20 @@ export type Session = { token: string; email: string; endsAt: string };
 export type DemoShop = Pick<Shop, "id" | "name" | "addressName" | "ordersToday" | "createdAt">;
 /** A new demo shop, copied from one of the demos (`from`, its id or address name). The cloud checks the address name like any shop's. */
 export type NewDemoShop = { addressName: string; name: string; nameZh: string; from: string };
+/**
+ * An AI key for Dan's admin MCP (DAN-116), never the key itself: the cloud
+ * keeps only its hash. `hint` is its last 4 characters. Revoked keys stay listed.
+ */
+export type AiKey = {
+  id: string;
+  name: string;
+  hint: string;
+  madeBy: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  revokedBy: string | null;
+};
 
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
 export const SHOP = `id name addressName status ownerEmail createdAt domains ordersToday ${USAGE}
@@ -168,6 +182,24 @@ export const createDemoShop = (token: string, input: NewDemoShop) =>
   gql<{ createDemoShop: DemoShop }>(`mutation($i: NewDemoShopInput!) { createDemoShop(input: $i) { ${DEMO_SHOP} } }`, { i: input }, token).then((d) => d.createDemoShop);
 /** Deletes a demo shop for good: its orders, menu, settings, photos and record (DAN-105). The cloud refuses any shop that is not a demo. */
 export const removeDemoShop = (token: string, shop: string) => gql<{ removeDemoShop: boolean }>("mutation($s: String!) { removeDemoShop(shop: $s) }", { s: shop }, token);
+/** Makes Takoyaki Party, Pearl Party and Golden Dragon again where they are missing (DAN-116). Answers the ones it made. */
+export const remakeBuiltInDemos = (token: string) =>
+  gql<{ remakeBuiltInDemos: DemoShop[] }>(`mutation { remakeBuiltInDemos { ${DEMO_SHOP} } }`, {}, token).then((d) => d.remakeBuiltInDemos);
+
+const AI_KEY = "id name hint madeBy createdAt lastUsedAt revokedAt revokedBy";
+
+/** Every AI key, newest first, revoked ones too (DAN-116). */
+export const getAiKeys = (token: string) => gql<{ aiKeys: AiKey[] }>(`{ aiKeys { ${AI_KEY} } }`, {}, token).then((d) => d.aiKeys);
+/** A new AI key. `key` is in this answer only: the cloud keeps its hash. */
+export const makeAiKey = (token: string, name: string) =>
+  gql<{ makeAiKey: { key: string; aiKey: AiKey } }>(`mutation($n: String!) { makeAiKey(name: $n) { key aiKey { ${AI_KEY} } } }`, { n: name }, token).then((d) => d.makeAiKey);
+/** Stops an AI key for good: its next request is refused. */
+export const revokeAiKey = (token: string, id: string) =>
+  gql<{ revokeAiKey: AiKey }>(`mutation($id: String!) { revokeAiKey(id: $id) { ${AI_KEY} } }`, { id }, token).then((d) => d.revokeAiKey);
+
+/** Where an AI assistant reaches Dan's admin MCP, with a key in the `X-Dan-Admin-Key` header (DAN-116). */
+export const MCP_URL = `${API_URL}/mcp`;
+
 /** Takes a published version of the terms down (DAN-73). Answers the version in force afterwards, or null. */
 export const withdrawTerms = (token: string, version: string) =>
   gql<{ withdrawTerms: Pick<Terms, "version"> | null }>("mutation($v: String!) { withdrawTerms(version: $v) { version } }", { v: version }, token).then((d) => d.withdrawTerms);

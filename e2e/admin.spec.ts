@@ -222,7 +222,7 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, opens it as its o
   // Removed after a confirm, it is gone.
   await made.getByTestId("remove-demo").click();
   await expect(made.getByTestId("remove-demo-dialog")).toContainText("cannot be undone");
-  await expect(made.getByTestId("remove-demo-dialog")).not.toContainText("makes this demo again");
+  await expect(made.getByTestId("remove-demo-dialog")).not.toContainText("built-in demo");
   await made.getByTestId("remove-demo-confirm").click();
   await expect(made).toHaveCount(0);
   await expect(demoRow("demo")).toHaveCount(1);
@@ -232,4 +232,65 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, opens it as its o
   const entry = (action: string, about: string) => page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: about }).first();
   for (const action of ["created_demo", "opened_support", "removed_demo"]) await expect(entry(action, shopId)).toContainText("admin@slashie.app");
   await expect(entry("created_demo", shopId)).toContainText("Made a demo shop");
+});
+
+test("Dan makes an AI key; an assistant removes a built-in demo through the admin MCP; Dan makes it again and revokes the key, and it is all recorded (DAN-116)", async ({ page, request }) => {
+  test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (README).");
+  test.setTimeout(120_000);
+  await signIn(page, "admin@slashie.app");
+
+  // A key, shown once, listed by its name and last 4 characters only.
+  await page.getByRole("link", { name: "AI keys" }).click();
+  await expect(page.getByTestId("mcp-url")).toHaveText(`${cloud}/mcp`);
+  await expect(page.getByTestId("make-ai-key")).toBeDisabled();
+  const name = `E2E key ${Date.now().toString(36)}`;
+  await page.getByTestId("ai-key-name").fill(name);
+  await page.getByTestId("make-ai-key").click();
+  await page.getByTestId("make-ai-key-confirm").click();
+  const dialog = page.getByTestId("make-ai-key-dialog");
+  const key = await dialog.getByTestId("shown-value").inputValue();
+  expect(key).toMatch(/^dan_ak_[0-9a-f]{64}$/);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  const row = page.locator('[data-testid="ai-key-row"]').filter({ hasText: name });
+  await expect(row).toContainText(`…${key.slice(-4)}`);
+  await expect(row).not.toContainText(key);
+  await expect(row.getByTestId("ai-key-last-used")).toHaveText("Never");
+
+  // The assistant, with the key: no Origin, as from Claude Code.
+  const mcp = (message: object) =>
+    request.post(`${cloud}/mcp`, {
+      headers: { "x-dan-admin-key": key, "content-type": "application/json", accept: "application/json, text/event-stream" },
+      data: message,
+    });
+  const started = await mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } } });
+  expect(started.status()).toBe(200);
+  expect((await started.json()).result.serverInfo.name).toBe("dan-admin");
+  const removed = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "remove_demo_shop", arguments: { shop: "golden-dragon" } } });
+  expect((await removed.json()).result.isError, await removed.text()).toBe(false);
+
+  // Dan makes it again from the Demo shops page.
+  await page.getByRole("link", { name: "Demo shops" }).click();
+  const remake = page.getByTestId("remake-demos");
+  await expect(remake).toContainText("Golden Dragon (golden-dragon)");
+  await remake.getByTestId("remake-demos-button").click();
+  await page.getByTestId("remake-demos-button-confirm").click();
+  await expect(page.locator('[data-testid="demo-row"][data-shop="golden-dragon"]')).toHaveCount(1);
+  await expect(remake).toHaveCount(0);
+
+  // Revoked: the next request is refused, and the page says when it was last used.
+  await page.getByRole("link", { name: "AI keys" }).click();
+  await expect(row.getByTestId("ai-key-last-used")).not.toHaveText("Never");
+  await row.getByTestId("revoke-ai-key").click();
+  await page.getByTestId("revoke-ai-key-confirm").click();
+  await expect(row.getByTestId("ai-key-revoked")).toBeVisible();
+  expect((await mcp({ jsonrpc: "2.0", id: 3, method: "ping" })).status()).toBe(401);
+
+  // The log: the key's change under its name, Dan's under his email.
+  await page.getByRole("link", { name: "Activity" }).click();
+  const entry = (action: string) => page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).first();
+  await expect(entry("removed_demo")).toContainText(`AI key ${name}, made by admin@slashie.app`);
+  await expect(entry("remade_demos")).toContainText("Made the built-in demos again");
+  await expect(entry("remade_demos")).toContainText("admin@slashie.app");
+  await expect(entry("made_ai_key")).toContainText(name);
+  await expect(entry("revoked_ai_key")).toContainText(name);
 });

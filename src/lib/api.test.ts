@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AdminError, createDemoShop, getDemoShops, invite, removeDemoShop, resetLink } from "./api";
+import { AdminError, MCP_URL, createDemoShop, getAiKeys, getDemoShops, invite, makeAiKey, remakeBuiltInDemos, removeDemoShop, resetLink, revokeAiKey } from "./api";
 
 function answer(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -82,5 +82,47 @@ describe("demo shops (DAN-105)", () => {
     const refused = await createDemoShop("token", { addressName: "demo", name: "Again", nameZh: "", from: "demo" }).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(AdminError);
     expect((refused as AdminError).code).toBe("address_taken");
+  });
+});
+
+describe("AI keys and the built-in demos (DAN-116)", () => {
+  const key = { id: "k1", name: "Claude cloud", hint: "9f3a", madeBy: "admin@slashie.app", createdAt: "2026-12-03T12:00:00Z", lastUsedAt: null, revokedAt: null, revokedBy: null };
+
+  it("makes, lists and revokes keys and remakes the demos, each with the admin's token", async () => {
+    const asked: { query: string; variables: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        expect((init.headers as Record<string, string>).authorization).toBe("Bearer token");
+        const body = JSON.parse(String(init.body)) as { query: string; variables: Record<string, unknown> };
+        asked.push(body);
+        if (body.query.includes("makeAiKey")) return answer({ data: { makeAiKey: { key: `dan_ak_${"0".repeat(60)}9f3a`, aiKey: key } } });
+        if (body.query.includes("revokeAiKey")) return answer({ data: { revokeAiKey: { ...key, revokedAt: "2026-12-03T13:00:00Z", revokedBy: "admin@slashie.app" } } });
+        if (body.query.includes("remakeBuiltInDemos")) return answer({ data: { remakeBuiltInDemos: [{ id: "s3", name: "Golden Dragon", addressName: "golden-dragon", ordersToday: 0, createdAt: "2026-12-03T13:00:00Z" }] } });
+        return answer({ data: { aiKeys: [key] } });
+      }),
+    );
+
+    const made = await makeAiKey("token", "Claude cloud");
+    expect(made.key.startsWith("dan_ak_")).toBe(true);
+    expect(made.aiKey.hint).toBe("9f3a");
+    expect(asked[0].variables).toEqual({ n: "Claude cloud" });
+    await expect(getAiKeys("token")).resolves.toEqual([key]);
+    expect(asked[1].query).not.toContain(" key ");
+    const revoked = await revokeAiKey("token", "k1");
+    expect(revoked.revokedBy).toBe("admin@slashie.app");
+    expect(asked[2].variables).toEqual({ id: "k1" });
+    const remade = await remakeBuiltInDemos("token");
+    expect(remade.map((shop) => shop.addressName)).toEqual(["golden-dragon"]);
+  });
+
+  it("names the MCP address on the cloud", () => {
+    expect(MCP_URL).toMatch(/\/mcp$/);
+  });
+
+  it("passes on the cloud's refusal of a 21st working key", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ errors: [{ message: "20 AI keys already work. Revoke one first.", extensions: { code: "too_many_keys" } }] })));
+    const refused = await makeAiKey("token", "One more").catch((error: unknown) => error);
+    expect((refused as AdminError).code).toBe("too_many_keys");
   });
 });

@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { createDemoShop, getDemoShops, removeDemoShop, type DemoShop } from "@/lib/api";
+import { createDemoShop, getDemoShops, remakeBuiltInDemos, removeDemoShop, type DemoShop } from "@/lib/api";
 import { newDemoInput, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { OpenAsOwner } from "@/components/open-as-owner";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { useLoad } from "@/components/use-load";
 
-/** The demos the cloud makes again at its next start when they are missing (the cloud's src/demos.rs). */
-const MADE_BY_THE_CLOUD = ["demo", "pearl-party", "golden-dragon"];
+/** The demos the cloud makes again when they are missing (the cloud's src/demos.rs): at its next start, or with Make the built-in demos again. */
+const MADE_BY_THE_CLOUD = [
+  { address: "demo", name: "Takoyaki Party" },
+  { address: "pearl-party", name: "Pearl Party" },
+  { address: "golden-dragon", name: "Golden Dragon" },
+];
 
 const EMPTY = { addressName: "", name: "", nameZh: "", from: "" };
 
@@ -22,6 +26,7 @@ export default function DemosPage() {
   const from = form.from || (data?.find((shop) => shop.addressName === "demo") ?? data?.[0])?.addressName || "";
   const input = newDemoInput({ ...form, from });
   const source = data?.find((shop) => shop.addressName === from);
+  const missing = data ? MADE_BY_THE_CLOUD.filter((demo) => !data.some((shop) => shop.addressName === demo.address)) : [];
   const field = (key: "addressName" | "name" | "nameZh", label: string, hint: string, placeholder: string) => (
     <label className="text-sm">
       {label}
@@ -105,8 +110,31 @@ export default function DemosPage() {
                 ))}
               </tbody>
             </table>
-            {data.length === 0 ? <p className="p-4 text-ink-soft">No demo shops. The cloud makes Takoyaki Party, Pearl Party and Golden Dragon again when it next starts.</p> : null}
+            {data.length === 0 ? <p className="p-4 text-ink-soft">No demo shops.</p> : null}
           </div>
+
+          {missing.length > 0 ? (
+            <section className="mt-6 border border-rule bg-paper-raised p-4" data-testid="remake-demos">
+              <h2 className="mb-1 font-display text-lg font-medium">Built-in demos missing</h2>
+              <p className="mb-3 text-sm text-ink-soft">
+                {missing.map((demo) => `${demo.name} (${demo.address})`).join(", ")}. The cloud makes {missing.length === 1 ? "it" : "them"} again the next time it starts, or now from here.
+              </p>
+              <ActionButton
+                label="Make the built-in demos again"
+                variant="ink"
+                title="Make the built-in demos again?"
+                body={
+                  <p>
+                    Makes {missing.map((demo) => demo.name).join(", ")} again, as {missing.length === 1 ? "it" : "they"} first came, with no orders. Demos that are there are left as they are. It is recorded in the activity log.
+                  </p>
+                }
+                confirm="Make them"
+                run={async () => void (await remakeBuiltInDemos(admin.token))}
+                onDone={reload}
+                testId="remake-demos-button"
+              />
+            </section>
+          ) : null}
         </>
       ) : problem ? null : (
         <p className="text-ink-soft">Loading…</p>
@@ -117,7 +145,7 @@ export default function DemosPage() {
 
 function DemoRow({ shop, token, reload }: { shop: DemoShop; token: string; reload: () => void }) {
   const address = shop.addressName ?? shop.id;
-  const madeByTheCloud = MADE_BY_THE_CLOUD.includes(address);
+  const madeByTheCloud = MADE_BY_THE_CLOUD.some((demo) => demo.address === address);
   return (
     <tr className="bg-paper-raised hover:bg-paper" data-testid="demo-row" data-shop={address}>
       <td className="p-2">
@@ -147,7 +175,7 @@ function DemoRow({ shop, token, reload }: { shop: DemoShop; token: string; reloa
             body={
               <>
                 <p>Deletes {shop.name} for good: its orders, menu, settings and photos. Its address stops working at once. This cannot be undone.</p>
-                {madeByTheCloud ? <p className="mt-2">The cloud makes this demo again, as it first was, the next time it starts.</p> : null}
+                {madeByTheCloud ? <p className="mt-2">It is a built-in demo: you can make it again, as it first was, from this page, and the cloud makes it again the next time it starts.</p> : null}
               </>
             }
             confirm={`Yes, remove ${shop.name}`}

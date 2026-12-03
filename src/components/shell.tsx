@@ -14,6 +14,7 @@ const NAV = [
   { href: "/waitlist", label: "Waiting list" },
   { href: "/terms", label: "Terms" },
   { href: "/activity", label: "Activity" },
+  { href: "/ai-keys", label: "AI keys" },
 ];
 
 type Admin = {
