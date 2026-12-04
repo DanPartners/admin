@@ -164,7 +164,7 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   await expect(page.getByTestId("stand-in-sign-in")).toBeVisible();
 });
 
-test("Dan lists the demo shops, makes one from Takoyaki Party, opens it as its owner and removes it, and it is all recorded (DAN-105)", async ({ page }) => {
+test("Dan lists the demo shops, makes one from Takoyaki Party, switches its own address, opens it as its owner and removes it, and it is all recorded (DAN-105, DAN-121)", async ({ page }) => {
   test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -206,8 +206,23 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, opens it as its o
   await expect(page.getByTestId("create-demo-dialog").getByTestId("problem")).toHaveText("Another shop already has that address name.");
   await page.getByTestId("create-demo-dialog").getByRole("button", { name: "Keep as it is" }).click();
 
+  // Its own address (DAN-121): Pearl Party's is on; a copy starts with it off. Dan switches it, after a confirm.
+  await expect(demoRow("pearl-party").getByTestId("demo-own-address-switch")).toHaveAttribute("aria-checked", "true");
+  const own = made.getByTestId("demo-own-address-switch");
+  await expect(own).toHaveAttribute("aria-checked", "false");
+  await own.click();
+  await expect(made.getByTestId("demo-own-address-switch-dialog")).toContainText(`Switch on ${address}.`);
+  await made.getByTestId("demo-own-address-switch-confirm").click();
+  await expect(own).toHaveAttribute("aria-checked", "true");
+  await expect(made.getByTestId("demo-own-address-link")).toHaveAttribute("href", new RegExp(`^https://${address}\\.`));
+  await own.click();
+  await expect(made.getByTestId("demo-own-address-switch-dialog")).toContainText("stops working at once");
+  await made.getByTestId("demo-own-address-switch-confirm").click();
+  await expect(own).toHaveAttribute("aria-checked", "false");
+  await expect(made.getByTestId("demo-own-address-link")).toHaveCount(0);
+
   // Its page has the copied menu's shop, and leads back to the demo shops.
-  await made.getByRole("link").click();
+  await made.getByRole("link").first().click();
   await expect(page.getByRole("heading", { name: `Demo Test ${stamp}` })).toBeVisible();
   await expect(page.getByTestId("shop-status")).toHaveText("demo");
   const shopId = (await page.locator("dt", { hasText: /^Id$/ }).locator("xpath=following-sibling::dd").textContent())!.trim();
@@ -230,8 +245,9 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, opens it as its o
   // All of it is on the activity log, with who did it.
   await page.getByRole("link", { name: "Activity" }).click();
   const entry = (action: string, about: string) => page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: about }).first();
-  for (const action of ["created_demo", "opened_support", "removed_demo"]) await expect(entry(action, shopId)).toContainText("admin@slashie.app");
+  for (const action of ["created_demo", "demo_subdomain", "opened_support", "removed_demo"]) await expect(entry(action, shopId)).toContainText("admin@slashie.app");
   await expect(entry("created_demo", shopId)).toContainText("Made a demo shop");
+  await expect(entry("demo_subdomain", shopId)).toContainText("Switched a demo's own address");
 });
 
 test("Dan makes an AI key; an assistant removes a built-in demo through the admin MCP; Dan makes it again and revokes the key, and it is all recorded (DAN-116)", async ({ page, request }) => {

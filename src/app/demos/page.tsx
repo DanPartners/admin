@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { createDemoShop, getDemoShops, remakeBuiltInDemos, removeDemoShop, type DemoShop } from "@/lib/api";
+import { createDemoShop, getDemoShops, remakeBuiltInDemos, removeDemoShop, setDemoSubdomain, type DemoShop } from "@/lib/api";
 import { newDemoInput, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { OpenAsOwner } from "@/components/open-as-owner";
@@ -18,7 +18,7 @@ const MADE_BY_THE_CLOUD = [
 
 const EMPTY = { addressName: "", name: "", nameZh: "", from: "" };
 
-/** Demo shops (DAN-105): every demo, a new one copied from a demo, and removing one. */
+/** Demo shops (DAN-105): every demo, its own address (DAN-121), a new one copied from a demo, and removing one. */
 export default function DemosPage() {
   const { data, problem, reload, admin } = useLoad(getDemoShops);
   const [form, setForm] = useState(EMPTY);
@@ -93,10 +93,11 @@ export default function DemosPage() {
 
           {/* relative: the table's hidden "Actions" heading stays inside the scrolling box on a phone. */}
           <div className="relative overflow-x-auto border border-rule">
-            <table className="w-full min-w-[40rem] text-left text-sm">
+            <table className="w-full min-w-[52rem] text-left text-sm">
               <thead className="bg-paper-deep text-xs tracking-wide text-ink-soft uppercase">
                 <tr>
                   <th className="p-2">Shop</th>
+                  <th className="p-2">Own address</th>
                   <th className="p-2 text-right">Orders today</th>
                   <th className="p-2">Made</th>
                   <th className="p-2">
@@ -161,6 +162,9 @@ function DemoRow({ shop, token, reload }: { shop: DemoShop; token: string; reloa
           ) : null}
         </span>
       </td>
+      <td className="p-2">
+        <OwnAddress shop={shop} token={token} reload={reload} />
+      </td>
       <td className="p-2 text-right font-display tabular-nums" data-testid="demo-orders-today">
         {shop.ordersToday}
       </td>
@@ -186,5 +190,46 @@ function DemoRow({ shop, token, reload }: { shop: DemoShop; token: string; reloa
         </div>
       </td>
     </tr>
+  );
+}
+
+/**
+ * A demo's own <address>.dan.partners (DAN-121): a demo keeps it whatever
+ * its plan, and only Dan switches it. Its links and QR codes keep using its
+ * main address, which is order.dan.partners unless its owner changed it.
+ */
+function OwnAddress({ shop, token, reload }: { shop: DemoShop; token: string; reload: () => void }) {
+  const host = shop.subdomainAddress.replace(/^https?:\/\//, "");
+  const on = shop.subdomain;
+  return (
+    <div className="flex items-center gap-3" data-testid="demo-own-address" data-on={on ? "true" : "false"}>
+      <ActionButton
+        label={`${host}, own address for ${shop.name}`}
+        switchOn={on}
+        title={on ? `Switch off ${host}?` : `Switch on ${host}?`}
+        body={
+          on ? (
+            <p>
+              {host} stops working at once. Its order.dan.partners address keeps working. If {host} was its main address, its links and QR codes go back to order.dan.partners. It is recorded in the activity log.
+            </p>
+          ) : (
+            <p>
+              Anyone can then order from {shop.name} at {host} as well. Its links and QR codes keep using its main address. A demo keeps its own address whatever its plan. It is recorded in the activity log.
+            </p>
+          )
+        }
+        confirm={on ? "Switch it off" : "Switch it on"}
+        run={async () => void (await setDemoSubdomain(token, shop.id, !on))}
+        onDone={reload}
+        testId="demo-own-address-switch"
+      />
+      {on ? (
+        <a href={shop.subdomainAddress} target="_blank" rel="noreferrer" className="font-mono text-xs underline-offset-2 hover:underline" data-testid="demo-own-address-link">
+          {host}
+        </a>
+      ) : (
+        <span className="font-mono text-xs text-ink-soft">{host}</span>
+      )}
+    </div>
   );
 }

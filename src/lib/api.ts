@@ -77,7 +77,12 @@ export type Terms = { version: string; publishedAt: string; text: string };
 export type Activity = { at: string; email: string; action: string; shop: string | null; detail: string };
 export type Session = { token: string; email: string; endsAt: string };
 /** A demo shop (DAN-105): anyone can order from it and open its dashboard as a visitor. Its orders go after two hours. */
-export type DemoShop = Pick<Shop, "id" | "name" | "addressName" | "ordersToday" | "createdAt">;
+export type DemoShop = Pick<Shop, "id" | "name" | "addressName" | "ordersToday" | "createdAt"> & {
+  /** Its own <address>.dan.partners is switched on (DAN-119, DAN-121). A demo keeps it whatever its plan; Dan switches it here. */
+  subdomain: boolean;
+  /** https://<address>.dan.partners. */
+  subdomainAddress: string;
+};
 /** A new demo shop, copied from one of the demos (`from`, its id or address name). The cloud checks the address name like any shop's. */
 export type NewDemoShop = { addressName: string; name: string; nameZh: string; from: string };
 /**
@@ -118,7 +123,7 @@ export const getShop = (token: string, id: string) =>
     token,
   );
 
-const DEMO_SHOP = "id name addressName ordersToday createdAt";
+const DEMO_SHOP = "id name addressName ordersToday createdAt subdomain subdomainAddress";
 
 /** The demo shops, by address name (DAN-105). The shop list leaves them out. */
 export const getDemoShops = (token: string) => gql<{ demoShops: DemoShop[] }>(`{ demoShops { ${DEMO_SHOP} } }`, {}, token).then((d) => d.demoShops);
@@ -183,6 +188,9 @@ export const createDemoShop = (token: string, input: NewDemoShop) =>
 /** Deletes a demo shop for good: its orders, menu, settings, photos and record (DAN-105). The cloud refuses any shop that is not a demo. */
 export const removeDemoShop = (token: string, shop: string) => gql<{ removeDemoShop: boolean }>("mutation($s: String!) { removeDemoShop(shop: $s) }", { s: shop }, token);
 /** Makes Takoyaki Party, Pearl Party and Golden Dragon again where they are missing (DAN-116). Answers the ones it made. */
+/** Switches a demo's own <address>.dan.partners on or off (DAN-121). Its main address stays; switched off while main, links go back to order.dan.partners. The cloud refuses a shop that is not a demo. */
+export const setDemoSubdomain = (token: string, shop: string, on: boolean) =>
+  gql<{ setDemoSubdomain: DemoShop }>(`mutation($s: String!, $on: Boolean!) { setDemoSubdomain(shop: $s, on: $on) { ${DEMO_SHOP} } }`, { s: shop, on }, token).then((d) => d.setDemoSubdomain);
 export const remakeBuiltInDemos = (token: string) =>
   gql<{ remakeBuiltInDemos: DemoShop[] }>(`mutation { remakeBuiltInDemos { ${DEMO_SHOP} } }`, {}, token).then((d) => d.remakeBuiltInDemos);
 

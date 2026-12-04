@@ -42,6 +42,7 @@ describe("the admin's words and numbers", () => {
   it("names the demo shop actions and plan changes in the activity log", () => {
     expect(ACTION_WORDS.created_demo).toBe("Made a demo shop");
     expect(ACTION_WORDS.removed_demo).toBe("Removed a demo shop");
+    expect(ACTION_WORDS.demo_subdomain).toBe("Switched a demo's own address");
     expect(ACTION_WORDS.set_plan).toBe("Changed the plan");
   });
 

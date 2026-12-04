@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Dialog, Problem } from "./ui";
+import { Button, Dialog, Problem, Switch } from "./ui";
 
 /**
  * What an action gives back to show once: a link to copy. With
@@ -31,6 +31,7 @@ export function ActionButton({
   onDone,
   testId,
   disabled,
+  switchOn,
 }: {
   label: string;
   title: string;
@@ -41,6 +42,8 @@ export function ActionButton({
   onDone?: () => void;
   testId?: string;
   disabled?: boolean;
+  /** Shown as an on or off switch instead of a button (`label` names it for a screen reader). It still asks first. */
+  switchOn?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,9 +59,13 @@ export function ActionButton({
   };
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)} data-testid={testId} disabled={disabled}>
-        {label}
-      </Button>
+      {switchOn === undefined ? (
+        <Button variant={variant} onClick={() => setOpen(true)} data-testid={testId} disabled={disabled}>
+          {label}
+        </Button>
+      ) : (
+        <Switch on={switchOn} label={label} onClick={() => setOpen(true)} testId={testId} disabled={disabled} />
+      )}
       <Dialog open={open} title={shown ? shown.label : title} onClose={close} testId={testId ? `${testId}-dialog` : undefined}>
         {shown ? (
           <>

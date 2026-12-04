@@ -74,6 +74,8 @@ export const ACTION_WORDS: Record<string, string> = {
   // Demo shops (DAN-105).
   created_demo: "Made a demo shop",
   removed_demo: "Removed a demo shop",
+  // A demo's own <address>.dan.partners (DAN-119, DAN-121): the detail says which and on or off.
+  demo_subdomain: "Switched a demo's own address",
   // The admin MCP (DAN-116). A change an AI key made is listed under "AI key <name>, made by <email>".
   remade_demos: "Made the built-in demos again",
   made_ai_key: "Made an AI key",

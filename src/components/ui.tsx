@@ -20,6 +20,25 @@ export function Button({ variant = "line", className = "", ...props }: ButtonPro
   );
 }
 
+/** An on or off switch. Pressing it asks `onClick`; the state shown is `on` until the caller changes it. */
+export function Switch({ on, label, onClick, testId, disabled }: { on: boolean; label: string; onClick: () => void; testId?: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      data-testid={testId}
+      data-on={on ? "true" : "false"}
+      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${on ? "bg-ok" : "bg-paper-deep"}`}
+    >
+      <span className={`inline-block size-5 rounded-full bg-paper-raised shadow transition-transform ${on ? "translate-x-5.5" : "translate-x-0.5"}`} />
+    </button>
+  );
+}
+
 export function PageTitle({ title, lede }: { title: string; lede?: string }) {
   return (
     <header className="mb-6">

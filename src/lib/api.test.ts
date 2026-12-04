@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AdminError, MCP_URL, createDemoShop, getAiKeys, getDemoShops, invite, makeAiKey, remakeBuiltInDemos, removeDemoShop, resetLink, revokeAiKey } from "./api";
+import { AdminError, MCP_URL, createDemoShop, getAiKeys, getDemoShops, invite, makeAiKey, remakeBuiltInDemos, removeDemoShop, resetLink, revokeAiKey, setDemoSubdomain } from "./api";
 
 function answer(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -72,6 +72,34 @@ describe("demo shops (DAN-105)", () => {
     await removeDemoShop("token", "s2");
     expect(asked[2].query).toContain("removeDemoShop(shop: $s)");
     expect(asked[2].variables).toEqual({ s: "s2" });
+  });
+
+  it("asks for each demo's own address and switches it, refused for a shop that is not a demo (DAN-121)", async () => {
+    const asked: { query: string; variables: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        expect((init.headers as Record<string, string>).authorization).toBe("Bearer token");
+        const body = JSON.parse(String(init.body)) as { query: string; variables: Record<string, unknown> };
+        asked.push(body);
+        if (body.variables.s === "lotus") {
+          return answer({ errors: [{ message: "Only a demo shop's address can be switched here.", extensions: { code: "not_a_demo" } }] });
+        }
+        return answer({
+          data: {
+            setDemoSubdomain: { id: "s1", name: "Pearl Party", addressName: "pearl-party", ordersToday: 0, createdAt: "2026-12-03T10:00:00Z", subdomain: false, subdomainAddress: "https://pearl-party.dan.partners" },
+          },
+        });
+      }),
+    );
+    const off = await setDemoSubdomain("token", "s1", false);
+    expect(off.subdomain).toBe(false);
+    expect(off.subdomainAddress).toBe("https://pearl-party.dan.partners");
+    expect(asked[0].query).toContain("setDemoSubdomain(shop: $s, on: $on)");
+    expect(asked[0].query).toContain("subdomain subdomainAddress");
+    expect(asked[0].variables).toEqual({ s: "s1", on: false });
+    const refused = await setDemoSubdomain("token", "lotus", true).catch((error: unknown) => error);
+    expect((refused as AdminError).code).toBe("not_a_demo");
   });
 
   it("passes on the cloud's refusal of a taken address", async () => {
