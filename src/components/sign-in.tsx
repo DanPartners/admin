@@ -64,6 +64,9 @@ export function SignIn() {
       <p className="font-wordmark text-6xl leading-none">Dan</p>
       <p className="mt-2 border-t-[3px] border-ink pt-3 font-display text-xl font-medium">Admin</p>
       <p className="mt-3 text-ink-soft">For Dan only. Sign in with the Google account Dan uses for admin.</p>
+      <p className="mt-2 text-sm text-ink-soft" data-testid="stay-signed-in">
+        You stay signed in on this browser until 30 days after you last use it. On a shared computer, sign out when you finish.
+      </p>
       <div className="mt-8 min-h-12" ref={button} data-testid="google-button" />
       {CLIENT_ID ? <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onLoad={showGoogle} /> : (
         <p className="border-l-4 border-rule px-3 py-2 text-sm text-ink-soft" data-testid="no-google-client">

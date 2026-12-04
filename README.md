@@ -43,7 +43,7 @@ It runs on port 3010.
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Dan's Google OAuth client id (web). Public, not a secret; the cloud must have the same one in `DAN_GOOGLE_CLIENT_ID`. |
 | `NEXT_PUBLIC_DAN_STAND_IN_GOOGLE` | Local runs and tests only: the stand-in for Google (`e2e/stand-ins/google.mjs`). Ignored in a production build. |
 
-The sign-in is kept for the browser tab only (sessionStorage) and ends after 12 hours. No secret is ever set here.
+The sign-in is kept in the browser (localStorage) and shared by its tabs (DAN-124): it lasts until 30 days after Dan last used it, each visit renewing it in the cloud, and signing out in one tab signs out the others. A sign-in the earlier version kept for one tab is moved over once. **Sign out everywhere** in the header ends every admin sign-in for Dan's email, on every device, after asking; it is in the activity log. On a shared computer, sign out when finished. No secret is ever set here.
 
 ## Deploy
 
@@ -83,4 +83,6 @@ A fourth test (DAN-123) needs the stand-in for DNS over HTTPS too, so the cloud 
 node e2e/stand-ins/dns.mjs
 ```
 
-Start the cloud with `DAN_DNS_URL=http://127.0.0.1:9150/resolve DAN_OWN_DOMAIN_CNAME=b9873fdfead3f38d.vercel-dns-017.com` as well, then run with `DAN_E2E_DNS=http://127.0.0.1:9150`. It makes a shop on Dan Pro whose owner adds three domains (the test sets their DNS at the stand-in: Cloudflare's nameservers, one CNAME pointing at Vercel); the ready one is listed first with its record and DNS company, Connect on a waiting one warns, Connect on the ready one connects it (the owner's addresses then have it), Refuse wants a reason and the owner then reads it, a connected domain the owner removes shows as Removed until Done clears it, and the activity log has it all. Without `DAN_E2E_DNS` it is skipped. On 4 Dec 2026 all four tests passed against a local cloud.
+Start the cloud with `DAN_DNS_URL=http://127.0.0.1:9150/resolve DAN_OWN_DOMAIN_CNAME=b9873fdfead3f38d.vercel-dns-017.com` as well, then run with `DAN_E2E_DNS=http://127.0.0.1:9150`. It makes a shop on Dan Pro whose owner adds three domains (the test sets their DNS at the stand-in: Cloudflare's nameservers, one CNAME pointing at Vercel); the ready one is listed first with its record and DNS company, Connect on a waiting one warns, Connect on the ready one connects it (the owner's addresses then have it), Refuse wants a reason and the owner then reads it, a connected domain the owner removes shows as Removed until Done clears it, and the activity log has it all. Without `DAN_E2E_DNS` it is skipped. 
+
+A fifth test (DAN-124) needs nothing more: signed in, a second tab is signed in and stays so once the first closes; a sign-in kept by the earlier version for one tab is moved over; Sign out everywhere asks first, signs out every tab, and the old token no longer works; the activity log has it. The suite signs in 7 times, under the cloud's limit of 10 sign-ins per 5 minutes per caller: run it again straight away and sign-in says "Too many tries" (restart the local cloud, or wait). On 4 Dec 2026 all five tests passed against a local cloud.

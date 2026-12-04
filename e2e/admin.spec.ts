@@ -14,7 +14,10 @@ const dashboard = process.env.DAN_E2E_DASHBOARD_ORIGIN ?? "http://localhost:3000
 
 async function signIn(page: Page, email: string) {
   await page.goto("/");
-  await page.evaluate(() => sessionStorage.clear());
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
   await page.reload();
   const form = page.getByTestId("stand-in-sign-in");
   await form.getByLabel("Email").fill(email);
@@ -160,7 +163,7 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   await expect(entry("signed_in", "admin@slashie.app")).toBeVisible();
 
   // Signing out ends it.
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByTestId("stand-in-sign-in")).toBeVisible();
 });
 
@@ -317,7 +320,7 @@ test("Dan connects an owner's ready domain, refuses one with a reason, and clear
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, "admin@slashie.app");
   await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
-  const adminToken = await page.evaluate(() => (JSON.parse(sessionStorage.getItem("dan.admin.session") ?? "{}") as { token: string }).token);
+  const adminToken = await page.evaluate(() => (JSON.parse(localStorage.getItem("dan.admin.session") ?? "{}") as { token: string }).token);
   const ask = async (token: string, origin: string, query: string, variables: Record<string, unknown> = {}) => {
     const answer = await request.post(`${cloud}/graphql`, { headers: { origin, authorization: `Bearer ${token}` }, data: { query, variables } });
     const body = (await answer.json()) as { data?: Record<string, unknown>; errors?: unknown };
@@ -402,4 +405,56 @@ test("Dan connects an owner's ready domain, refuses one with a reason, and clear
   await expect(entry("refused_domain")).toContainText("This domain belongs to another business.");
   await expect(entry("cleared_domain")).toContainText("Took a removed domain out of Vercel");
   for (const action of ["approved_domain", "refused_domain", "cleared_domain"]) await expect(entry(action)).toContainText("admin@slashie.app");
+});
+
+test("Dan stays signed in across tabs and after closing them, a sign-in from before is kept, and Sign out everywhere ends them all in every tab (DAN-124)", async ({ page, context }) => {
+  test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, "admin@slashie.app");
+  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("dan.admin.session") ?? "null") as { token: string; endsAt: string } | null);
+  const session = await stored();
+  const days = (Date.parse(session!.endsAt) - Date.now()) / 86_400_000;
+  expect(days).toBeGreaterThan(29.9);
+  expect(days).toBeLessThan(30.1);
+
+  // A new tab is signed in, and still is once the first one closes.
+  const other = await context.newPage();
+  await other.goto("/shops");
+  await expect(other.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await page.close();
+  await other.reload();
+  await expect(other.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+
+  // A sign-in the old version kept for one tab is moved into the browser's storage, so nobody is signed out by the update.
+  const first = await context.newPage();
+  await first.goto("/");
+  await expect(first.getByTestId("signed-in-as")).toBeVisible();
+  const live = await first.evaluate(() => localStorage.getItem("dan.admin.session"));
+  await first.evaluate((raw) => {
+    localStorage.clear();
+    sessionStorage.setItem("dan.admin.session", raw ?? "");
+  }, live);
+  await first.reload();
+  await expect(first.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  expect(await first.evaluate(() => [sessionStorage.getItem("dan.admin.session"), localStorage.getItem("dan.admin.session") !== null])).toEqual([null, true]);
+  await other.reload();
+  await expect(other.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+
+  // Sign out everywhere asks first, then every tab is signed out (signing out in one tab signs out the others) and the token no longer works.
+  const token = (JSON.parse(live ?? "{}") as { token: string }).token;
+  await first.getByTestId("sign-out-everywhere").click();
+  await expect(first.getByTestId("sign-out-everywhere-dialog")).toContainText("Every admin sign-in for admin@slashie.app ends");
+  await first.getByTestId("sign-out-everywhere-confirm").click();
+  await expect(first.getByTestId("stand-in-sign-in")).toBeVisible();
+  await expect(other.getByTestId("stand-in-sign-in")).toBeVisible();
+  await expect(first.getByTestId("stay-signed-in")).toHaveText("You stay signed in on this browser until 30 days after you last use it. On a shared computer, sign out when you finish.");
+  const me = await first.request.post(`${cloud}/graphql`, { headers: { origin: "http://localhost:3010", authorization: `Bearer ${token}` }, data: { query: "{ me { email } }" } });
+  expect(((await me.json()) as { errors?: { extensions?: { code?: string } }[] }).errors?.[0]?.extensions?.code).toBe("unauthorized");
+
+  // It is recorded.
+  await signIn(first, "admin@slashie.app");
+  await first.getByRole("link", { name: "Activity" }).click();
+  await expect(first.getByText("Signed out everywhere").first()).toBeVisible();
 });

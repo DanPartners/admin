@@ -32,6 +32,7 @@ export function ActionButton({
   testId,
   disabled,
   switchOn,
+  className,
 }: {
   label: string;
   title: string;
@@ -44,6 +45,8 @@ export function ActionButton({
   disabled?: boolean;
   /** Shown as an on or off switch instead of a button (`label` names it for a screen reader). It still asks first. */
   switchOn?: boolean;
+  /** Extra classes for the button, e.g. a smaller one in the header. */
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -60,7 +63,7 @@ export function ActionButton({
   return (
     <>
       {switchOn === undefined ? (
-        <Button variant={variant} onClick={() => setOpen(true)} data-testid={testId} disabled={disabled}>
+        <Button variant={variant} onClick={() => setOpen(true)} data-testid={testId} disabled={disabled} className={className}>
           {label}
         </Button>
       ) : (

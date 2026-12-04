@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext } from "react";
-import { AdminError, signOut } from "@/lib/api";
+import { createContext, useCallback, useContext, useEffect } from "react";
+import { AdminError, getMe, signOut, signOutEverywhere } from "@/lib/api";
 import { saveSession, useSession } from "@/lib/session";
+import { ActionButton } from "./action";
 import { SignIn } from "./sign-in";
 
 const NAV = [
@@ -44,6 +45,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }
     return "Something went wrong. Try again.";
   }, []);
+  // Each visit renews the sign-in in the cloud (30 days from now); keep this browser's copy of its end current.
+  const token = session?.token;
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    getMe(token)
+      .then((me) => {
+        if (live && me.endsAt) saveSession({ token, email: me.email, endsAt: me.endsAt });
+      })
+      .catch((error: unknown) => {
+        if (live) explain(error);
+      });
+    return () => {
+      live = false;
+    };
+  }, [token, explain]);
   if (!session) return <SignIn />;
   return (
     <AdminContext.Provider value={{ token: session.token, email: session.email, explain }}>
@@ -78,6 +95,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
               >
                 Sign out
               </button>
+              <ActionButton
+                label="Sign out everywhere"
+                variant="danger"
+                className="min-h-8! px-2! text-xs"
+                title="Sign out everywhere?"
+                body={
+                  <>
+                    <p className="mb-2">
+                      Every admin sign-in for <strong>{session.email}</strong> ends: in this browser, in other browsers, and on other devices. Use it if a laptop or phone is lost.
+                    </p>
+                    <p>You then sign in again here with Google. It is recorded in the activity log.</p>
+                  </>
+                }
+                confirm="Sign out everywhere"
+                run={async () => {
+                  await signOutEverywhere(session.token);
+                  saveSession(null);
+                }}
+                testId="sign-out-everywhere"
+              />
             </div>
           </div>
         </header>

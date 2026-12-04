@@ -82,7 +82,7 @@ function DomainCard({ request, addedAgain, token, reload }: { request: DomainReq
         <span className="font-mono text-base font-medium break-all" data-testid="domain-name">
           {request.domain}
         </span>
-        <Button className="min-h-8 px-2 text-xs" onClick={() => void navigator.clipboard?.writeText(request.domain)} aria-label={`Copy ${request.domain}`}>
+        <Button className="min-h-8! px-2! text-xs" onClick={() => void navigator.clipboard?.writeText(request.domain)} aria-label={`Copy ${request.domain}`}>
           Copy
         </Button>
         <Pill tone={status.tone} testId="domain-status">

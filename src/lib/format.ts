@@ -55,6 +55,7 @@ export function pence(text: string): number | null {
 
 export const ACTION_WORDS: Record<string, string> = {
   signed_in: "Signed in",
+  signed_out_everywhere: "Signed out everywhere",
   invited: "Invited",
   reset_link: "Made a reset link",
   // The shop server went in DAN-94. Older entries keep their action names and read the same.

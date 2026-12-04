@@ -8,6 +8,7 @@ import {
   getAiKeys,
   getDemoShops,
   getDomainRequests,
+  getMe,
   invite,
   makeAiKey,
   refuseDomain,
@@ -16,6 +17,7 @@ import {
   resetLink,
   revokeAiKey,
   setDemoSubdomain,
+  signOutEverywhere,
   type DomainRequest,
 } from "./api";
 
@@ -224,5 +226,31 @@ describe("owners' own domains (DAN-123)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => answer({ errors: [{ message: "Your own domain is part of Dan Pro.", extensions: { code: "not_in_plan" } }] })));
     const refused = await approveDomain("token", "s1", "order.goldendragon.co.uk").catch((error: unknown) => error);
     expect((refused as AdminError).code).toBe("not_in_plan");
+  });
+});
+
+describe("staying signed in (DAN-124)", () => {
+  it("asks who is signed in and when the sign-in ends", async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(JSON.parse(String(init.body)).query).toBe("{ me { email endsAt } }");
+      expect((init.headers as Record<string, string>).authorization).toBe("Bearer token");
+      return answer({ data: { me: { email: "admin@slashie.app", endsAt: "2027-01-03T12:00:00Z" } } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getMe("token")).resolves.toEqual({ email: "admin@slashie.app", endsAt: "2027-01-03T12:00:00Z" });
+  });
+
+  it("signs out everywhere and says how many sign-ins ended", async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(JSON.parse(String(init.body)).query).toBe("mutation { signOutEverywhere }");
+      return answer({ data: { signOutEverywhere: 3 } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(signOutEverywhere("token")).resolves.toBe(3);
+  });
+
+  it("passes on an ended sign-in as unauthorized", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: null, errors: [{ message: "Sign in with Google first.", extensions: { code: "unauthorized" } }] })));
+    await expect(getMe("old")).rejects.toMatchObject({ code: "unauthorized" });
   });
 });

@@ -145,6 +145,12 @@ export const signInAdmin = (googleIdToken: string) =>
 
 export const signOut = (token: string) => gql<{ signOut: boolean }>("mutation { signOut }", {}, token).catch(() => undefined);
 
+/** Who is signed in, and when the sign-in ends: 30 days after its last use, which this call is (DAN-124). */
+export const getMe = (token: string) => gql<{ me: { email: string; endsAt: string | null } }>("{ me { email endsAt } }", {}, token).then((d) => d.me);
+
+/** Ends every admin sign-in for this email, on every device, this one included (DAN-124). How many ended. */
+export const signOutEverywhere = (token: string) => gql<{ signOutEverywhere: number }>("mutation { signOutEverywhere }", {}, token).then((d) => d.signOutEverywhere);
+
 export const getOverview = (token: string) =>
   gql<{ overview: Overview }>("{ overview { services { name state detail } counts { shops openShops waitingToJoin } } }", {}, token).then((d) => d.overview);
 
