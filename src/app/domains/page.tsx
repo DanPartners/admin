@@ -50,7 +50,13 @@ export default function DomainsPage() {
               </p>
               <ul className="space-y-3" data-testid="domain-requests">
                 {requests.map((request) => (
-                  <DomainCard key={`${request.shop}-${request.domain}-${request.status}`} request={request} token={admin.token} reload={reload} />
+                  <DomainCard
+                    key={`${request.shop}-${request.domain}-${request.status}`}
+                    request={request}
+                    addedAgain={request.status === "removed" && requests.some((other) => other.shop === request.shop && other.domain === request.domain && other.status !== "removed")}
+                    token={admin.token}
+                    reload={reload}
+                  />
                 ))}
               </ul>
             </>
@@ -63,7 +69,8 @@ export default function DomainsPage() {
   );
 }
 
-function DomainCard({ request, token, reload }: { request: DomainRequest; token: string; reload: () => void }) {
+/** `addedAgain`: a removed domain its owner has added again, which may as well stay in Vercel. */
+function DomainCard({ request, addedAgain, token, reload }: { request: DomainRequest; addedAgain: boolean; token: string; reload: () => void }) {
   const status = domainStatusWords(request.status);
   const found = domainFoundWords(request);
   const open = request.status === "waiting" || request.status === "ready";
@@ -88,6 +95,11 @@ function DomainCard({ request, token, reload }: { request: DomainRequest; token:
         </Link>{" "}
         <span className="font-mono text-xs text-ink-soft">{address}</span> <span className="text-ink-soft">· {planWords(request.plan === "pro" ? "PRO" : "BASIC")}</span>
       </p>
+      {addedAgain ? (
+        <p className="mt-1 text-sm text-warn" data-testid="domain-added-again">
+          Its owner has added it again: leave it in Vercel. Connecting the new one clears this, or press Done.
+        </p>
+      ) : null}
       {onBasic && open ? (
         <p className="mt-1 text-sm text-accent" data-testid="domain-on-basic">
           The shop is on Dan Basic now: the cloud refuses to connect it until the shop is on Dan Pro again.
