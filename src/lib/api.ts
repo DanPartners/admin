@@ -100,6 +100,40 @@ export type AiKey = {
   revokedBy: string | null;
 };
 
+/**
+ * One of a shop's own domains being connected or removed (DAN-52 part B,
+ * DAN-123). The owner adds it in Settings, Domain; the cloud checks its DNS
+ * every five minutes. `ready`: the record points at Dan, so add it in the
+ * ordering site's Vercel project, then approve. `removed`: the owner took it
+ * away, so take it out of Vercel, then mark it done.
+ */
+export type DomainRequest = {
+  shop: string;
+  shopName: string;
+  addressName: string | null;
+  /** basic or pro. Only a shop on Pro can have its own domain. */
+  plan: string;
+  domain: string;
+  status: DomainStatus;
+  /** CNAME for a subdomain, A for a root domain. */
+  recordType: string;
+  /** The record's name at the owner's DNS company: "order", or "@" for the root. */
+  recordName: string;
+  recordValue: string;
+  /** The DNS company, when the cloud knows it from the nameservers. */
+  provider: string | null;
+  nameserver: string | null;
+  /** What the last check found when not right: not_registered, no_record, elsewhere (see foundValue) or unreachable. */
+  found: string | null;
+  foundValue: string | null;
+  checkedAt: string | null;
+  requestedAt: string;
+  /** Dan's reason, on a refused domain. */
+  reason: string | null;
+  removedAt: string | null;
+};
+export type DomainStatus = "waiting" | "ready" | "refused" | "removed";
+
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
 export const SHOP = `id name addressName status ownerEmail createdAt domains ordersToday ${USAGE}
   cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } } plan`;
@@ -187,12 +221,28 @@ export const createDemoShop = (token: string, input: NewDemoShop) =>
   gql<{ createDemoShop: DemoShop }>(`mutation($i: NewDemoShopInput!) { createDemoShop(input: $i) { ${DEMO_SHOP} } }`, { i: input }, token).then((d) => d.createDemoShop);
 /** Deletes a demo shop for good: its orders, menu, settings, photos and record (DAN-105). The cloud refuses any shop that is not a demo. */
 export const removeDemoShop = (token: string, shop: string) => gql<{ removeDemoShop: boolean }>("mutation($s: String!) { removeDemoShop(shop: $s) }", { s: shop }, token);
-/** Makes Takoyaki Party, Pearl Party and Golden Dragon again where they are missing (DAN-116). Answers the ones it made. */
 /** Switches a demo's own <address>.dan.partners on or off (DAN-121). Its main address stays; switched off while main, links go back to order.dan.partners. The cloud refuses a shop that is not a demo. */
 export const setDemoSubdomain = (token: string, shop: string, on: boolean) =>
   gql<{ setDemoSubdomain: DemoShop }>(`mutation($s: String!, $on: Boolean!) { setDemoSubdomain(shop: $s, on: $on) { ${DEMO_SHOP} } }`, { s: shop, on }, token).then((d) => d.setDemoSubdomain);
+/** Makes Takoyaki Party, Pearl Party and Golden Dragon again where they are missing (DAN-116). Answers the ones it made. */
 export const remakeBuiltInDemos = (token: string) =>
   gql<{ remakeBuiltInDemos: DemoShop[] }>(`mutation { remakeBuiltInDemos { ${DEMO_SHOP} } }`, {}, token).then((d) => d.remakeBuiltInDemos);
+
+const DOMAIN_REQUEST = "shop shopName addressName plan domain status recordType recordName recordValue provider nameserver found foundValue checkedAt requestedAt reason removedAt";
+
+/** Every own domain being connected or removed, ready ones first, then removed, waiting and refused (DAN-123). */
+export const getDomainRequests = (token: string) => gql<{ domainRequests: DomainRequest[] }>(`{ domainRequests { ${DOMAIN_REQUEST} } }`, {}, token).then((d) => d.domainRequests);
+/** Connects an own domain once it is in Vercel: it works at once. The cloud refuses one the shop's plan does not allow. Answers the shop's domains. */
+export const approveDomain = (token: string, shop: string, domain: string) =>
+  gql<{ approveDomain: { domains: string[] } }>("mutation($s: String!, $d: String!) { approveDomain(shop: $s, domain: $d) { domains } }", { s: shop, d: domain }, token).then((d) => d.approveDomain.domains);
+/** Refuses an own domain with a reason the owner reads, 1 to 300 characters. */
+export const refuseDomain = (token: string, shop: string, domain: string, reason: string) =>
+  gql<{ refuseDomain: DomainRequest }>(`mutation($s: String!, $d: String!, $r: String!) { refuseDomain(shop: $s, domain: $d, reason: $r) { ${DOMAIN_REQUEST} } }`, { s: shop, d: domain, r: reason }, token).then(
+    (d) => d.refuseDomain,
+  );
+/** A removed domain is out of Vercel: it leaves the list. */
+export const clearRemovedDomain = (token: string, shop: string, domain: string) =>
+  gql<{ clearRemovedDomain: boolean }>("mutation($s: String!, $d: String!) { clearRemovedDomain(shop: $s, domain: $d) }", { s: shop, d: domain }, token).then((d) => d.clearRemovedDomain);
 
 const AI_KEY = "id name hint madeBy createdAt lastUsedAt revokedAt revokedBy";
 

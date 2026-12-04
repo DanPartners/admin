@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_WORDS, ago, basisPoints, dealText, emailDeliveryWords, money, newDemoInput, pence } from "./format";
+import { ACTION_WORDS, ago, basisPoints, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, pence, refuseReason, sortDomainRequests } from "./format";
+import type { DomainRequest } from "./api";
 import { AdminError, unwrap } from "./api";
 
 describe("the admin's words and numbers", () => {
@@ -72,5 +73,33 @@ describe("the admin's words and numbers", () => {
     }
     expect(unwrap({ data: { ok: true } })).toEqual({ ok: true });
     expect(() => unwrap(null)).toThrow("could not read");
+  });
+
+  it("puts own domains in the order Dan works through them and says what the DNS check found (DAN-123)", () => {
+    const base = { shop: "s1", shopName: "Golden Dragon", addressName: "golden-dragon", plan: "pro", recordType: "CNAME", recordName: "order", recordValue: "x.vercel-dns-017.com", provider: null, nameserver: null, found: null, foundValue: null, checkedAt: null, reason: null, removedAt: null };
+    const at = (status: string, domain: string, requestedAt: string) => ({ ...base, status, domain, requestedAt }) as DomainRequest;
+    const sorted = sortDomainRequests([at("refused", "a.example", "2026-12-01T00:00:00Z"), at("waiting", "b.example", "2026-12-01T00:00:00Z"), at("ready", "c.example", "2026-12-03T00:00:00Z"), at("ready", "d.example", "2026-12-02T00:00:00Z"), at("removed", "e.example", "2026-12-01T00:00:00Z")]);
+    expect(sorted.map((r) => r.domain)).toEqual(["d.example", "c.example", "e.example", "b.example", "a.example"]);
+    expect(domainStatusWords("ready")).toEqual({ text: "Ready to connect", tone: "good" });
+    expect(domainStatusWords("refused").tone).toBe("bad");
+
+    const checked = "2026-12-04T10:00:00Z";
+    expect(domainFoundWords({ found: null, foundValue: null, checkedAt: null })).toBe("Not checked yet.");
+    expect(domainFoundWords({ found: null, foundValue: null, checkedAt: checked })).toBe("");
+    expect(domainFoundWords({ found: "not_registered", foundValue: null, checkedAt: checked })).toBe("The domain is not registered.");
+    expect(domainFoundWords({ found: "no_record", foundValue: null, checkedAt: checked })).toBe("No record yet.");
+    expect(domainFoundWords({ found: "elsewhere", foundValue: "shops.wix.com", checkedAt: checked })).toBe("Points at shops.wix.com, not Dan.");
+    expect(domainFoundWords({ found: "unreachable", foundValue: null, checkedAt: checked })).toContain("could not be asked");
+
+    expect(dnsCompany({ provider: "Cloudflare", nameserver: "dina.ns.cloudflare.com" })).toBe("Cloudflare");
+    expect(dnsCompany({ provider: null, nameserver: "ns1.example-dns.net" })).toBe("ns1.example-dns.net");
+    expect(dnsCompany({ provider: null, nameserver: null })).toBe("Not known yet");
+
+    expect(refuseReason("  Not this shop's domain. ")).toBe("Not this shop's domain.");
+    expect(refuseReason("   ")).toBeNull();
+    expect(refuseReason("x".repeat(301))).toBeNull();
+    expect(ACTION_WORDS.approved_domain).toBe("Connected an own domain");
+    expect(ACTION_WORDS.refused_domain).toBe("Refused an own domain");
+    expect(ACTION_WORDS.cleared_domain).toBe("Took a removed domain out of Vercel");
   });
 });

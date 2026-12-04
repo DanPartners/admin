@@ -1,5 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AdminError, MCP_URL, createDemoShop, getAiKeys, getDemoShops, invite, makeAiKey, remakeBuiltInDemos, removeDemoShop, resetLink, revokeAiKey, setDemoSubdomain } from "./api";
+import {
+  AdminError,
+  MCP_URL,
+  approveDomain,
+  clearRemovedDomain,
+  createDemoShop,
+  getAiKeys,
+  getDemoShops,
+  getDomainRequests,
+  invite,
+  makeAiKey,
+  refuseDomain,
+  remakeBuiltInDemos,
+  removeDemoShop,
+  resetLink,
+  revokeAiKey,
+  setDemoSubdomain,
+  type DomainRequest,
+} from "./api";
 
 function answer(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -152,5 +170,59 @@ describe("AI keys and the built-in demos (DAN-116)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => answer({ errors: [{ message: "20 AI keys already work. Revoke one first.", extensions: { code: "too_many_keys" } }] })));
     const refused = await makeAiKey("token", "One more").catch((error: unknown) => error);
     expect((refused as AdminError).code).toBe("too_many_keys");
+  });
+});
+
+describe("owners' own domains (DAN-123)", () => {
+  const ready: DomainRequest = {
+    shop: "s1",
+    shopName: "Golden Dragon",
+    addressName: "golden-dragon",
+    plan: "pro",
+    domain: "order.goldendragon.co.uk",
+    status: "ready",
+    recordType: "CNAME",
+    recordName: "order",
+    recordValue: "b9873fdfead3f38d.vercel-dns-017.com",
+    provider: "Cloudflare",
+    nameserver: "dina.ns.cloudflare.com",
+    found: null,
+    foundValue: null,
+    checkedAt: "2026-12-04T10:00:00Z",
+    requestedAt: "2026-12-04T09:00:00Z",
+    reason: null,
+    removedAt: null,
+  };
+
+  it("lists the domains, connects one, refuses one with a reason and clears a removed one, each with the admin's token", async () => {
+    const asked: { query: string; variables: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        expect((init.headers as Record<string, string>).authorization).toBe("Bearer token");
+        const body = JSON.parse(String(init.body)) as { query: string; variables: Record<string, unknown> };
+        asked.push(body);
+        if (body.query.includes("approveDomain")) return answer({ data: { approveDomain: { domains: ["order.goldendragon.co.uk"] } } });
+        if (body.query.includes("refuseDomain")) return answer({ data: { refuseDomain: { ...ready, status: "refused", reason: "Not this shop's domain." } } });
+        if (body.query.includes("clearRemovedDomain")) return answer({ data: { clearRemovedDomain: true } });
+        return answer({ data: { domainRequests: [ready] } });
+      }),
+    );
+
+    await expect(getDomainRequests("token")).resolves.toEqual([ready]);
+    expect(asked[0].query).toContain("recordValue");
+    expect(asked[0].query).toContain("foundValue");
+    await expect(approveDomain("token", "s1", "order.goldendragon.co.uk")).resolves.toEqual(["order.goldendragon.co.uk"]);
+    expect(asked[1].variables).toEqual({ s: "s1", d: "order.goldendragon.co.uk" });
+    const refused = await refuseDomain("token", "s1", "order.goldendragon.co.uk", "Not this shop's domain.");
+    expect(refused.status).toBe("refused");
+    expect(asked[2].variables).toEqual({ s: "s1", d: "order.goldendragon.co.uk", r: "Not this shop's domain." });
+    await expect(clearRemovedDomain("token", "s1", "order.goldendragon.co.uk")).resolves.toBe(true);
+  });
+
+  it("passes on the cloud's refusal to connect a domain for a shop on Basic", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ errors: [{ message: "Your own domain is part of Dan Pro.", extensions: { code: "not_in_plan" } }] })));
+    const refused = await approveDomain("token", "s1", "order.goldendragon.co.uk").catch((error: unknown) => error);
+    expect((refused as AdminError).code).toBe("not_in_plan");
   });
 });

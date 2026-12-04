@@ -1,4 +1,4 @@
-import type { Deal, Shop } from "./api";
+import type { Deal, DomainRequest, Shop } from "./api";
 
 const LONDON = "Europe/London";
 
@@ -80,6 +80,10 @@ export const ACTION_WORDS: Record<string, string> = {
   remade_demos: "Made the built-in demos again",
   made_ai_key: "Made an AI key",
   revoked_ai_key: "Revoked an AI key",
+  // Owners' own domains (DAN-123): the detail names the domain, and Dan's reason for a refusal.
+  approved_domain: "Connected an own domain",
+  refused_domain: "Refused an own domain",
+  cleared_domain: "Took a removed domain out of Vercel",
 };
 
 export type EmailDeliveryWords = {
@@ -131,4 +135,60 @@ export function planWords(plan: Shop["plan"] | undefined): string {
 export function newDemoInput(form: { addressName: string; name: string; nameZh: string; from: string }): { addressName: string; name: string; nameZh: string; from: string } | null {
   const input = { addressName: form.addressName.trim().toLowerCase(), name: form.name.trim(), nameZh: form.nameZh.trim(), from: form.from.trim() };
   return input.addressName && input.name && input.from ? input : null;
+}
+
+/** The order Dan works through own domains: ready to connect, removed (take out of Vercel), waiting for DNS, refused. */
+const DOMAIN_ORDER: Record<string, number> = { ready: 0, removed: 1, waiting: 2, refused: 3 };
+
+/** Own domains in the order Dan works through them, oldest first within each (DAN-123). The cloud sorts them so too. */
+export function sortDomainRequests(requests: DomainRequest[]): DomainRequest[] {
+  return [...requests].sort((a, b) => (DOMAIN_ORDER[a.status] ?? 9) - (DOMAIN_ORDER[b.status] ?? 9) || a.requestedAt.localeCompare(b.requestedAt));
+}
+
+/** The status of an own domain in a word, with its pill colour. */
+export function domainStatusWords(status: string): { text: string; tone: string } {
+  switch (status) {
+    case "ready":
+      return { text: "Ready to connect", tone: "good" };
+    case "removed":
+      return { text: "Removed", tone: "warn" };
+    case "waiting":
+      return { text: "Waiting for DNS", tone: "quiet" };
+    case "refused":
+      return { text: "Refused", tone: "bad" };
+    default:
+      return { text: status, tone: "quiet" };
+  }
+}
+
+/** What the cloud's last DNS check found, in words for Dan. Empty when the record points at Dan. */
+export function domainFoundWords(request: Pick<DomainRequest, "found" | "foundValue" | "checkedAt">): string {
+  if (!request.checkedAt) return "Not checked yet.";
+  switch (request.found) {
+    case null:
+    case undefined:
+    case "":
+      return "";
+    case "not_registered":
+      return "The domain is not registered.";
+    case "no_record":
+      return "No record yet.";
+    case "elsewhere":
+      return request.foundValue ? `Points at ${request.foundValue}, not Dan.` : "Points somewhere else, not Dan.";
+    case "unreachable":
+      return "DNS could not be asked last time; the cloud tries again in five minutes.";
+    default:
+      return request.found;
+  }
+}
+
+/** Who runs the domain's DNS: the company, else its first nameserver, else unknown. */
+export function dnsCompany(request: Pick<DomainRequest, "provider" | "nameserver">): string {
+  return request.provider ?? request.nameserver ?? "Not known yet";
+}
+
+/** A reason for refusing an own domain, ready to send: trimmed, 1 to 300 characters, else null. The owner reads it. */
+export function refuseReason(text: string): string | null {
+  const reason = text.trim();
+  return reason.length >= 1 && reason.length <= 300 ? reason : null;
 }

@@ -310,3 +310,96 @@ test("Dan makes an AI key; an assistant removes a built-in demo through the admi
   await expect(entry("made_ai_key")).toContainText(name);
   await expect(entry("revoked_ai_key")).toContainText(name);
 });
+
+test("Dan connects an owner's ready domain, refuses one with a reason, and clears one the owner removed, and it is all recorded (DAN-123)", async ({ page, request }) => {
+  test.skip(!on || !process.env.DAN_E2E_DNS, "Set DAN_E2E_ADMIN=1 and DAN_E2E_DNS=http://127.0.0.1:9150 with a cloud on the stand-in DNS (README).");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, "admin@slashie.app");
+  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  const adminToken = await page.evaluate(() => (JSON.parse(sessionStorage.getItem("dan.admin.session") ?? "{}") as { token: string }).token);
+  const ask = async (token: string, origin: string, query: string, variables: Record<string, unknown> = {}) => {
+    const answer = await request.post(`${cloud}/graphql`, { headers: { origin, authorization: `Bearer ${token}` }, data: { query, variables } });
+    const body = (await answer.json()) as { data?: Record<string, unknown>; errors?: unknown };
+    expect(body.errors, JSON.stringify(body.errors)).toBeUndefined();
+    return body.data!;
+  };
+  const asAdmin = (query: string, variables?: Record<string, unknown>) => ask(adminToken, "http://localhost:3010", query, variables);
+
+  // A shop on Dan Pro, whose owner adds three domains of theirs.
+  const stamp = Date.now().toString(36);
+  const invited = (await asAdmin("mutation($e: String!) { invite(email: $e) { link } }", { e: `domains-${stamp}@e2e.example` })).invite as { link: string };
+  const joined = await request.post(`${cloud}/graphql`, {
+    headers: { origin: dashboard },
+    data: {
+      query: "mutation($input: JoinInput!) { join(input: $input) { token } }",
+      variables: { input: { invite: invited.link.split("#")[1], ownerName: "Pat", password: "three small words", shopName: `Domains ${stamp}`, addressName: `domains-${stamp}` } },
+    },
+  });
+  const ownerToken = ((await joined.json()) as { data: { join: { token: string } } }).data.join.token;
+  const shop = (await asAdmin("query($id: String!) { shop(id: $id) { id } }", { id: `domains-${stamp}` })).shop as { id: string };
+  await asAdmin('mutation($s: String!) { setPlan(shop: $s, plan: PRO) { plan } }', { s: shop.id });
+
+  // Their DNS, at the stand-in: Cloudflare runs the domain; order. points at Vercel, menu. and www. at nothing yet.
+  const zone = `dragon-${stamp}.co.uk`;
+  const dns = process.env.DAN_E2E_DNS!;
+  const set = (name: string, type: string, data: string) => request.post(`${dns}/records`, { data: { name, type, answer: [{ name, type, data }] } });
+  await set(zone, "NS", "dina.ns.cloudflare.com.");
+  await set(`order.${zone}`, "CNAME", "b9873fdfead3f38d.vercel-dns-017.com.");
+  const asOwner = (query: string, variables?: Record<string, unknown>) => ask(ownerToken, dashboard, query, variables);
+  for (const name of ["order", "menu", "www"]) await asOwner("mutation($d: String!) { addOwnDomain(domain: $d) { maxDomains } }", { d: `${name}.${zone}` });
+
+  // The page: ready first, with the record and the DNS company; waiting ones say what the check found.
+  await page.getByRole("link", { name: "Own domains" }).click();
+  await expect(page.getByRole("heading", { name: "Own domains" })).toBeVisible();
+  await expect(page.getByTestId("vercel-steps")).toContainText("Valid Configuration");
+  const card = (name: string) => page.locator(`[data-testid="domain-request"][data-domain="${name}.${zone}"]`);
+  await expect(card("order").getByTestId("domain-status")).toHaveText("Ready to connect");
+  await expect(card("order").getByTestId("domain-record")).toHaveText("CNAME order b9873fdfead3f38d.vercel-dns-017.com");
+  await expect(card("order")).toContainText("Cloudflare");
+  await expect(card("order")).toContainText(`Domains ${stamp}`);
+  await expect(card("menu").getByTestId("domain-status")).toHaveText("Waiting for DNS");
+  await expect(card("menu").getByTestId("domain-found")).toContainText("No record yet.");
+  const shown = await page.getByTestId("domain-request").evaluateAll((cards) => cards.map((c) => c.getAttribute("data-domain")));
+  expect(shown.indexOf(`order.${zone}`)).toBeLessThan(shown.indexOf(`menu.${zone}`));
+
+  // Connect on a waiting one warns first; on the ready one it connects at once.
+  await card("menu").getByTestId("connect-domain").click();
+  await expect(card("menu").getByTestId("connect-waiting")).toContainText("has not seen the record");
+  await card("menu").getByRole("button", { name: "Keep as it is" }).click();
+  await card("order").getByTestId("connect-domain").click();
+  await expect(card("order").getByTestId("connect-domain-dialog")).toContainText("Settings, Domains");
+  await card("order").getByTestId("connect-domain-confirm").click();
+  await expect(card("order")).toHaveCount(0);
+  const addresses = (await asOwner("{ addresses { domains requests { domain } } }")).addresses as { domains: string[]; requests: { domain: string }[] };
+  expect(addresses.domains).toContain(`https://order.${zone}`);
+  expect(addresses.requests.map((r) => r.domain)).not.toContain(`order.${zone}`);
+
+  // Refuse needs a reason, which the owner then reads.
+  await card("www").getByTestId("refuse-domain").click();
+  await card("www").getByTestId("refuse-domain-confirm").click();
+  await expect(card("www").getByTestId("problem")).toHaveText("Give a reason the owner can read.");
+  await card("www").getByTestId("refuse-reason").fill("This domain belongs to another business.");
+  await card("www").getByTestId("refuse-domain-confirm").click();
+  await expect(card("www").getByTestId("domain-status")).toHaveText("Refused");
+  await expect(card("www").getByTestId("domain-reason")).toHaveText("This domain belongs to another business.");
+  const refused = (await asOwner("{ addresses { requests { domain status reason } } }")).addresses as { requests: { domain: string; status: string; reason: string | null }[] };
+  expect(refused.requests.find((r) => r.domain === `www.${zone}`)).toMatchObject({ status: "refused", reason: "This domain belongs to another business." });
+
+  // The owner removes the connected one: it stops at once, and waits here for Dan to take it out of Vercel.
+  await asOwner("mutation($d: String!) { removeOwnDomain(domain: $d) { domains } }", { d: `order.${zone}` });
+  await page.reload();
+  await expect(card("order").getByTestId("domain-status")).toHaveText("Removed");
+  await card("order").getByTestId("clear-domain").click();
+  await expect(card("order").getByTestId("clear-domain-dialog")).toContainText("stopped working in Dan at once");
+  await card("order").getByTestId("clear-domain-confirm").click();
+  await expect(card("order")).toHaveCount(0);
+
+  // The log, under Dan's email, with the domain.
+  await page.getByRole("link", { name: "Activity" }).click();
+  const entry = (action: string) => page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: zone }).first();
+  await expect(entry("approved_domain")).toContainText("Connected an own domain");
+  await expect(entry("refused_domain")).toContainText("This domain belongs to another business.");
+  await expect(entry("cleared_domain")).toContainText("Took a removed domain out of Vercel");
+  for (const action of ["approved_domain", "refused_domain", "cleared_domain"]) await expect(entry(action)).toContainText("admin@slashie.app");
+});
