@@ -222,6 +222,21 @@ export const resetStripe = (token: string, shop: string) => gql<{ resetStripe: b
 export const resetUber = (token: string, shop: string) => gql<{ resetUber: boolean }>("mutation($s: String!) { resetUber(shop: $s) }", { s: shop }, token);
 export const closeShop = (token: string, shop: string) => gql<{ closeShop: boolean }>("mutation($s: String!) { closeShop(shop: $s) }", { s: shop }, token);
 export const reopenShop = (token: string, shop: string) => gql<{ reopenShop: boolean }>("mutation($s: String!) { reopenShop(shop: $s) }", { s: shop }, token);
+/** A menu draft Dan saved in a shop (DAN-144). */
+export type MenuDraft = { shop: string; id: string; items: number; pricesMissing: number; toCheck: number; summary: string };
+/** The largest menu CSV the cloud takes. */
+export const MAX_MENU_CSV_BYTES = 1_000_000;
+/**
+ * Saves a CSV in Dan's menu columns as a draft in a shop (DAN-144). The owner
+ * checks and publishes it on the dashboard's Menu page; nothing reaches
+ * customers until they do. The cloud refuses a suspended shop.
+ */
+export const draftShopMenuCsv = (token: string, shop: string, csv: string, sourceName: string) =>
+  gql<{ draftShopMenuCsv: MenuDraft }>(
+    "mutation($s: String!, $c: String!, $n: String) { draftShopMenuCsv(shop: $s, csv: $c, sourceName: $n) { shop id items pricesMissing toCheck summary } }",
+    { s: shop, c: csv, n: sourceName },
+    token,
+  ).then((d) => d.draftShopMenuCsv);
 /** Copies a demo to a new address: its menu, settings, logo and photos, and no orders (DAN-105). */
 export const createDemoShop = (token: string, input: NewDemoShop) =>
   gql<{ createDemoShop: DemoShop }>(`mutation($i: NewDemoShopInput!) { createDemoShop(input: $i) { ${DEMO_SHOP} } }`, { i: input }, token).then((d) => d.createDemoShop);

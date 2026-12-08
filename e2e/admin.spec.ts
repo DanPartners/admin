@@ -314,6 +314,99 @@ test("Dan makes an AI key; an assistant removes a built-in demo through the admi
   await expect(entry("revoked_ai_key")).toContainText(name);
 });
 
+test("Dan saves a menu draft in a shop from a CSV, an assistant saves one through the admin MCP, and the owner has both to publish (DAN-144)", async ({ page, request }) => {
+  test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (README).");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, "admin@slashie.app");
+
+  // A shop of its own: invited, then joined as the dashboard does.
+  const stamp = Date.now().toString(36);
+  const address = `menu-draft-${stamp}`;
+  await page.getByRole("link", { name: "Waiting list" }).click();
+  await page.getByTestId("invite-email").fill(`menu-draft-${stamp}@e2e.example`);
+  await page.getByTestId("invite-new").click();
+  await page.getByTestId("invite-new-confirm").click();
+  const link = await page.getByTestId("shown-value").inputValue();
+  await page.getByRole("button", { name: "Done" }).click();
+  const joined = await request.post(`${cloud}/graphql`, {
+    headers: { origin: dashboard },
+    data: {
+      query: "mutation($input: JoinInput!) { join(input: $input) { token } }",
+      variables: { input: { invite: link.split("#")[1], ownerName: "Mei", password: "three small words", shopName: `Menu Draft ${stamp}`, addressName: address } },
+    },
+  });
+  const owner = ((await joined.json()) as { data?: { join?: { token?: string } } }).data?.join?.token ?? "";
+  expect(owner, await joined.text()).not.toBe("");
+
+  // The admin app: a CSV in Dan's menu columns becomes a draft. Nothing is published.
+  await page.getByRole("link", { name: "Shops", exact: true }).click();
+  await page.getByTestId("shop-search").fill(address);
+  await page.getByTestId("shop-row").getByRole("link").click();
+  await expect(page.getByRole("heading", { name: `Menu Draft ${stamp}` })).toBeVisible();
+  const shopId = (await page.locator("dt", { hasText: /^Id$/ }).locator("xpath=following-sibling::dd").textContent())!.trim();
+  const section = page.getByTestId("menu-draft");
+  await expect(section.getByTestId("menu-draft-save")).toBeDisabled();
+  const csv = ["number,name_en,name_zh,price,category_en,category_zh", "81,Egg fried rice,蛋炒飯,4.20,Rice,飯", "82,Boiled rice,白飯,2.80,Rice,飯"].join("\n");
+  await section.getByTestId("menu-draft-csv").setInputFiles({ name: "menu.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await section.getByTestId("menu-draft-save").click();
+  await expect(section.getByTestId("menu-draft-saved")).toHaveText(
+    "Saved a menu draft with 2 items (0 still need a price, 0 to check). Nothing was published. The owner publishes it on the Menu page.",
+  );
+
+  // An assistant with an AI key: a menu it read, with a price that was not printed.
+  await page.getByRole("link", { name: "AI keys" }).click();
+  const name = `Menu key ${stamp}`;
+  await page.getByTestId("ai-key-name").fill(name);
+  await page.getByTestId("make-ai-key").click();
+  await page.getByTestId("make-ai-key-confirm").click();
+  const key = await page.getByTestId("make-ai-key-dialog").getByTestId("shown-value").inputValue();
+  await page.getByTestId("make-ai-key-dialog").getByRole("button", { name: "Done" }).click();
+  const drafted = await request.post(`${cloud}/mcp`, {
+    headers: { "x-dan-admin-key": key, "content-type": "application/json", accept: "application/json, text/event-stream" },
+    data: {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "draft_shop_menu",
+        arguments: {
+          shop: address,
+          sourceName: "Specials board photo",
+          categories: [{ nameEn: "Chef's specials", nameZh: "廚師推介", items: [{ number: 300, nameEn: "Salt and pepper squid", nameZh: "椒鹽魷魚", pricePence: null, confidence: 0.6, allergens: ["molluscs"] }] }],
+        },
+      },
+    },
+  });
+  const result = ((await drafted.json()) as { result: { isError: boolean; structuredContent: { items: number; pricesMissing: number; toCheck: number } } }).result;
+  expect(result.isError, JSON.stringify(result)).toBe(false);
+  expect(result.structuredContent).toMatchObject({ items: 1, pricesMissing: 1, toCheck: 1 });
+
+  // The owner has both drafts to check and publish; the menu is as it was.
+  const owners = await request.post(`${cloud}/graphql`, {
+    headers: { origin: dashboard, authorization: `Bearer ${owner}` },
+    data: { query: "{ menuImports { origin status sourceName items { nameEn } } catalog { items { nameEn } } }" },
+  });
+  const seen = (await owners.json()) as { data: { menuImports: { origin: string; status: string; sourceName: string }[]; catalog: { items: { nameEn: string }[] } } };
+  expect(seen.data.menuImports.map((draft) => [draft.origin, draft.status, draft.sourceName]).sort()).toEqual([
+    ["dan", "draft", "Specials board photo"],
+    ["dan", "draft", "menu.csv"],
+  ]);
+  expect(seen.data.catalog.items.map((item) => item.nameEn)).not.toContain("Salt and pepper squid");
+
+  // Revoked, and both are in Dan's log: his under his email, the key's under its name.
+  await page.getByRole("link", { name: "AI keys" }).click();
+  const row = page.locator('[data-testid="ai-key-row"]').filter({ hasText: name });
+  await row.getByTestId("revoke-ai-key").click();
+  await page.getByTestId("revoke-ai-key-confirm").click();
+  await expect(row.getByTestId("ai-key-revoked")).toBeVisible();
+  await page.getByRole("link", { name: "Activity" }).click();
+  const drafts = page.locator('[data-testid="activity-entry"][data-action="menu_draft"]').filter({ hasText: shopId });
+  await expect(drafts).toHaveCount(2);
+  await expect(drafts.filter({ hasText: "admin@slashie.app" }).first()).toContainText("Saved a menu draft");
+  await expect(drafts.filter({ hasText: `AI key ${name}, made by admin@slashie.app` })).toHaveCount(1);
+});
+
 test("Dan connects an owner's ready domain, refuses one with a reason, and clears one the owner removed, and it is all recorded (DAN-123)", async ({ page, request }) => {
   test.skip(!on || !process.env.DAN_E2E_DNS, "Set DAN_E2E_ADMIN=1 and DAN_E2E_DNS=http://127.0.0.1:9150 with a cloud on the stand-in DNS (README).");
   test.setTimeout(120_000);

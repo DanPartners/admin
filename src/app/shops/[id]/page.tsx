@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { closeShop, getShop, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type Shop } from "@/lib/api";
+import { closeShop, draftShopMenuCsv, getShop, MAX_MENU_CSV_BYTES, MCP_URL, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type MenuDraft, type Shop } from "@/lib/api";
 import { basisPoints, dealText, emailDeliveryWords, money, pence, planWords, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { OpenAsOwner } from "@/components/open-as-owner";
-import { PageTitle, Pill, Problem } from "@/components/ui";
+import { Button, PageTitle, Pill, Problem } from "@/components/ui";
 import { UsageSection } from "@/components/usage";
 import { useLoad } from "@/components/use-load";
 
@@ -150,6 +150,7 @@ export default function ShopPage() {
 
             <CardsSection shop={shop} token={admin.token} reload={reload} />
             <UsageSection shop={shop} />
+            {shop.status !== "closed" ? <MenuDraftSection shop={shop} token={admin.token} /> : null}
 
             <Section title="Recent orders" testId="recent-orders">
               {data.recentOrders.length === 0 ? (
@@ -298,6 +299,68 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
           />
         </div>
       </details>
+    </Section>
+  );
+}
+
+/**
+ * A menu draft for the shop (RK, 7 Dec 2026, DAN-144): a CSV in Dan's menu
+ * columns, saved as a draft. The owner checks it and publishes it on the
+ * dashboard's Menu page. A photo or PDF is read with Dan's Claude Code and
+ * the admin MCP's draft_shop_menu; nothing here calls an AI.
+ */
+function MenuDraftSection({ shop, token }: { shop: Shop; token: string }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saved, setSaved] = useState<MenuDraft | null>(null);
+  const [inputKey, setInputKey] = useState(0);
+  const pick = (chosen: File | null) => {
+    setProblem(null);
+    setSaved(null);
+    if (chosen && chosen.size > MAX_MENU_CSV_BYTES) {
+      setFile(null);
+      setProblem("That file is over 1 MB.");
+      return;
+    }
+    setFile(chosen);
+  };
+  const save = async () => {
+    if (!file || busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      setSaved(await draftShopMenuCsv(token, shop.id, await file.text(), file.name));
+      setFile(null);
+      setInputKey((key) => key + 1);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "The draft was not saved.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Menu draft" testId="menu-draft">
+      <p className="text-sm text-ink-soft">
+        A CSV in Dan&apos;s menu columns becomes a draft on the shop&apos;s Menu page, matched against its menu. The owner checks it and publishes it: nothing reaches customers until they do. For a photo, PDF or web page, read it with Claude Code
+        and the admin MCP&apos;s <span className="font-mono">draft_shop_menu</span> ({MCP_URL}).
+      </p>
+      <label className="mt-3 block text-sm">
+        CSV file
+        <input key={inputKey} type="file" accept=".csv,text/csv" className="mt-1 block w-full border border-rule bg-paper px-2 py-1.5" onChange={(event) => pick(event.target.files?.[0] ?? null)} data-testid="menu-draft-csv" />
+        <span className="text-xs text-ink-soft">Columns: number, name_en, name_zh, price, category_en, category_zh, allergens, description_en, includes, sold_out. Up to 1 MB.</span>
+      </label>
+      <Problem>{problem}</Problem>
+      {saved ? (
+        <p className="mt-3 border-l-4 border-ok bg-paper px-3 py-2 text-sm" role="status" data-testid="menu-draft-saved">
+          {saved.summary} The owner publishes it on the Menu page.
+        </p>
+      ) : null}
+      <div className="mt-3">
+        <Button variant="ink" disabled={!file || busy} onClick={() => void save()} data-testid="menu-draft-save">
+          {busy ? "Saving…" : "Save as a draft"}
+        </Button>
+      </div>
     </Section>
   );
 }

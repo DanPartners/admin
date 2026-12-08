@@ -85,6 +85,8 @@ export const ACTION_WORDS: Record<string, string> = {
   approved_domain: "Connected an own domain",
   refused_domain: "Refused an own domain",
   cleared_domain: "Took a removed domain out of Vercel",
+  // A menu draft Dan saved in a shop (DAN-144), from the admin app or an AI key: the detail says how many items.
+  menu_draft: "Saved a menu draft",
 };
 
 export type EmailDeliveryWords = {

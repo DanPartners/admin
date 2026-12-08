@@ -5,6 +5,7 @@ import {
   approveDomain,
   clearRemovedDomain,
   createDemoShop,
+  draftShopMenuCsv,
   getAiKeys,
   getDemoShops,
   getDomainRequests,
@@ -252,5 +253,28 @@ describe("staying signed in (DAN-124)", () => {
   it("passes on an ended sign-in as unauthorized", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => answer({ data: null, errors: [{ message: "Sign in with Google first.", extensions: { code: "unauthorized" } }] })));
     await expect(getMe("old")).rejects.toMatchObject({ code: "unauthorized" });
+  });
+});
+
+describe("a menu draft for a shop (DAN-144)", () => {
+  it("sends the CSV and its file name, and answers what was saved", async () => {
+    const saved = { shop: "a1b2c3d4e5f60718", id: "import-1", items: 2, pricesMissing: 0, toCheck: 0, summary: "Saved a menu draft with 2 items (0 still need a price, 0 to check). Nothing was published." };
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { query: string; variables: Record<string, unknown> };
+      expect(body.query).toContain("draftShopMenuCsv(shop: $s, csv: $c, sourceName: $n)");
+      expect(body.variables).toEqual({ s: "lotus", c: "number,name_en\n1,Soup", n: "lotus.csv" });
+      expect((init.headers as Record<string, string>).authorization).toBe("Bearer token");
+      return answer({ data: { draftShopMenuCsv: saved } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(draftShopMenuCsv("token", "lotus", "number,name_en\n1,Soup", "lotus.csv")).resolves.toEqual(saved);
+  });
+
+  it("passes on the cloud's refusal", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer({ errors: [{ message: "That shop is suspended. Restore it first.", extensions: { code: "shop_closed" } }] })),
+    );
+    await expect(draftShopMenuCsv("token", "shut", "x", "x.csv")).rejects.toMatchObject({ code: "shop_closed", message: "That shop is suspended. Restore it first." });
   });
 });
