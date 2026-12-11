@@ -22,6 +22,11 @@ export function ago(iso: string | null | undefined, now: number = Date.now()): s
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
+/** An order's number as the shop and its customers see it: #0001, #0023, then #10000 past 9999 (DAN-149). */
+export function orderLabel(number: number): string {
+  return `#${String(number).padStart(4, "0")}`;
+}
+
 export function money(pence: number): string {
   // Thousands are grouped: a month's sales reads as £2,661.61.
   return pence < 100 && pence > 0 ? `${pence}p` : `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

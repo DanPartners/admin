@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_WORDS, ago, basisPoints, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, pence, refuseReason, sortDomainRequests } from "./format";
+import { ACTION_WORDS, ago, basisPoints, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, orderLabel, pence, refuseReason, sortDomainRequests } from "./format";
 import type { DomainRequest } from "./api";
 import { AdminError, unwrap } from "./api";
 
 describe("the admin's words and numbers", () => {
+  it("shows an order's number with at least four digits, as the shop sees it (DAN-149)", () => {
+    expect(orderLabel(1)).toBe("#0001");
+    expect(orderLabel(9999)).toBe("#9999");
+    expect(orderLabel(10000)).toBe("#10000");
+  });
+
   it("reads a percent and an amount as Dan types them, and refuses anything else", () => {
     expect(basisPoints("0.5")).toBe(50);
     expect(basisPoints("3%")).toBe(300);

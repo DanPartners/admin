@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { closeShop, draftShopMenuCsv, getShop, MAX_MENU_CSV_BYTES, MCP_URL, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type MenuDraft, type Shop } from "@/lib/api";
-import { basisPoints, dealText, emailDeliveryWords, money, pence, planWords, statusTone, statusWords, when } from "@/lib/format";
+import { basisPoints, dealText, emailDeliveryWords, money, orderLabel, pence, planWords, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { OpenAsOwner } from "@/components/open-as-owner";
 import { Button, PageTitle, Pill, Problem } from "@/components/ui";
@@ -159,7 +159,7 @@ export default function ShopPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="text-xs text-ink-soft uppercase">
                     <tr>
-                      <th className="py-1">#</th>
+                      <th className="py-1">Order</th>
                       <th>When</th>
                       <th>Status</th>
                       <th>How</th>
@@ -169,7 +169,7 @@ export default function ShopPage() {
                   <tbody className="divide-y divide-rule">
                     {data.recentOrders.map((order) => (
                       <tr key={`${order.number}-${order.createdAt}`}>
-                        <td className="py-1 font-display">{order.number}</td>
+                        <td className="py-1 font-display">{orderLabel(order.number)}</td>
                         <td className="text-xs">{when(order.createdAt)}</td>
                         <td>{order.status}</td>
                         <td className="text-xs">
