@@ -36,8 +36,11 @@ export default function AiKeysPage() {
         <div>
           <h2 className="mb-1 font-display text-lg font-medium">What a key can do</h2>
           <ul className="list-disc pl-5 text-sm leading-relaxed">
-            <li>List, make and remove demo shops, and make the built-in demos again.</li>
+            <li>List, make and remove demo shops, switch a demo&apos;s own address on or off, and make the built-in demos again.</li>
             <li>Read the overview counts, the shops (name, address, status, plan, owner email, domains, card payments, orders today) and a shop&apos;s recent orders, never a customer&apos;s details.</li>
+            <li data-testid="ai-key-drafts">
+              Save a menu it has read as a draft in a shop, and save translations of a Dan Pro shop&apos;s menu names as drafts. A draft changes nothing customers see: the owner checks it and publishes it in their dashboard.
+            </li>
           </ul>
           <p className="mt-2 text-sm text-ink-soft">
             Nothing else: no deals, plans, suspending, Stripe or Uber resets, terms, invites, support sessions, the waiting list, the activity log or AI keys.
