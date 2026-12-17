@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { closeShop, draftShopMenuCsv, getShop, MAX_MENU_CSV_BYTES, MCP_URL, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type MenuDraft, type Shop } from "@/lib/api";
-import { basisPoints, dealText, emailDeliveryWords, money, orderLabel, pence, planWords, statusTone, statusWords, when } from "@/lib/format";
+import { closeShop, draftShopMenuCsv, getShop, MAX_MENU_CSV_BYTES, MCP_URL, removeShop, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type MenuDraft, type Shop } from "@/lib/api";
+import { basisPoints, dealText, emailDeliveryWords, money, orderLabel, pence, planWords, removeConfirmed, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { OpenAsOwner } from "@/components/open-as-owner";
 import { Button, PageTitle, Pill, Problem } from "@/components/ui";
@@ -36,6 +36,9 @@ export default function ShopPage() {
   const shop = data?.shop;
   const [resetFor, setResetFor] = useState<string | null>(null);
   const resetIssued = shop ? resetFor === shop.id : false;
+  // Remove for good (DAN-160): what Dan typed to confirm, the shop's address name.
+  const [typed, setTyped] = useState("");
+  const router = useRouter();
   return (
     <>
       <p className="mb-2 text-sm">
@@ -61,6 +64,14 @@ export default function ShopPage() {
                   <Pill tone={statusTone(shop)} testId="shop-status">
                     {statusWords(shop)}
                   </Pill>
+                  {/* A test shop (DAN-160): real, but left out of the counts. */}
+                  {shop.test ? (
+                    <span className="ml-1">
+                      <Pill tone="warn" testId="shop-test">
+                        Test
+                      </Pill>
+                    </span>
+                  ) : null}
                 </Row>
                 {/* The owner's own open and closed (DAN-88), apart from Dan's suspension above. */}
                 <Row label="Orders">
@@ -144,6 +155,40 @@ export default function ShopPage() {
                   />
                 ) : shop.status === "closed" ? (
                   <ActionButton label="Restore shop" title={`Restore ${shop.name}?`} body={<p>Its address and sign-in work again.</p>} confirm="Restore" run={async () => void (await reopenShop(admin.token, shop.id))} onDone={reload} testId="reopen-shop" />
+                ) : null}
+                {/* Remove for good (DAN-160): a real or test shop, once Dan types its address name. A demo is removed on the Demo shops page. */}
+                {shop.status !== "demo" ? (
+                  <ActionButton
+                    label="Remove for good"
+                    variant="danger"
+                    title={`Remove ${shop.name} for good?`}
+                    body={
+                      <>
+                        <p>
+                          Deletes the shop and everything in it: its menu, orders, settings and photos, its unused links and its AI sign-ins. Its owner can no longer sign in, and its address name is free again. Its terms acceptances stay, and the removal is in
+                          the activity log. This cannot be undone.
+                        </p>
+                        {shop.cards.stripeConnected ? <p className="mt-2">Its Stripe account is not closed: remove it in Stripe if it should go too.</p> : null}
+                        {shop.domains.length ? <p className="mt-2">Its own domains ({shop.domains.join(", ")}) stay in Vercel: take them out there.</p> : null}
+                        <label className="mt-3 block">
+                          Type <span className="font-mono">{shop.addressName ?? shop.id}</span> to confirm
+                          <input
+                            className="mt-1 block w-full border border-rule bg-paper px-2 py-1.5 font-mono"
+                            value={typed}
+                            onChange={(e) => setTyped(e.target.value)}
+                            name="confirmAddressName"
+                            autoComplete="off"
+                            data-testid="remove-shop-typed"
+                          />
+                        </label>
+                      </>
+                    }
+                    confirm={`Remove ${shop.name}`}
+                    ready={removeConfirmed(shop, typed)}
+                    run={async () => void (await removeShop(admin.token, shop.id, typed))}
+                    onDone={() => router.push("/shops")}
+                    testId="remove-shop"
+                  />
                 ) : null}
               </div>
             </Section>

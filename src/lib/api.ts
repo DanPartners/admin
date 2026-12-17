@@ -69,6 +69,8 @@ export type Shop = {
   cards: { stripeConnected: boolean; stripeReady: boolean; termsAccepted: string | null; acceptedDeal: Deal | null; ownDeal: Deal | null };
   /** Dan Basic or Dan Pro (DAN-109). Pro unlocks every Pro feature. */
   plan: Plan;
+  /** A test shop Dan made from a demo (DAN-160): a real shop, left out of the counts and the platform's figures. */
+  test?: boolean;
 };
 export type Plan = "BASIC" | "PRO";
 export type Order = { number: number; createdAt: string; status: string; source: string; fulfilment: string; totalPence: number; payment: string };
@@ -85,6 +87,8 @@ export type DemoShop = Pick<Shop, "id" | "name" | "addressName" | "ordersToday" 
 };
 /** A new demo shop, copied from one of the demos (`from`, its id or address name). The cloud checks the address name like any shop's. */
 export type NewDemoShop = { addressName: string; name: string; nameZh: string; from: string };
+/** A new test shop (DAN-160): made from a demo (`from`), which gives it its kind of shop, on a plan, for an owner email no shop has. */
+export type NewTestShop = NewDemoShop & { plan: Plan; ownerEmail: string };
 /**
  * An AI key for Dan's admin MCP (DAN-116), never the key itself: the cloud
  * keeps only its hash. `hint` is its last 4 characters. Revoked keys stay listed.
@@ -136,7 +140,7 @@ export type DomainStatus = "waiting" | "ready" | "refused" | "removed";
 
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
 export const SHOP = `id name addressName status ownerEmail createdAt domains ordersToday ${USAGE}
-  cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } } plan`;
+  cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } } plan test`;
 
 // ---------------------------------------------------------------- calls
 
@@ -242,10 +246,28 @@ export const createDemoShop = (token: string, input: NewDemoShop) =>
   gql<{ createDemoShop: DemoShop }>(`mutation($i: NewDemoShopInput!) { createDemoShop(input: $i) { ${DEMO_SHOP} } }`, { i: input }, token).then((d) => d.createDemoShop);
 /** Deletes a demo shop for good: its orders, menu, settings, photos and record (DAN-105). The cloud refuses any shop that is not a demo. */
 export const removeDemoShop = (token: string, shop: string) => gql<{ removeDemoShop: boolean }>("mutation($s: String!) { removeDemoShop(shop: $s) }", { s: shop }, token);
+/**
+ * Makes a test shop from a demo (DAN-160): its menu, photos, kind of shop and
+ * settings, and a restaurant's tables with QR codes, on Basic or Pro. Its
+ * owner is emailed a link to choose a password, answered here too.
+ */
+export const makeTestShop = (token: string, input: NewTestShop) =>
+  gql<{ makeTestShop: { shop: Pick<Shop, "id" | "name" | "addressName" | "test" | "plan">; passwordLink: LinkResult } }>(
+    `mutation($i: TestShopInput!) { makeTestShop(input: $i) { shop { id name addressName test plan } passwordLink { ${LINK_WITH_DELIVERY} } } }`,
+    { i: input },
+    token,
+  ).then((d) => d.makeTestShop);
+/**
+ * Removes a real or test shop for good (DAN-160), once Dan typed its address
+ * name: its record, database, photos, unused links and AI sign-ins. Its terms
+ * acceptances stay. It cannot be undone. The cloud refuses a demo.
+ */
+export const removeShop = (token: string, shop: string, confirmAddressName: string) =>
+  gql<{ removeShop: boolean }>("mutation($s: String!, $c: String!) { removeShop(shop: $s, confirmAddressName: $c) }", { s: shop, c: confirmAddressName }, token).then((d) => d.removeShop);
 /** Switches a demo's own <address>.dan.partners on or off (DAN-121). Its main address stays; switched off while main, links go back to order.dan.partners. The cloud refuses a shop that is not a demo. */
 export const setDemoSubdomain = (token: string, shop: string, on: boolean) =>
   gql<{ setDemoSubdomain: DemoShop }>(`mutation($s: String!, $on: Boolean!) { setDemoSubdomain(shop: $s, on: $on) { ${DEMO_SHOP} } }`, { s: shop, on }, token).then((d) => d.setDemoSubdomain);
-/** Makes Takoyaki Party, Pearl Party and Golden Dragon again where they are missing (DAN-116). Answers the ones it made. */
+/** Makes the built-in demos (Takoyaki Party, Pearl Party, Mill Lane Café, The Oak Room, Elm & Co) again where they are missing (DAN-116). Answers the ones it made. */
 export const remakeBuiltInDemos = (token: string) =>
   gql<{ remakeBuiltInDemos: DemoShop[] }>(`mutation { remakeBuiltInDemos { ${DEMO_SHOP} } }`, {}, token).then((d) => d.remakeBuiltInDemos);
 

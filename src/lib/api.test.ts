@@ -12,9 +12,11 @@ import {
   getMe,
   invite,
   makeAiKey,
+  makeTestShop,
   refuseDomain,
   remakeBuiltInDemos,
   removeDemoShop,
+  removeShop,
   resetLink,
   revokeAiKey,
   setDemoSubdomain,
@@ -276,5 +278,50 @@ describe("a menu draft for a shop (DAN-144)", () => {
       vi.fn(async () => answer({ errors: [{ message: "That shop is suspended. Restore it first.", extensions: { code: "shop_closed" } }] })),
     );
     await expect(draftShopMenuCsv("token", "shut", "x", "x.csv")).rejects.toMatchObject({ code: "shop_closed", message: "That shop is suspended. Restore it first." });
+  });
+});
+
+describe("test shops and removing a shop for good (DAN-160)", () => {
+  it("makes a test shop and answers it with the owner's password link, with the admin's token", async () => {
+    const asked: { query: string; variables: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        expect((init.headers as Record<string, string>).authorization).toBe("Bearer token");
+        asked.push(JSON.parse(String(init.body)));
+        return answer({
+          data: {
+            makeTestShop: {
+              shop: { id: "s3", name: "Test Cafe", addressName: "test-cafe", test: true, plan: "BASIC" },
+              passwordLink: { link: "https://online.dan.partners/reset#t", email: "mock+test-cafe@dan.partners", emailDelivery: { status: "sent", message: null } },
+            },
+          },
+        });
+      }),
+    );
+    const input = { addressName: "test-cafe", name: "Test Cafe", nameZh: "", from: "mill-lane", plan: "BASIC" as const, ownerEmail: "mock+test-cafe@dan.partners" };
+    const made = await makeTestShop("token", input);
+    expect(made.shop.addressName).toBe("test-cafe");
+    expect(made.passwordLink.email).toBe("mock+test-cafe@dan.partners");
+    expect(asked[0].query).toContain("makeTestShop(input: $i)");
+    expect(asked[0].query).toContain("passwordLink { link email emailDelivery { status message } }");
+    expect(asked[0].variables).toEqual({ i: input });
+  });
+
+  it("sends the typed address name with the shop to remove, and passes on the cloud's refusal", async () => {
+    const asked: { query: string; variables: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body)) as { query: string; variables: Record<string, string> };
+        asked.push(body);
+        if (body.variables.c !== "test-cafe") return answer({ errors: [{ message: "Type the shop's address name to remove it.", extensions: { code: "confirm_address_name" } }] });
+        return answer({ data: { removeShop: true } });
+      }),
+    );
+    await expect(removeShop("token", "s3", "test-cafe")).resolves.toBe(true);
+    expect(asked[0].query).toContain("removeShop(shop: $s, confirmAddressName: $c)");
+    expect(asked[0].variables).toEqual({ s: "s3", c: "test-cafe" });
+    await expect(removeShop("token", "s3", "test")).rejects.toMatchObject({ code: "confirm_address_name" });
   });
 });

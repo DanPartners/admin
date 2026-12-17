@@ -13,7 +13,9 @@ import { useLoad } from "@/components/use-load";
 const MADE_BY_THE_CLOUD = [
   { address: "demo", name: "Takoyaki Party" },
   { address: "pearl-party", name: "Pearl Party" },
-  { address: "golden-dragon", name: "Golden Dragon" },
+  { address: "mill-lane", name: "Mill Lane Café" },
+  { address: "the-oak-room", name: "The Oak Room" },
+  { address: "elm-and-co", name: "Elm & Co" },
 ];
 
 const EMPTY = { addressName: "", name: "", nameZh: "", from: "" };

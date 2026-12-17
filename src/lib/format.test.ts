@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_WORDS, ago, basisPoints, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, orderLabel, pence, refuseReason, sortDomainRequests } from "./format";
-import type { DomainRequest } from "./api";
+import { ACTION_WORDS, ago, basisPoints, countsAsReal, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, newTestShopInput, orderLabel, pence, refuseReason, removeConfirmed, sortDomainRequests } from "./format";
+import type { DomainRequest, Shop } from "./api";
 import { AdminError, unwrap } from "./api";
 
 describe("the admin's words and numbers", () => {
@@ -44,6 +44,8 @@ describe("the admin's words and numbers", () => {
     expect(ACTION_WORDS.activated_shop_server).toBe("Switched the shop server on");
     expect(ACTION_WORDS.deactivated_shop_server).toBe("Withdrew the shop server");
     expect(ACTION_WORDS.rotated_key).toBe("Issued a new key");
+    expect(ACTION_WORDS.made_test_shop).toBe("Made a test shop");
+    expect(ACTION_WORDS.removed_shop).toBe("Removed a shop for good");
   });
 
   it("names the demo shop actions and plan changes in the activity log", () => {
@@ -59,6 +61,33 @@ describe("the admin's words and numbers", () => {
     expect(newDemoInput({ addressName: " ", name: "Lotus Kitchen", nameZh: "", from: "demo" })).toBeNull();
     expect(newDemoInput({ addressName: "lotus", name: "", nameZh: "", from: "demo" })).toBeNull();
     expect(newDemoInput({ addressName: "lotus", name: "Lotus Kitchen", nameZh: "", from: "" })).toBeNull();
+  });
+
+  it("makes a new test shop ready to send only with an address name, a name, a demo, a plan and the owner's email (DAN-160)", () => {
+    const form = { addressName: " Test-Cafe ", name: " Test Cafe ", nameZh: "", from: "mill-lane", plan: "BASIC" as const, ownerEmail: " Mock+Test-Cafe@dan.partners " };
+    expect(newTestShopInput(form)).toEqual({ addressName: "test-cafe", name: "Test Cafe", nameZh: "", from: "mill-lane", plan: "BASIC", ownerEmail: "mock+test-cafe@dan.partners" });
+    expect(newTestShopInput({ ...form, plan: "PRO" })?.plan).toBe("PRO");
+    expect(newTestShopInput({ ...form, ownerEmail: "mock" })).toBeNull();
+    expect(newTestShopInput({ ...form, ownerEmail: " " })).toBeNull();
+    expect(newTestShopInput({ ...form, addressName: "" })).toBeNull();
+    expect(newTestShopInput({ ...form, name: " " })).toBeNull();
+    expect(newTestShopInput({ ...form, from: "" })).toBeNull();
+  });
+
+  it("removes a shop for good only once its address name is typed, in any case (DAN-160)", () => {
+    const shop = { id: "0123456789abcdef", addressName: "test-cafe" };
+    expect(removeConfirmed(shop, "test-cafe")).toBe(true);
+    expect(removeConfirmed(shop, " Test-Cafe ")).toBe(true);
+    expect(removeConfirmed(shop, "test-caf")).toBe(false);
+    expect(removeConfirmed(shop, "")).toBe(false);
+    expect(removeConfirmed({ id: "0123456789abcdef", addressName: null }, "0123456789abcdef")).toBe(true);
+  });
+
+  it("counts a shop with the real ones unless it is a demo or a test shop (DAN-160)", () => {
+    expect(countsAsReal({ status: "open" } as Shop)).toBe(true);
+    expect(countsAsReal({ status: "closed", test: false } as Shop)).toBe(true);
+    expect(countsAsReal({ status: "open", test: true } as Shop)).toBe(false);
+    expect(countsAsReal({ status: "demo" } as Shop)).toBe(false);
   });
 
   it("says whether the cloud emailed a link, and stays quiet when it did not say", () => {

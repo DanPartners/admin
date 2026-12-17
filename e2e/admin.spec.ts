@@ -178,7 +178,7 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, switches its own 
   await page.getByRole("link", { name: "Demo shops" }).click();
   await expect(page.getByRole("heading", { name: "Demo shops" })).toBeVisible();
   const demoRow = (address: string) => page.locator(`[data-testid="demo-row"][data-shop="${address}"]`);
-  for (const address of ["demo", "pearl-party", "golden-dragon"]) await expect(demoRow(address)).toHaveCount(1);
+  for (const address of ["demo", "pearl-party", "mill-lane", "the-oak-room", "elm-and-co"]) await expect(demoRow(address)).toHaveCount(1);
   await expect(demoRow("demo")).toContainText("Takoyaki Party");
   await page.getByRole("link", { name: "Shops", exact: true }).click();
   await page.getByTestId("shop-search").fill("pearl-party");
@@ -253,6 +253,79 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, switches its own 
   await expect(entry("demo_subdomain", shopId)).toContainText("Switched a demo's own address");
 });
 
+test("Dan makes a test shop from a demo on Dan Pro, it is marked Test and left out of the counts, and Dan removes it for good after typing its address name (DAN-160)", async ({ page }) => {
+  test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, "admin@slashie.app");
+  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+
+  // A new test shop, copied from Mill Lane Café (a cafe), on Dan Pro, for an owner who gets a choose-a-password link.
+  const stamp = Date.now().toString(36);
+  const address = `e2e-test-${stamp}`;
+  await page.getByRole("link", { name: "Shops", exact: true }).click();
+  const form = page.getByTestId("new-test-shop");
+  await expect(form.getByTestId("make-test-shop")).toBeDisabled();
+  await form.getByTestId("test-shop-addressName").fill(address);
+  await form.getByTestId("test-shop-from").selectOption("mill-lane");
+  await form.getByTestId("test-shop-name").fill(`Test Cafe ${stamp}`);
+  await form.getByTestId("test-shop-plan").selectOption("PRO");
+  await form.getByTestId("test-shop-ownerEmail").fill("not an email");
+  await expect(form.getByTestId("make-test-shop")).toBeDisabled();
+  await form.getByTestId("test-shop-ownerEmail").fill(`mock+${address}@e2e.example`);
+  await form.getByTestId("make-test-shop").click();
+  await expect(page.getByTestId("make-test-shop-dialog")).toContainText("A copy of Mill Lane Café, on Dan Pro");
+  await page.getByTestId("make-test-shop-confirm").click();
+  await expect(page.getByTestId("make-test-shop-dialog")).toContainText(`Test Cafe ${stamp} is at ${address}`);
+  expect(await page.getByTestId("shown-value").inputValue()).toMatch(/\/reset#[0-9a-f]{64}$/);
+  await expect(page.getByTestId("email-status")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // In the shop list, marked Test, on Dan Pro; the platform's figures leave it out.
+  await expect(form.getByTestId("test-shop-addressName")).toHaveValue("");
+  await expect(page.getByTestId("platform-usage")).toContainText("Demo and test shops are left out.");
+  await page.getByTestId("shop-search").fill(address);
+  const row = page.locator(`[data-testid="shop-row"][data-shop="${address}"]`);
+  await expect(row.getByTestId("shop-row-test")).toHaveText("Test");
+  await expect(row.getByTestId("shop-row-plan")).toHaveText("Dan Pro");
+
+  // Its page: Test, Dan Pro, its owner.
+  await row.getByRole("link").first().click();
+  await expect(page.getByRole("heading", { name: `Test Cafe ${stamp}` })).toBeVisible();
+  await expect(page.getByTestId("shop-test")).toHaveText("Test");
+  await expect(page.getByTestId("shop-plan")).toHaveText("Dan Pro");
+  await expect(page.getByTestId("shop-details")).toContainText(`mock+${address}@e2e.example`);
+  const shopId = (await page.locator("dt", { hasText: /^Id$/ }).locator("xpath=following-sibling::dd").textContent())!.trim();
+
+  // Remove for good: the confirm stays off until the address name is typed (any case).
+  await page.getByTestId("remove-shop").click();
+  const dialog = page.getByTestId("remove-shop-dialog");
+  await expect(dialog).toContainText("cannot be undone");
+  await expect(dialog).toContainText("terms acceptances stay");
+  await expect(page.getByTestId("remove-shop-confirm")).toBeDisabled();
+  await page.getByTestId("remove-shop-typed").fill("not-it");
+  await expect(page.getByTestId("remove-shop-confirm")).toBeDisabled();
+  await page.getByTestId("remove-shop-typed").fill(address.toUpperCase());
+  await expect(page.getByTestId("remove-shop-confirm")).toBeEnabled();
+  await page.getByTestId("remove-shop-confirm").click();
+  await expect(page).toHaveURL(/\/shops$/);
+  await page.getByTestId("shop-search").fill(address);
+  await expect(page.getByText("No shop matches.")).toBeVisible();
+
+  // A demo has no Remove for good: it is removed on the Demo shops page.
+  await page.goto("/shops/demo");
+  await expect(page.getByTestId("shop-status")).toHaveText("demo");
+  await expect(page.getByTestId("remove-shop")).toHaveCount(0);
+
+  // Both are on the activity log, with who did it.
+  await page.getByRole("link", { name: "Activity" }).click();
+  const entry = (action: string) => page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: shopId }).first();
+  await expect(entry("made_test_shop")).toContainText("Made a test shop");
+  await expect(entry("made_test_shop")).toContainText("admin@slashie.app");
+  await expect(entry("removed_shop")).toContainText("Removed a shop for good");
+  await expect(entry("removed_shop")).toContainText(address);
+});
+
 test("Dan makes an AI key; an assistant removes a built-in demo through the admin MCP; Dan makes it again and revokes the key, and it is all recorded (DAN-116)", async ({ page, request }) => {
   test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (README).");
   test.setTimeout(120_000);
@@ -284,16 +357,16 @@ test("Dan makes an AI key; an assistant removes a built-in demo through the admi
   const started = await mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } } });
   expect(started.status()).toBe(200);
   expect((await started.json()).result.serverInfo.name).toBe("dan-admin");
-  const removed = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "remove_demo_shop", arguments: { shop: "golden-dragon" } } });
+  const removed = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "remove_demo_shop", arguments: { shop: "the-oak-room" } } });
   expect((await removed.json()).result.isError, await removed.text()).toBe(false);
 
   // Dan makes it again from the Demo shops page.
   await page.getByRole("link", { name: "Demo shops" }).click();
   const remake = page.getByTestId("remake-demos");
-  await expect(remake).toContainText("Golden Dragon (golden-dragon)");
+  await expect(remake).toContainText("The Oak Room (the-oak-room)");
   await remake.getByTestId("remake-demos-button").click();
   await page.getByTestId("remake-demos-button-confirm").click();
-  await expect(page.locator('[data-testid="demo-row"][data-shop="golden-dragon"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid="demo-row"][data-shop="the-oak-room"]')).toHaveCount(1);
   await expect(remake).toHaveCount(0);
 
   // Revoked: the next request is refused, and the page says when it was last used.

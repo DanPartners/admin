@@ -1,4 +1,4 @@
-import type { Deal, DomainRequest, Shop } from "./api";
+import type { Deal, DomainRequest, NewTestShop, Shop } from "./api";
 
 const LONDON = "Europe/London";
 
@@ -92,6 +92,9 @@ export const ACTION_WORDS: Record<string, string> = {
   cleared_domain: "Took a removed domain out of Vercel",
   // A menu draft Dan saved in a shop (DAN-144), from the admin app or an AI key: the detail says how many items.
   menu_draft: "Saved a menu draft",
+  // Test shops and removing a shop for good (DAN-160): the detail names the shop and its address.
+  made_test_shop: "Made a test shop",
+  removed_shop: "Removed a shop for good",
 };
 
 export type EmailDeliveryWords = {
@@ -143,6 +146,24 @@ export function planWords(plan: Shop["plan"] | undefined): string {
 export function newDemoInput(form: { addressName: string; name: string; nameZh: string; from: string }): { addressName: string; name: string; nameZh: string; from: string } | null {
   const input = { addressName: form.addressName.trim().toLowerCase(), name: form.name.trim(), nameZh: form.nameZh.trim(), from: form.from.trim() };
   return input.addressName && input.name && input.from ? input : null;
+}
+
+/** A new test shop ready to send (DAN-160), or null until it has an address name, a name, a demo, a plan and the owner's email. */
+export function newTestShopInput(form: NewTestShop): NewTestShop | null {
+  const base = newDemoInput(form);
+  const ownerEmail = form.ownerEmail.trim().toLowerCase();
+  return base && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ownerEmail) ? { ...base, plan: form.plan, ownerEmail } : null;
+}
+
+/** Dan typed the shop's address name (its id when it has none), so it may be removed for good (DAN-160). The cloud checks it too. */
+export function removeConfirmed(shop: Pick<Shop, "id" | "addressName">, typed: string): boolean {
+  const typedName = typed.trim().toLowerCase();
+  return typedName !== "" && typedName === (shop.addressName ?? shop.id).toLowerCase();
+}
+
+/** A shop counted in the platform's own figures: not a demo, and not a test shop (DAN-160). */
+export function countsAsReal(shop: Pick<Shop, "status" | "test">): boolean {
+  return shop.status !== "demo" && !shop.test;
 }
 
 /** The order Dan works through own domains: ready to connect, removed (take out of Vercel), waiting for DNS, refused. */

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { getShops, type Shop } from "@/lib/api";
-import { money, planWords, statusTone, statusWords } from "@/lib/format";
+import { countsAsReal, money, planWords, statusTone, statusWords } from "@/lib/format";
 import { onlineShare, periodOf, PERIODS, totalOf, type PeriodKey } from "@/lib/usage";
+import { NewTestShop } from "@/components/new-test-shop";
 import { PageTitle, Pill, Problem } from "@/components/ui";
 import { PeriodPicker } from "@/components/usage";
 import { useLoad } from "@/components/use-load";
@@ -31,7 +32,7 @@ function UsageCells({ shop, period }: { shop: Shop; period: PeriodKey }) {
 }
 
 export default function ShopsPage() {
-  const { data, problem } = useLoad(getShops);
+  const { data, problem, reload } = useLoad(getShops);
   const [search, setSearch] = useState("");
   // The period the usage columns are for, and the column the list is ordered by (newest shop first until one is picked).
   const [period, setPeriod] = useState<PeriodKey>("month");
@@ -47,13 +48,13 @@ export default function ShopsPage() {
     };
     return [...found].sort((a, b) => figure(b) - figure(a));
   }, [data, search, sort, period]);
-  // The platform's own figures: every real shop, whatever the search shows. The cloud leaves demo shops out of the list (DAN-105); an older cloud listed one.
-  const platform = useMemo(() => totalOf((data ?? []).filter((shop) => shop.status !== "demo").map((shop) => shop.usage), period), [data, period]);
+  // The platform's own figures: every real shop, whatever the search shows. The cloud leaves demo shops out of the list (DAN-105); test shops are listed but not counted (DAN-160).
+  const platform = useMemo(() => totalOf((data ?? []).filter(countsAsReal).map((shop) => shop.usage), period), [data, period]);
   const periodLabel = PERIODS.find((entry) => entry.key === period)?.label ?? "";
   const online = onlineShare(platform.period);
   return (
     <>
-      <PageTitle title="Shops" lede="Every shop, newest first: its card payments, its owner and how much it is used. Demo shops have their own page." />
+      <PageTitle title="Shops" lede="Every shop, newest first: its card payments, its owner and how much it is used. Test shops are marked Test and left out of the counts. Demo shops have their own page." />
       {data ? (
         <section className="mb-4 border border-rule bg-paper-raised p-4" data-testid="platform-usage">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -75,7 +76,7 @@ export default function ShopsPage() {
               </div>
             ))}
           </dl>
-          <p className="mt-3 text-xs text-ink-soft">Demo shops are left out. Days are London days; cancelled orders are left out.</p>
+          <p className="mt-3 text-xs text-ink-soft">Demo and test shops are left out. Days are London days; cancelled orders are left out.</p>
         </section>
       ) : null}
       <label className="mb-4 block max-w-sm text-sm">
@@ -129,6 +130,13 @@ export default function ShopsPage() {
                   </td>
                   <td className="p-2">
                     <Pill tone={statusTone(shop)}>{statusWords(shop)}</Pill>
+                    {shop.test ? (
+                      <span className="ml-1">
+                        <Pill tone="warn" testId="shop-row-test">
+                          Test
+                        </Pill>
+                      </span>
+                    ) : null}
                   </td>
                   <td className="p-2 text-xs" data-testid="shop-row-plan">
                     {planWords(shop.plan)}
@@ -145,6 +153,7 @@ export default function ShopsPage() {
       ) : problem ? null : (
         <p className="text-ink-soft">Loading…</p>
       )}
+      {data ? <NewTestShop onMade={reload} /> : null}
     </>
   );
 }

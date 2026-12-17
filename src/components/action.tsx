@@ -33,6 +33,7 @@ export function ActionButton({
   disabled,
   switchOn,
   className,
+  ready = true,
 }: {
   label: string;
   title: string;
@@ -47,6 +48,8 @@ export function ActionButton({
   switchOn?: boolean;
   /** Extra classes for the button, e.g. a smaller one in the header. */
   className?: string;
+  /** False keeps the dialog's confirm button off, e.g. until Dan types a shop's address name (DAN-160). */
+  ready?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -118,7 +121,7 @@ export function ActionButton({
               <Button onClick={close}>Keep as it is</Button>
               <Button
                 variant={variant === "danger" ? "danger" : "accent"}
-                disabled={busy}
+                disabled={busy || !ready}
                 data-testid={testId ? `${testId}-confirm` : undefined}
                 onClick={() => {
                   setBusy(true);
