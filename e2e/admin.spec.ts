@@ -24,6 +24,12 @@ async function signIn(page: Page, email: string) {
   await form.getByRole("button", { name: "Sign in with the stand-in" }).click();
 }
 
+/** Signed in, as this account: the round button at the end of the header names it. */
+const signedIn = (page: Page, email = "admin@slashie.app") => expect(page.getByRole("button", { name: `Account, ${email}` })).toBeVisible();
+
+/** What a list says when nothing in it matches the search. */
+const noneMatch = (page: Page, words: string) => expect(page.getByTestId("no-shop-matches")).toHaveText(`No shop matches “${words}”.`);
+
 test("only the admin accounts sign in; Dan invites, opens a shop as its owner, suspends and restores it, sets a deal, and it is all recorded", async ({ page, request }) => {
   test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
   test.setTimeout(120_000);
@@ -35,17 +41,18 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
 
   // Dan's account: the overview.
   await signIn(page, "admin@slashie.app");
-  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(page);
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
-  await expect(page.locator('[data-testid="service"][data-service="Database"]')).toContainText("ok");
+  await expect(page.locator('[data-testid="service"][data-service="Database"]')).toContainText("Working");
   await expect(page.locator('[data-testid="count"][data-count="Shops"]')).toBeVisible();
 
   // Invite someone; join with the link, as they would.
   const stamp = Date.now().toString(36);
   const email = `admin-e2e-${stamp}@e2e.example`;
   await page.getByRole("link", { name: "Waiting list" }).click();
-  await page.getByTestId("invite-email").fill(email);
   await page.getByTestId("invite-new").click();
+  await expect(page.getByTestId("invite-new-confirm")).toBeDisabled();
+  await page.getByTestId("invite-email").fill(email);
   await page.getByTestId("invite-new-confirm").click();
   const link = await page.getByTestId("shown-value").inputValue();
   expect(link).toMatch(/\/join#[0-9a-f]{64}$/);
@@ -56,22 +63,24 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
 
   // Send again makes a new link and says the earlier one stops. No mailbox: the link stays on screen.
   const waiting = `admin-e2e-wait-${stamp}@e2e.example`;
-  await page.getByTestId("invite-email").fill(waiting);
   await page.getByTestId("invite-new").click();
+  await expect(page.getByTestId("invite-email")).toHaveValue("");
+  await page.getByTestId("invite-email").fill(waiting);
   await page.getByTestId("invite-new-confirm").click();
   const firstWaitingLink = await page.getByTestId("shown-value").inputValue();
   expect(firstWaitingLink).toMatch(/\/join#[0-9a-f]{64}$/);
   await page.getByRole("button", { name: "Done" }).click();
   const waitingRow = page.locator(`[data-testid="waiting"][data-email="${waiting}"]`);
-  await waitingRow.getByRole("button", { name: "Send again" }).click();
-  await expect(page.getByRole("dialog")).toContainText("earlier link stops working");
-  await page.getByRole("dialog").getByRole("button", { name: "Send again" }).click();
-  const sentAgain = await page.getByTestId("shown-value").inputValue();
+  await waitingRow.getByTestId("invite").click();
+  await expect(waitingRow.getByTestId("invite-dialog")).toContainText("earlier link stops working");
+  await waitingRow.getByTestId("invite-confirm").click();
+  const sentAgain = await waitingRow.getByTestId("shown-value").inputValue();
   expect(sentAgain).toMatch(/\/join#[0-9a-f]{64}$/);
   expect(sentAgain).not.toBe(firstWaitingLink);
-  await expect(page.getByTestId("email-status")).toBeVisible();
-  await expect(page.getByTestId("shown-value")).toBeVisible();
-  await page.getByRole("button", { name: "Done" }).click();
+  await expect(waitingRow.getByTestId("email-status")).toBeVisible();
+  await waitingRow.getByRole("button", { name: "Done" }).click();
+  // Closed, the link is gone from the page and not only hidden.
+  await expect(page.getByTestId("shown-value")).toHaveCount(0);
 
   // What someone said about their shop is under their email, newest first and as plain text (DAN-238).
   const asked = `admin-e2e-asked-${stamp}@e2e.example`;
@@ -100,6 +109,25 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   await expect(askedRow.getByRole("link")).toHaveCount(0);
   await expect(page.locator(`[data-testid="waiting"][data-email="${waiting}"]`).getByTestId("answers")).toHaveCount(0);
 
+  // They wait for an invite, so they are over the ones invited already, and Overview counts them until Dan invites them (DAN-226).
+  await expect(page.getByTestId("waitlist-asked").locator(`[data-email="${asked}"]`)).toHaveCount(1);
+  await expect(page.getByTestId("waitlist-invited").locator(`[data-email="${waiting}"]`)).toHaveCount(1);
+  const people = page.locator('[data-testid="waiting-for"][data-what="asked"]');
+  const count = async () => {
+    await page.getByRole("link", { name: "Overview", exact: true }).click();
+    await expect(page.getByTestId("waiting-words")).toContainText("waiting for you");
+    return (await people.count()) === 0 ? 0 : Number.parseInt((await people.getByRole("heading").textContent()) ?? "", 10);
+  };
+  const before = await count();
+  expect(before).toBeGreaterThan(0);
+  await people.getByRole("link", { name: "Invite" }).click();
+  await askedRow.getByTestId("invite").click();
+  await askedRow.getByTestId("invite-confirm").click();
+  await expect(askedRow.getByTestId("shown-value")).toBeVisible();
+  await askedRow.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("waitlist-invited").locator(`[data-email="${asked}"]`)).toHaveCount(1);
+  expect(await count()).toBe(before - 1);
+
   // The owner joins as the dashboard does, through the cloud's one GraphQL address (DAN-48 removed `/v1/join`).
   const joined = await request.post(`${cloud}/graphql`, {
     headers: { origin: dashboard },
@@ -124,8 +152,8 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   const shopId = (await page.locator("dt", { hasText: /^Id$/ }).locator("xpath=following-sibling::dd").textContent())!.trim();
   expect(shopId).not.toBe("");
   // Dan's status, apart from the owner's own open and closed (DAN-88).
-  await expect(page.getByTestId("shop-status")).toHaveText("active");
-  await expect(page.getByTestId("shop-taking-orders")).toHaveText("taking orders");
+  await expect(page.getByTestId("shop-status")).toHaveText("Active");
+  await expect(page.getByTestId("shop-taking-orders")).toHaveText("Taking orders");
   // Open as owner (DAN-62): a one-time link to the dashboard's support page, for every shop Dan has not suspended.
   await page.getByTestId("open-support").click();
   await page.getByTestId("open-support-confirm").click();
@@ -133,14 +161,16 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   // The link is not followed here: support sessions themselves are the dashboard's to test.
   await page.getByRole("button", { name: "Not now" }).click();
 
-  // Suspended by Dan: its status says so, and support is not offered; restored, it is active again.
+  // Suspended by Dan, from the More menu and never one press away: its status says so, and support is not offered; restored, it is active again.
+  await expect(page.getByTestId("close-shop")).toHaveCount(0);
+  await page.getByRole("button", { name: `More for Admin Test ${stamp}` }).click();
   await page.getByTestId("close-shop").click();
   await page.getByTestId("close-shop-confirm").click();
-  await expect(page.getByTestId("shop-status")).toHaveText("suspended");
+  await expect(page.getByTestId("shop-status")).toHaveText("Suspended");
   await expect(page.getByTestId("open-support")).toHaveCount(0);
   await page.getByTestId("reopen-shop").click();
   await page.getByTestId("reopen-shop-confirm").click();
-  await expect(page.getByTestId("shop-status")).toHaveText("active");
+  await expect(page.getByTestId("shop-status")).toHaveText("Active");
   // Its plan (DAN-109): Dan Basic, until Dan moves it to Dan Pro, and back.
   await expect(page.getByTestId("shop-plan")).toHaveText("Dan Basic");
   await page.getByTestId("change-plan").click();
@@ -161,18 +191,21 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   await expect(page.getByTestId("cards")).toContainText("0.4% + 10p, at most £1.00");
 
   // A password-reset link stays copyable. Send again issues a new one; the earlier one stops.
+  const resetDialog = page.getByTestId("reset-link-dialog");
   await page.getByTestId("reset-link").click();
-  await expect(page.getByRole("dialog")).toContainText("stops working");
-  await expect(page.getByRole("dialog")).not.toContainText("sends no email");
-  await page.getByRole("dialog").getByRole("button", { name: "Make the link" }).click();
+  await expect(resetDialog).toContainText("stops working");
+  await expect(resetDialog).not.toContainText("sends no email");
+  await resetDialog.getByRole("button", { name: "Make the link" }).click();
   const reset = await page.getByTestId("shown-value").inputValue();
   expect(reset).toMatch(/\/reset#[0-9a-f]{64}$/);
   await expect(page.getByTestId("email-status")).toBeVisible();
   await expect(page.getByTestId("shown-value")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Send again" }).click();
-  await expect(page.getByRole("dialog")).toContainText("earlier link stops working");
-  await page.getByRole("dialog").getByRole("button", { name: "Send again" }).click();
+  await expect(page.getByTestId("reset-link")).toHaveText("Send again");
+  await page.getByTestId("reset-link").click();
+  await expect(resetDialog).toContainText("earlier link stops working");
+  await page.getByTestId("reset-link-confirm").click();
+  await expect(page.getByTestId("shown-value")).not.toHaveValue(reset);
   const resetAgain = await page.getByTestId("shown-value").inputValue();
   expect(resetAgain).toMatch(/\/reset#[0-9a-f]{64}$/);
   expect(resetAgain).not.toBe(reset);
@@ -190,6 +223,8 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   await expect(entry("signed_in", "admin@slashie.app")).toBeVisible();
 
   // Signing out ends it.
+  await page.getByTestId("account").click();
+  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByTestId("stand-in-sign-in")).toBeVisible();
 });
@@ -199,7 +234,7 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, switches its own 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, "admin@slashie.app");
-  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(page);
 
   // The demos the cloud makes at start, on their own page and not in the shop list.
   await page.getByRole("link", { name: "Demo shops" }).click();
@@ -208,33 +243,34 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, switches its own 
   for (const address of ["demo", "pearl-party", "mill-lane", "the-oak-room", "elm-and-co"]) await expect(demoRow(address)).toHaveCount(1);
   await expect(demoRow("demo")).toContainText("Takoyaki Party");
   await page.getByRole("link", { name: "Shops", exact: true }).click();
+  await expect(page.getByTestId("shop-list")).toBeVisible();
   await page.getByTestId("shop-search").fill("pearl-party");
-  await expect(page.getByText("No shop matches.")).toBeVisible();
+  await noneMatch(page, "pearl-party");
 
   // A new demo, copied from Takoyaki Party.
   const stamp = Date.now().toString(36);
   const address = `e2e-demo-${stamp}`;
   await page.getByRole("link", { name: "Demo shops" }).click();
-  await expect(page.getByTestId("create-demo")).toBeDisabled();
+  await page.getByTestId("create-demo").click();
+  await expect(page.getByTestId("create-demo-dialog")).toContainText("A copy of a demo");
+  await expect(page.getByTestId("create-demo-confirm")).toBeDisabled();
   await page.getByTestId("demo-addressName").fill(address);
   await page.getByTestId("demo-name").fill(`Demo Test ${stamp}`);
   await page.getByTestId("demo-nameZh").fill("測試店");
   await expect(page.getByTestId("demo-from")).toHaveValue("demo");
-  await page.getByTestId("create-demo").click();
-  await expect(page.getByTestId("create-demo-dialog")).toContainText("A copy of Takoyaki Party");
   await page.getByTestId("create-demo-confirm").click();
   const made = demoRow(address);
   await expect(made).toContainText(`Demo Test ${stamp}`);
   await expect(made.getByTestId("demo-orders-today")).toHaveText("0");
-  await expect(page.getByTestId("demo-addressName")).toHaveValue("");
 
-  // An address any shop or demo has is refused, and the cloud says why.
+  // An address any shop or demo has is refused, and the cloud says why. The form is empty again.
+  await page.getByTestId("create-demo").click();
+  await expect(page.getByTestId("demo-addressName")).toHaveValue("");
   await page.getByTestId("demo-addressName").fill(address);
   await page.getByTestId("demo-name").fill("Taken");
-  await page.getByTestId("create-demo").click();
   await page.getByTestId("create-demo-confirm").click();
   await expect(page.getByTestId("create-demo-dialog").getByTestId("problem")).toHaveText("Another shop already has that address name.");
-  await page.getByTestId("create-demo-dialog").getByRole("button", { name: "Keep as it is" }).click();
+  await page.getByTestId("create-demo-dialog").getByRole("button", { name: "Cancel" }).click();
 
   // Its own address (DAN-121): Pearl Party's is on; a copy starts with it off. Dan switches it, after a confirm.
   await expect(demoRow("pearl-party").getByTestId("demo-own-address-switch")).toHaveAttribute("aria-checked", "true");
@@ -254,9 +290,9 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, switches its own 
   // Its page has the copied menu's shop, and leads back to the demo shops.
   await made.getByRole("link").first().click();
   await expect(page.getByRole("heading", { name: `Demo Test ${stamp}` })).toBeVisible();
-  await expect(page.getByTestId("shop-status")).toHaveText("demo");
+  await expect(page.getByTestId("shop-status")).toHaveText("Demo");
   const shopId = (await page.locator("dt", { hasText: /^Id$/ }).locator("xpath=following-sibling::dd").textContent())!.trim();
-  await page.getByRole("link", { name: "← Demo shops" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Demo shops" }).click();
 
   // Open as owner works for a demo as for any shop: a one-time link to the dashboard's support page.
   await made.getByTestId("open-support").click();
@@ -264,7 +300,9 @@ test("Dan lists the demo shops, makes one from Takoyaki Party, switches its own 
   await expect(made.getByTestId("shown-open")).toHaveAttribute("href", new RegExp(`^${dashboard}/support#[0-9a-f]+$`));
   await made.getByRole("button", { name: "Not now" }).click();
 
-  // Removed after a confirm, it is gone.
+  // Removed from its small menu after a confirm, it is gone.
+  await expect(page.getByTestId("remove-demo")).toHaveCount(0);
+  await made.getByTestId("more").click();
   await made.getByTestId("remove-demo").click();
   await expect(made.getByTestId("remove-demo-dialog")).toContainText("cannot be undone");
   await expect(made.getByTestId("remove-demo-dialog")).not.toContainText("built-in demo");
@@ -285,31 +323,30 @@ test("Dan makes a test shop from a demo on Dan Pro, it is marked Test and left o
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, "admin@slashie.app");
-  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(page);
 
   // A new test shop, copied from Mill Lane Café (a cafe), on Dan Pro, for an owner who gets a choose-a-password link.
   const stamp = Date.now().toString(36);
   const address = `e2e-test-${stamp}`;
   await page.getByRole("link", { name: "Shops", exact: true }).click();
+  await page.getByTestId("make-test-shop").click();
   const form = page.getByTestId("new-test-shop");
-  await expect(form.getByTestId("make-test-shop")).toBeDisabled();
+  const make = page.getByTestId("make-test-shop-confirm");
+  await expect(make).toBeDisabled();
   await form.getByTestId("test-shop-addressName").fill(address);
   await form.getByTestId("test-shop-from").selectOption("mill-lane");
   await form.getByTestId("test-shop-name").fill(`Test Cafe ${stamp}`);
   await form.getByTestId("test-shop-plan").selectOption("PRO");
   await form.getByTestId("test-shop-ownerEmail").fill("not an email");
-  await expect(form.getByTestId("make-test-shop")).toBeDisabled();
+  await expect(make).toBeDisabled();
   await form.getByTestId("test-shop-ownerEmail").fill(`mock+${address}@e2e.example`);
-  await form.getByTestId("make-test-shop").click();
-  await expect(page.getByTestId("make-test-shop-dialog")).toContainText("A copy of Mill Lane Café, on Dan Pro");
-  await page.getByTestId("make-test-shop-confirm").click();
-  await expect(page.getByTestId("make-test-shop-dialog")).toContainText(`Test Cafe ${stamp} is at ${address}`);
+  await make.click();
+  await expect(page.getByRole("dialog", { name: `Test Cafe ${stamp} is made` })).toContainText(`It is at ${address}.`);
   expect(await page.getByTestId("shown-value").inputValue()).toMatch(/\/reset#[0-9a-f]{64}$/);
   await expect(page.getByTestId("email-status")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
 
   // In the shop list, marked Test, on Dan Pro; the platform's figures leave it out.
-  await expect(form.getByTestId("test-shop-addressName")).toHaveValue("");
   await expect(page.getByTestId("platform-usage")).toContainText("Demo and test shops are left out.");
   await page.getByTestId("shop-search").fill(address);
   const row = page.locator(`[data-testid="shop-row"][data-shop="${address}"]`);
@@ -324,7 +361,9 @@ test("Dan makes a test shop from a demo on Dan Pro, it is marked Test and left o
   await expect(page.getByTestId("shop-details")).toContainText(`mock+${address}@e2e.example`);
   const shopId = (await page.locator("dt", { hasText: /^Id$/ }).locator("xpath=following-sibling::dd").textContent())!.trim();
 
-  // Remove for good: the confirm stays off until the address name is typed (any case).
+  // Remove for good, in the More menu: the confirm stays off until the address name is typed (any case).
+  await expect(page.getByTestId("remove-shop")).toHaveCount(0);
+  await page.getByTestId("more").click();
   await page.getByTestId("remove-shop").click();
   const dialog = page.getByTestId("remove-shop-dialog");
   await expect(dialog).toContainText("cannot be undone");
@@ -337,12 +376,12 @@ test("Dan makes a test shop from a demo on Dan Pro, it is marked Test and left o
   await page.getByTestId("remove-shop-confirm").click();
   await expect(page).toHaveURL(/\/shops$/);
   await page.getByTestId("shop-search").fill(address);
-  await expect(page.getByText("No shop matches.")).toBeVisible();
+  await noneMatch(page, address);
 
-  // A demo has no Remove for good: it is removed on the Demo shops page.
+  // A demo has no Remove for good, so no More menu: it is removed on the Demo shops page.
   await page.goto("/shops/demo");
-  await expect(page.getByTestId("shop-status")).toHaveText("demo");
-  await expect(page.getByTestId("remove-shop")).toHaveCount(0);
+  await expect(page.getByTestId("shop-status")).toHaveText("Demo");
+  await expect(page.getByTestId("more")).toHaveCount(0);
 
   // Both are on the activity log, with who did it.
   await page.getByRole("link", { name: "Activity" }).click();
@@ -361,10 +400,10 @@ test("Dan makes an AI key; an assistant removes a built-in demo through the admi
   // A key, shown once, listed by its name and last 4 characters only.
   await page.getByRole("link", { name: "AI keys" }).click();
   await expect(page.getByTestId("mcp-url")).toHaveText(`${cloud}/mcp`);
-  await expect(page.getByTestId("make-ai-key")).toBeDisabled();
   const name = `E2E key ${Date.now().toString(36)}`;
-  await page.getByTestId("ai-key-name").fill(name);
   await page.getByTestId("make-ai-key").click();
+  await expect(page.getByTestId("make-ai-key-confirm")).toBeDisabled();
+  await page.getByTestId("ai-key-name").fill(name);
   await page.getByTestId("make-ai-key-confirm").click();
   const dialog = page.getByTestId("make-ai-key-dialog");
   const key = await dialog.getByTestId("shown-value").inputValue();
@@ -424,8 +463,8 @@ test("Dan saves a menu draft in a shop from a CSV, an assistant saves one throug
   const stamp = Date.now().toString(36);
   const address = `menu-draft-${stamp}`;
   await page.getByRole("link", { name: "Waiting list" }).click();
-  await page.getByTestId("invite-email").fill(`menu-draft-${stamp}@e2e.example`);
   await page.getByTestId("invite-new").click();
+  await page.getByTestId("invite-email").fill(`menu-draft-${stamp}@e2e.example`);
   await page.getByTestId("invite-new-confirm").click();
   const link = await page.getByTestId("shown-value").inputValue();
   await page.getByRole("button", { name: "Done" }).click();
@@ -457,8 +496,8 @@ test("Dan saves a menu draft in a shop from a CSV, an assistant saves one throug
   // An assistant with an AI key: a menu it read, with a price that was not printed.
   await page.getByRole("link", { name: "AI keys" }).click();
   const name = `Menu key ${stamp}`;
-  await page.getByTestId("ai-key-name").fill(name);
   await page.getByTestId("make-ai-key").click();
+  await page.getByTestId("ai-key-name").fill(name);
   await page.getByTestId("make-ai-key-confirm").click();
   const key = await page.getByTestId("make-ai-key-dialog").getByTestId("shown-value").inputValue();
   await page.getByTestId("make-ai-key-dialog").getByRole("button", { name: "Done" }).click();
@@ -512,7 +551,7 @@ test("Dan connects an owner's ready domain, refuses one with a reason, and clear
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, "admin@slashie.app");
-  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(page);
   const adminToken = await page.evaluate(() => (JSON.parse(localStorage.getItem("dan.admin.session") ?? "{}") as { token: string }).token);
   const ask = async (token: string, origin: string, query: string, variables: Record<string, unknown> = {}) => {
     const answer = await request.post(`${cloud}/graphql`, { headers: { origin, authorization: `Bearer ${token}` }, data: { query, variables } });
@@ -562,7 +601,13 @@ test("Dan connects an owner's ready domain, refuses one with a reason, and clear
   // Connect on a waiting one warns first; on the ready one it connects at once.
   await card("menu").getByTestId("connect-domain").click();
   await expect(card("menu").getByTestId("connect-waiting")).toContainText("has not seen the record");
-  await card("menu").getByRole("button", { name: "Keep as it is" }).click();
+  await card("menu").getByRole("button", { name: "Cancel" }).click();
+
+  // Overview has it too, by name or among the others ready (DAN-226).
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  const ready = page.locator('[data-testid="waiting-for"][data-what="ready"]');
+  await expect(ready).toContainText("ready to connect");
+  await ready.getByRole("link", { name: "Connect" }).click();
   await card("order").getByTestId("connect-domain").click();
   await expect(card("order").getByTestId("connect-domain-dialog")).toContainText("Settings, Domains");
   await card("order").getByTestId("connect-domain-confirm").click();
@@ -605,7 +650,7 @@ test("Dan stays signed in across tabs and after closing them, a sign-in from bef
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page, "admin@slashie.app");
-  await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(page);
   const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("dan.admin.session") ?? "null") as { token: string; endsAt: string } | null);
   const session = await stored();
   const days = (Date.parse(session!.endsAt) - Date.now()) / 86_400_000;
@@ -615,28 +660,30 @@ test("Dan stays signed in across tabs and after closing them, a sign-in from bef
   // A new tab is signed in, and still is once the first one closes.
   const other = await context.newPage();
   await other.goto("/shops");
-  await expect(other.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(other);
   await page.close();
   await other.reload();
-  await expect(other.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(other);
 
   // A sign-in the old version kept for one tab is moved into the browser's storage, so nobody is signed out by the update.
   const first = await context.newPage();
   await first.goto("/");
-  await expect(first.getByTestId("signed-in-as")).toBeVisible();
+  await signedIn(first);
   const live = await first.evaluate(() => localStorage.getItem("dan.admin.session"));
   await first.evaluate((raw) => {
     localStorage.clear();
     sessionStorage.setItem("dan.admin.session", raw ?? "");
   }, live);
   await first.reload();
-  await expect(first.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(first);
   expect(await first.evaluate(() => [sessionStorage.getItem("dan.admin.session"), localStorage.getItem("dan.admin.session") !== null])).toEqual([null, true]);
   await other.reload();
-  await expect(other.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+  await signedIn(other);
 
   // Sign out everywhere asks first, then every tab is signed out (signing out in one tab signs out the others) and the token no longer works.
   const token = (JSON.parse(live ?? "{}") as { token: string }).token;
+  await expect(first.getByTestId("sign-out-everywhere")).toHaveCount(0);
+  await first.getByTestId("account").click();
   await first.getByTestId("sign-out-everywhere").click();
   await expect(first.getByTestId("sign-out-everywhere-dialog")).toContainText("Every admin sign-in for admin@slashie.app ends");
   await first.getByTestId("sign-out-everywhere-confirm").click();
@@ -650,4 +697,119 @@ test("Dan stays signed in across tabs and after closing them, a sign-in from bef
   await signIn(first, "admin@slashie.app");
   await first.getByRole("link", { name: "Activity" }).click();
   await expect(first.getByText("Signed out everywhere").first()).toBeVisible();
+});
+
+test.describe("the pages themselves", () => {
+  // One sign-in for them all: the cloud takes ten in five minutes from one address.
+  let session = "";
+  test.beforeEach(async ({ page }) => {
+    test.skip(!on, "Set DAN_E2E_ADMIN=1 with a cloud and the stand-in for Google (see the comment above).");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    if (session) {
+      await page.addInitScript((kept) => localStorage.setItem("dan.admin.session", kept), session);
+      return;
+    }
+    await signIn(page, "admin@slashie.app");
+    await signedIn(page);
+    session = await page.evaluate(() => localStorage.getItem("dan.admin.session") ?? "");
+  });
+
+  test("Overview says what is waiting for Dan first, a service that is down before the rest, and says so when nothing is (DAN-226)", async ({ page }) => {
+    // The cloud's own answer, with what is waiting changed: these states cannot all be made on one cloud.
+    type Answer = { data: { overview: { services: { name: string; state: string; detail: string }[] }; waitlist: unknown[]; domainRequests: unknown[] } };
+    let change: (answer: Answer) => void = () => undefined;
+    await page.route(`${cloud}/graphql`, async (route) => {
+      if (!route.request().postData()?.includes("overview")) return route.fallback();
+      const response = await route.fetch();
+      const answer = (await response.json()) as Answer;
+      change(answer);
+      await route.fulfill({ response, json: answer });
+    });
+    const working = (answer: Answer) => answer.data.overview.services.forEach((service) => (service.state = "ok"));
+
+    change = (answer) => {
+      working(answer);
+      answer.data.waitlist = [];
+      answer.data.domainRequests = [];
+    };
+    await page.goto("/");
+    await expect(page.getByTestId("waiting-words")).toHaveText("Nothing is waiting for you.");
+    await expect(page.getByTestId("nothing-waiting")).toBeVisible();
+    await expect(page.getByTestId("services")).toContainText("are working.");
+    await expect(page.locator('[data-testid="service"]').first()).toBeHidden();
+
+    change = (answer) => {
+      working(answer);
+      Object.assign(answer.data.overview.services[1], { state: "down", detail: "It does not answer." });
+      answer.data.waitlist = [
+        { email: "mei@lotus.example", askedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), invitedAt: null, shopId: null },
+        { email: "invited@lotus.example", askedAt: new Date().toISOString(), invitedAt: new Date().toISOString(), shopId: null },
+      ];
+      answer.data.domainRequests = [{ domain: "order.lotus.example", shopName: "Lotus House", status: "ready" }];
+    };
+    await page.reload();
+    await expect(page.getByTestId("waiting-words")).toHaveText("3 things are waiting for you.");
+    const lines = page.getByTestId("waiting-for");
+    await expect(lines).toHaveCount(3);
+    await expect(lines.nth(0)).toContainText("is down");
+    await expect(lines.nth(0)).toContainText("It does not answer.");
+    await expect(lines.nth(1)).toContainText("order.lotus.example is ready to connect");
+    await expect(lines.nth(2)).toContainText("1 person asked to join");
+    await expect(lines.nth(2)).toContainText("mei@lotus.example asked 3 h ago.");
+    // Something is down, so the services are open under it.
+    await expect(page.locator('[data-testid="service"][data-state="down"]')).toBeVisible();
+  });
+
+  test("each tab is named after its page, and a phone has one row with a Menu button and nothing wider than its screen (DAN-226)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    const menu = page.getByTestId("menu");
+    await expect(menu).toBeVisible();
+    await expect(page.getByTestId("account")).toBeHidden();
+    await expect(page.getByRole("navigation", { name: "Admin" })).toHaveCount(0);
+    expect((await page.getByRole("banner").boundingBox())!.height).toBeLessThan(70);
+
+    const pages = [
+      ["Shops", "/shops"],
+      ["Demo shops", "/demos"],
+      ["Own domains", "/domains"],
+      ["Waiting list", "/waitlist"],
+      ["Terms", "/terms"],
+      ["Activity", "/activity"],
+      ["AI keys", "/ai-keys"],
+      ["Overview", "/"],
+    ];
+    const fits = async () => {
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByText("Loading…")).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), page.url()).toBeLessThanOrEqual(0);
+    };
+    for (const [name, path] of pages) {
+      await menu.click();
+      await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${path}$`));
+      await expect(page).toHaveTitle(`${name} · Dan admin`);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      // Chosen, the menu is closed again.
+      await expect(menu).toHaveAttribute("aria-expanded", "false");
+      await fits();
+    }
+    await page.goto("/shops/pearl-party");
+    await expect(page).toHaveTitle("pearl-party · Dan admin");
+    await expect(page.getByTestId("shop-status")).toBeVisible();
+    await fits();
+
+    // Escape closes the menu and gives the button back to the keyboard. Sign out everywhere is inside, and still asks.
+    await menu.press("Enter");
+    await expect(page.getByTestId("signed-in-as")).toHaveText("admin@slashie.app");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("signed-in-as")).toHaveCount(0);
+    await expect(menu).toBeFocused();
+    await menu.click();
+    await page.getByTestId("sign-out-everywhere").click();
+    await expect(page.getByTestId("sign-out-everywhere-dialog")).toBeVisible();
+    await page.getByRole("button", { name: "Keep as it is" }).click();
+    await expect(menu).toBeVisible();
+  });
 });

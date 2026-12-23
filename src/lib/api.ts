@@ -158,8 +158,18 @@ export const getMe = (token: string) => gql<{ me: { email: string; endsAt: strin
 /** Ends every admin sign-in for this email, on every device, this one included (DAN-124). How many ended. */
 export const signOutEverywhere = (token: string) => gql<{ signOutEverywhere: number }>("mutation { signOutEverywhere }", {}, token).then((d) => d.signOutEverywhere);
 
-export const getOverview = (token: string) =>
-  gql<{ overview: Overview }>("{ overview { services { name state detail } counts { shops openShops waitingToJoin } } }", {}, token).then((d) => d.overview);
+/** What Overview opens with (DAN-226), in one question: the services and the counts, who asked to join, and the owners' own domains. */
+export type Today = {
+  overview: Overview;
+  waitlist: Pick<WaitingEntry, "email" | "askedAt" | "invitedAt" | "shopId">[];
+  domainRequests: Pick<DomainRequest, "domain" | "shopName" | "status">[];
+};
+export const getToday = (token: string) =>
+  gql<Today>(
+    "{ overview { services { name state detail } counts { shops openShops waitingToJoin } } waitlist { email askedAt invitedAt shopId } domainRequests { domain shopName status } }",
+    {},
+    token,
+  );
 
 export const getShops = (token: string) => gql<{ shops: Shop[] }>(`{ shops { ${SHOP} } }`, {}, token).then((d) => d.shops);
 

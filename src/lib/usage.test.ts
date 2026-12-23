@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onlineShare, periodOf, share, shareText, totalOf, type Usage, type UsagePeriod } from "./usage";
+import { onlineShare, periodOf, share, shareText, sortShops, totalOf, type Usage, type UsagePeriod } from "./usage";
 
 function period(key: UsagePeriod["key"], online: [number, number], counter: [number, number]): UsagePeriod {
   return {
@@ -43,5 +43,23 @@ describe("a shop's usage", () => {
     expect(all.salesPence).toBe(8000);
     expect(all.bySource.find((split) => split.key === "counter")).toEqual({ key: "counter", orders: 5, salesPence: 5000 });
     expect(onlineShare(all)).toBe(38);
+  });
+
+  it("puts the shops in the order picked, for the period, with level ones as they came and ones that sold nothing last (DAN-226)", () => {
+    const shop = (name: string, month: UsagePeriod) => ({ name, usage: usage(month) });
+    const shops = [
+      shop("Newest", period("month", [0, 0], [0, 0])),
+      shop("Counter", period("month", [0, 0], [9, 2500])),
+      shop("Online", period("month", [3, 7500], [1, 2500])),
+      shop("Oldest", period("month", [0, 0], [9, 2500])),
+    ];
+    const names = (order: Parameters<typeof sortShops>[1], key: Parameters<typeof sortShops>[2] = "month") => sortShops(shops, order, key).map((one) => one.name);
+    expect(names("newest")).toEqual(["Newest", "Counter", "Online", "Oldest"]);
+    expect(names("orders")).toEqual(["Counter", "Oldest", "Online", "Newest"]);
+    expect(names("sales")).toEqual(["Online", "Counter", "Oldest", "Newest"]);
+    expect(names("online")).toEqual(["Online", "Counter", "Oldest", "Newest"]);
+    // Another period, in which nobody sold a thing: as they came.
+    expect(names("sales", "today")).toEqual(["Newest", "Counter", "Online", "Oldest"]);
+    expect(shops[0].name).toBe("Newest");
   });
 });
