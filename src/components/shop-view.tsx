@@ -331,8 +331,8 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
             {field("percent", "Percent", "Such as 0.5")}
             {field("fixed", "Fixed, £", "Such as 0.10")}
             {field("cap", "At most, £", "Such as 1.00")}
-            {field("free", "First card orders free", "Ever. Usually 0")}
-            {field("offerOrders", "Free card orders a month", "The launch offer. 0 for none")}
+            {field("free", "First orders free", "Paid online, ever. Usually 0")}
+            {field("offerOrders", "Free orders a month", "The launch offer. 0 for none")}
             {field("offerMonths", "For how many months", "From joining. 0 for none")}
           </div>
           <div className="mt-4 mb-2">
@@ -340,7 +340,7 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
               label="Set this deal"
               disabled={!deal}
               title={`Set ${shop.name}'s own deal?`}
-              body={<p>{deal ? dealText(deal) : ""}. The owner is asked to accept it under Settings, Subscription; until then the deal they accepted applies.</p>}
+              body={<p>{deal ? dealText(deal) : ""}. The owner is asked to accept it under Settings, Account, Dan Plan; until then the deal they accepted applies.</p>}
               confirm="Set the deal"
               run={async () => {
                 if (!deal) throw new Error("Check the numbers.");

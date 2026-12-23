@@ -22,9 +22,9 @@ describe("the admin's words and numbers", () => {
 
   it("says a deal plainly", () => {
     expect(dealText({ percentBp: 50, fixedPence: 10, capPence: 100, freeCardOrders: 0, offerOrdersPerMonth: 100, offerMonths: 6 })).toBe(
-      "0.5% + 10p, at most £1.00; 100 free card orders a month for 6 months",
+      "0.5% + 10p on each order paid online, at most £1.00; 100 free orders a month for 6 months",
     );
-    expect(dealText({ percentBp: 300, fixedPence: 0, capPence: 100, freeCardOrders: 100, offerOrdersPerMonth: 0, offerMonths: 0 })).toBe("3%, at most £1.00; first 100 card orders free");
+    expect(dealText({ percentBp: 300, fixedPence: 0, capPence: 100, freeCardOrders: 100, offerOrdersPerMonth: 0, offerMonths: 0 })).toBe("3% on each order paid online, at most £1.00; first 100 orders free");
     expect(dealText(null)).toBe("-");
     expect(money(5)).toBe("5p");
     expect(money(990)).toBe("£9.90");

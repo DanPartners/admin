@@ -188,7 +188,7 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   await page.locator('input[name="cap"]').fill("1.00");
   await page.getByTestId("set-deal").click();
   await page.getByTestId("set-deal-confirm").click();
-  await expect(page.getByTestId("cards")).toContainText("0.4% + 10p, at most £1.00");
+  await expect(page.getByTestId("cards")).toContainText("0.4% + 10p on each order paid online, at most £1.00");
 
   // A password-reset link stays copyable. Send again issues a new one; the earlier one stops.
   const resetDialog = page.getByTestId("reset-link-dialog");

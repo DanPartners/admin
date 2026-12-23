@@ -32,13 +32,13 @@ export function money(pence: number): string {
   return pence < 100 && pence > 0 ? `${pence}p` : `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** "0.5% + 10p, at most £1.00; 100 free card orders a month for 6 months". */
+/** "0.5% + 10p on each order paid online, at most £1.00; 100 free orders a month for 6 months" (DAN-247). */
 export function dealText(deal: Deal | null | undefined): string {
   if (!deal) return "-";
   const percent = (deal.percentBp / 100).toFixed(2).replace(/\.?0+$/, "");
-  const parts = [`${percent}%${deal.fixedPence > 0 ? ` + ${money(deal.fixedPence)}` : ""}, at most ${money(deal.capPence)}`];
-  if (deal.freeCardOrders > 0) parts.push(`first ${deal.freeCardOrders} card orders free`);
-  if (deal.offerOrdersPerMonth > 0) parts.push(`${deal.offerOrdersPerMonth} free card orders a month for ${deal.offerMonths} months`);
+  const parts = [`${percent}%${deal.fixedPence > 0 ? ` + ${money(deal.fixedPence)}` : ""} on each order paid online, at most ${money(deal.capPence)}`];
+  if (deal.freeCardOrders > 0) parts.push(`first ${deal.freeCardOrders} orders free`);
+  if (deal.offerOrdersPerMonth > 0) parts.push(`${deal.offerOrdersPerMonth} free orders a month for ${deal.offerMonths} months`);
   return parts.join("; ");
 }
 
