@@ -87,3 +87,23 @@ export function totalOf(usages: (Usage | null | undefined)[], key: PeriodKey): {
   }
   return { period, active };
 }
+
+/** What the shop list can be ordered by. The cloud gives it newest shop first. */
+export type ShopOrder = "newest" | "orders" | "sales" | "online";
+export const SHOP_ORDERS: { key: ShopOrder; label: string }[] = [
+  { key: "newest", label: "Newest first" },
+  { key: "orders", label: "Most orders" },
+  { key: "sales", label: "Most sales" },
+  { key: "online", label: "Most online" },
+];
+
+/** The shops in the order picked, by their figures for the period. Shops that are level stay newest first. */
+export function sortShops<T extends { usage: Usage }>(shops: T[], order: ShopOrder, key: PeriodKey): T[] {
+  if (order === "newest") return shops;
+  const figure = (shop: T) => {
+    const used = periodOf(shop.usage, key);
+    // A shop that sold nothing has no online share: it goes last, under the ones at 0%.
+    return order === "orders" ? used.orders : order === "sales" ? used.salesPence : (onlineShare(used) ?? -1);
+  };
+  return [...shops].sort((a, b) => figure(b) - figure(a));
+}

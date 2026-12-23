@@ -121,17 +121,26 @@ export function emailDeliveryWords(delivery: { status?: string | null; message?:
   return { code: "unknown", tone: "quiet", text: "This cloud did not say whether it emailed the link." };
 }
 
-export function statusTone(shop: Shop): string {
-  return shop.status === "open" ? "good" : shop.status === "closed" ? "bad" : "quiet";
+/** A tag's colour (Pill in src/components/ui.tsx): green is on, amber to keep an eye on, red to act on, grey the rest. */
+type Tone = "ok" | "warn" | "accent" | "quiet";
+
+export function statusTone(shop: Pick<Shop, "status">): Tone {
+  return shop.status === "open" ? "ok" : shop.status === "closed" ? "accent" : "quiet";
 }
 
 /**
  * Dan's status for a shop, in words that do not clash with the owner's own
- * open and closed (DAN-88): the API's `open` is "active", `closed` (Dan's
- * suspension) is "suspended".
+ * open and closed (DAN-88): the API's `open` is "Active", `closed` (Dan's
+ * suspension) is "Suspended".
  */
-export function statusWords(shop: Shop): string {
-  return shop.status === "open" ? "active" : shop.status === "closed" ? "suspended" : shop.status;
+export function statusWords(shop: Pick<Shop, "status">): string {
+  return shop.status === "open" ? "Active" : shop.status === "closed" ? "Suspended" : shop.status === "demo" ? "Demo" : shop.status;
+}
+
+/** Whether a shop takes cards, in a word or two: through Stripe, or on its own Square account (DAN-98). */
+export function cardsWords(cards: Shop["cards"]): string {
+  if (cards.till === "square") return cards.squareReady ? "On, Square" : cards.squareConnected ? "Square not finished" : "Square not connected";
+  return cards.stripeReady ? (cards.termsAccepted ? "On" : "Waiting for terms") : cards.stripeConnected ? "Stripe not finished" : "No Stripe";
 }
 
 /** The plan's name as Dan says it (DAN-109). */
@@ -175,17 +184,17 @@ export function sortDomainRequests(requests: DomainRequest[]): DomainRequest[] {
   return [...requests].sort((a, b) => (DOMAIN_ORDER[a.status] ?? 9) - (DOMAIN_ORDER[b.status] ?? 9) || a.requestedAt.localeCompare(b.requestedAt));
 }
 
-/** The status of an own domain in a word, with its pill colour. */
-export function domainStatusWords(status: string): { text: string; tone: string } {
+/** The status of an own domain in a word, with its tag's colour. */
+export function domainStatusWords(status: string): { text: string; tone: Tone } {
   switch (status) {
     case "ready":
-      return { text: "Ready to connect", tone: "good" };
+      return { text: "Ready to connect", tone: "ok" };
     case "removed":
       return { text: "Removed", tone: "warn" };
     case "waiting":
       return { text: "Waiting for DNS", tone: "quiet" };
     case "refused":
-      return { text: "Refused", tone: "bad" };
+      return { text: "Refused", tone: "accent" };
     default:
       return { text: status, tone: "quiet" };
   }
@@ -221,11 +230,4 @@ export function dnsCompany(request: Pick<DomainRequest, "provider" | "nameserver
 export function refuseReason(text: string): string | null {
   const reason = text.trim();
   return reason.length >= 1 && reason.length <= 300 ? reason : null;
-}
-
-/** Whether customers can pay by card at a shop, for the list: on Stripe, or on its own Square account (DAN-98). */
-export function cardsWords(cards: { till: string; stripeConnected: boolean; stripeReady: boolean; squareConnected: boolean; squareReady: boolean; termsAccepted: string | null }): string {
-  if (cards.till === "square") return cards.squareReady ? "On, Square" : cards.squareConnected ? "Square not finished" : "Square not connected";
-  if (cards.stripeReady) return cards.termsAccepted ? "On" : "Waiting for terms";
-  return cards.stripeConnected ? "Stripe not finished" : "No Stripe";
 }

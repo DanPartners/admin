@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_WORDS, ago, basisPoints, cardsWords, countsAsReal, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, newTestShopInput, orderLabel, pence, refuseReason, removeConfirmed, sortDomainRequests } from "./format";
+import { ACTION_WORDS, ago, basisPoints, cardsWords, countsAsReal, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, newTestShopInput, orderLabel, pence, refuseReason, removeConfirmed, sortDomainRequests, statusTone, statusWords } from "./format";
 import type { DomainRequest, Shop } from "./api";
 import { AdminError, unwrap } from "./api";
 
@@ -90,6 +90,20 @@ describe("the admin's words and numbers", () => {
     expect(countsAsReal({ status: "demo" } as Shop)).toBe(false);
   });
 
+  it("says a shop's status and its cards in words, and only a suspended one is in red", () => {
+    expect((["open", "closed", "demo"] as const).map((status) => statusWords({ status }))).toEqual(["Active", "Suspended", "Demo"]);
+    expect((["open", "closed", "demo"] as const).map((status) => statusTone({ status }))).toEqual(["ok", "accent", "quiet"]);
+    const cards = { till: "none", stripeConnected: false, stripeReady: false, squareConnected: false, squareReady: false, termsAccepted: null, acceptedDeal: null, ownDeal: null };
+    expect(cardsWords(cards)).toBe("No Stripe");
+    expect(cardsWords({ ...cards, stripeConnected: true })).toBe("Stripe not finished");
+    expect(cardsWords({ ...cards, stripeConnected: true, stripeReady: true })).toBe("Waiting for terms");
+    expect(cardsWords({ ...cards, stripeConnected: true, stripeReady: true, termsAccepted: "2026-11-30" })).toBe("On");
+    // A shop on Square is never "No Stripe" (DAN-243).
+    expect(cardsWords({ ...cards, till: "square" })).toBe("Square not connected");
+    expect(cardsWords({ ...cards, till: "square", squareConnected: true })).toBe("Square not finished");
+    expect(cardsWords({ ...cards, till: "square", squareConnected: true, squareReady: true, stripeReady: true })).toBe("On, Square");
+  });
+
   it("says whether the cloud emailed a link, and stays quiet when it did not say", () => {
     expect(emailDeliveryWords({ status: "sent", message: null })).toEqual({ code: "sent", tone: "plain", text: "The cloud has emailed it." });
     expect(emailDeliveryWords({ status: "failed", message: "Resend refused it." }).text).toBe("The cloud could not email it. Resend refused it.");
@@ -115,8 +129,8 @@ describe("the admin's words and numbers", () => {
     const at = (status: string, domain: string, requestedAt: string) => ({ ...base, status, domain, requestedAt }) as DomainRequest;
     const sorted = sortDomainRequests([at("refused", "a.example", "2026-12-01T00:00:00Z"), at("waiting", "b.example", "2026-12-01T00:00:00Z"), at("ready", "c.example", "2026-12-03T00:00:00Z"), at("ready", "d.example", "2026-12-02T00:00:00Z"), at("removed", "e.example", "2026-12-01T00:00:00Z")]);
     expect(sorted.map((r) => r.domain)).toEqual(["d.example", "c.example", "e.example", "b.example", "a.example"]);
-    expect(domainStatusWords("ready")).toEqual({ text: "Ready to connect", tone: "good" });
-    expect(domainStatusWords("refused").tone).toBe("bad");
+    expect(domainStatusWords("ready")).toEqual({ text: "Ready to connect", tone: "ok" });
+    expect(domainStatusWords("refused").tone).toBe("accent");
 
     const checked = "2026-12-04T10:00:00Z";
     expect(domainFoundWords({ found: null, foundValue: null, checkedAt: null })).toBe("Not checked yet.");
@@ -136,20 +150,5 @@ describe("the admin's words and numbers", () => {
     expect(ACTION_WORDS.approved_domain).toBe("Connected an own domain");
     expect(ACTION_WORDS.refused_domain).toBe("Refused an own domain");
     expect(ACTION_WORDS.cleared_domain).toBe("Took a removed domain out of Vercel");
-  });
-});
-
-describe("card payments in the shop list (DAN-243)", () => {
-  const none = { till: "none", stripeConnected: false, stripeReady: false, squareConnected: false, squareReady: false, termsAccepted: null };
-  it("says how a shop on Stripe stands", () => {
-    expect(cardsWords(none)).toBe("No Stripe");
-    expect(cardsWords({ ...none, stripeConnected: true })).toBe("Stripe not finished");
-    expect(cardsWords({ ...none, stripeConnected: true, stripeReady: true })).toBe("Waiting for terms");
-    expect(cardsWords({ ...none, stripeConnected: true, stripeReady: true, termsAccepted: "1" })).toBe("On");
-  });
-  it("never says a shop on Square has no Stripe", () => {
-    expect(cardsWords({ ...none, till: "square" })).toBe("Square not connected");
-    expect(cardsWords({ ...none, till: "square", squareConnected: true })).toBe("Square not finished");
-    expect(cardsWords({ ...none, till: "square", squareConnected: true, squareReady: true, stripeReady: true })).toBe("On, Square");
   });
 });
