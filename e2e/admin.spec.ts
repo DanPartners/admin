@@ -73,6 +73,33 @@ test("only the admin accounts sign in; Dan invites, opens a shop as its owner, s
   await expect(page.getByTestId("shown-value")).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
 
+  // What someone said about their shop is under their email, newest first and as plain text (DAN-238).
+  const asked = `admin-e2e-asked-${stamp}@e2e.example`;
+  const says = [
+    { shopName: "Lotus House 蓮花小館", shopType: "Takeaway", pos: "An old till", services: ["Collection", "Table bookings"], heardFrom: "Facebook", message: "We have 80 dishes.\nSee https://lotus.example <b>today</b>" },
+    { message: "And one more thing." },
+  ];
+  for (const answers of says) {
+    const answer = await request.post(`${cloud}/graphql`, {
+      headers: { origin: dashboard },
+      data: { query: "mutation($e: String!, $a: WaitlistAnswersInput) { joinWaitlist(email: $e, answers: $a) }", variables: { e: asked, a: answers } },
+    });
+    expect((await answer.json()).data).toEqual({ joinWaitlist: true });
+  }
+  await page.reload();
+  const askedRow = page.locator(`[data-testid="waiting"][data-email="${asked}"]`);
+  const said = askedRow.getByTestId("answers");
+  await expect(said).toHaveCount(2);
+  await expect(said.nth(0)).toContainText("And one more thing.");
+  await expect(said.nth(0)).not.toContainText("Till or POS");
+  await expect(said.nth(1)).toContainText("Lotus House 蓮花小館, Takeaway");
+  await expect(said.nth(1)).toContainText("An old till");
+  await expect(said.nth(1)).toContainText("Collection, Table bookings");
+  await expect(said.nth(1)).toContainText("Facebook");
+  await expect(said.nth(1)).toContainText("See https://lotus.example <b>today</b>");
+  await expect(askedRow.getByRole("link")).toHaveCount(0);
+  await expect(page.locator(`[data-testid="waiting"][data-email="${waiting}"]`).getByTestId("answers")).toHaveCount(0);
+
   // The owner joins as the dashboard does, through the cloud's one GraphQL address (DAN-48 removed `/v1/join`).
   const joined = await request.post(`${cloud}/graphql`, {
     headers: { origin: dashboard },

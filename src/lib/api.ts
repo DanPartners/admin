@@ -74,7 +74,10 @@ export type Shop = {
 };
 export type Plan = "BASIC" | "PRO";
 export type Order = { number: number; createdAt: string; status: string; source: string; fulfilment: string; totalPence: number; payment: string };
-export type WaitingEntry = { email: string; askedAt: string; invitedAt: string | null; shopId: string | null };
+/** What someone said about their shop as they asked to join (DAN-238), as they wrote it. What they left out is empty. */
+export type WaitingAnswers = { at: string; shopType: string; shopName: string; pos: string; services: string[]; heardFrom: string; message: string };
+/** `answers` is newest first, and empty when they left an email alone. */
+export type WaitingEntry = { email: string; askedAt: string; invitedAt: string | null; shopId: string | null; answers: WaitingAnswers[] };
 export type Terms = { version: string; publishedAt: string; text: string };
 export type Activity = { at: string; email: string; action: string; shop: string | null; detail: string };
 export type Session = { token: string; email: string; endsAt: string };
@@ -173,7 +176,11 @@ const DEMO_SHOP = "id name addressName ordersToday createdAt subdomain subdomain
 export const getDemoShops = (token: string) => gql<{ demoShops: DemoShop[] }>(`{ demoShops { ${DEMO_SHOP} } }`, {}, token).then((d) => d.demoShops);
 
 export const getWaitlist = (token: string) =>
-  gql<{ waitlist: WaitingEntry[] }>("{ waitlist { email askedAt invitedAt shopId } }", {}, token).then((d) => d.waitlist);
+  gql<{ waitlist: WaitingEntry[] }>(
+    "{ waitlist { email askedAt invitedAt shopId answers { at shopType shopName pos services heardFrom message } } }",
+    {},
+    token,
+  ).then((d) => d.waitlist);
 
 export const getTerms = (token: string) => gql<{ terms: Terms | null }>("{ terms { version publishedAt text } }", {}, token).then((d) => d.terms);
 

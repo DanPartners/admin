@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { getWaitlist, invite } from "@/lib/api";
+import { getWaitlist, invite, type WaitingAnswers } from "@/lib/api";
 import { emailDeliveryWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { PageTitle, Problem } from "@/components/ui";
@@ -18,7 +18,7 @@ export default function WaitlistPage() {
   };
   return (
     <>
-      <PageTitle title="Waiting list" lede="Who asked to join, newest first. An invite is the approval: their shop's address is live once they use it." />
+      <PageTitle title="Waiting list" lede="Who asked to join, newest first, with what they said about their shop. An invite is the approval: their shop's address is live once they use it." />
       <Problem>{problem}</Problem>
       <form className="mb-6 flex flex-wrap items-end gap-2" onSubmit={(e) => e.preventDefault()}>
         <label className="text-sm">
@@ -46,15 +46,15 @@ export default function WaitlistPage() {
         ) : (
           <ul className="divide-y divide-rule border-y border-rule">
             {data.map((entry) => (
-              <li key={entry.email} className="flex flex-wrap items-center gap-3 py-3" data-testid="waiting" data-email={entry.email}>
-                <span className="min-w-0 flex-1">
+              <li key={entry.email} className="flex flex-wrap items-start gap-x-3 gap-y-2 py-3" data-testid="waiting" data-email={entry.email}>
+                <div className="min-w-0 flex-1">
                   <span className="block font-display font-medium">{entry.email}</span>
                   <span className="block text-xs text-ink-soft">
                     Asked {when(entry.askedAt)}
                     {entry.invitedAt ? ` · invited ${when(entry.invitedAt)}` : ""}
                     {entry.shopId ? ` · joined (${entry.shopId})` : ""}
                   </span>
-                </span>
+                </div>
                 {entry.shopId ? null : (
                   <ActionButton
                     label={entry.invitedAt ? "Send again" : "Invite"}
@@ -72,6 +72,9 @@ export default function WaitlistPage() {
                     testId="invite"
                   />
                 )}
+                {entry.answers.map((said) => (
+                  <Answers key={said.at} said={said} dated={entry.answers.length > 1} />
+                ))}
               </li>
             ))}
           </ul>
@@ -80,5 +83,30 @@ export default function WaitlistPage() {
         <p className="text-ink-soft">Loading…</p>
       )}
     </>
+  );
+}
+
+/**
+ * What someone wrote about their shop (DAN-238), only what they answered. It comes from anyone at all, so it is plain
+ * text: nothing in it is a link.
+ */
+function Answers({ said, dated }: { said: WaitingAnswers; dated: boolean }) {
+  const lines = [
+    ["Written", dated ? when(said.at) : ""],
+    ["Shop", [said.shopName, said.shopType].filter(Boolean).join(", ")],
+    ["Till or POS", said.pos],
+    ["Would like", said.services.join(", ")],
+    ["Heard of Dan", said.heardFrom],
+    ["Message", said.message],
+  ].filter(([, text]) => text);
+  return (
+    <dl className="grid w-full grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-l-2 border-rule pl-3 text-sm" data-testid="answers">
+      {lines.map(([label, text]) => (
+        <div key={label} className="contents">
+          <dt className="text-ink-soft">{label}</dt>
+          <dd className="max-w-2xl wrap-anywhere whitespace-pre-line">{text}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
