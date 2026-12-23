@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { getShops, type Shop } from "@/lib/api";
-import { countsAsReal, money, planWords, statusTone, statusWords } from "@/lib/format";
+import { cardsWords, countsAsReal, money, planWords, statusTone, statusWords } from "@/lib/format";
 import { onlineShare, periodOf, PERIODS, totalOf, type PeriodKey } from "@/lib/usage";
 import { NewTestShop } from "@/components/new-test-shop";
 import { PageTitle, Pill, Problem } from "@/components/ui";
@@ -141,7 +141,7 @@ export default function ShopsPage() {
                   <td className="p-2 text-xs" data-testid="shop-row-plan">
                     {planWords(shop.plan)}
                   </td>
-                  <td className="p-2 text-xs">{shop.cards.stripeReady ? (shop.cards.termsAccepted ? "On" : "Waiting for terms") : shop.cards.stripeConnected ? "Stripe not finished" : "No Stripe"}</td>
+                  <td className="p-2 text-xs">{cardsWords(shop.cards)}</td>
                   <td className="p-2 text-xs">{shop.ownerEmail ?? "-"}</td>
                   <UsageCells shop={shop} period={period} />
                 </tr>

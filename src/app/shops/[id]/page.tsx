@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { closeShop, draftShopMenuCsv, getShop, MAX_MENU_CSV_BYTES, MCP_URL, removeShop, reopenShop, resetLink, resetStripe, resetUber, setDeal, setPlan, type MenuDraft, type Shop } from "@/lib/api";
+import { closeShop, draftShopMenuCsv, getShop, MAX_MENU_CSV_BYTES, MCP_URL, removeShop, reopenShop, resetLink, resetSquare, resetStripe, resetUber, setDeal, setPlan, type MenuDraft, type Shop } from "@/lib/api";
 import { basisPoints, dealText, emailDeliveryWords, money, orderLabel, pence, planWords, removeConfirmed, statusTone, statusWords, when } from "@/lib/format";
 import { ActionButton } from "@/components/action";
 import { OpenAsOwner } from "@/components/open-as-owner";
@@ -241,6 +241,8 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
   const start = cards.ownDeal ?? cards.acceptedDeal;
   // Resets (DAN-61): each shows only when there is something to reset. Uber Direct's, like support, for every shop Dan has not suspended.
   const stripeReset = shop.status !== "demo" && cards.stripeConnected;
+  const onSquare = cards.till === "square";
+  const squareReset = shop.status !== "demo" && cards.squareConnected;
   const uberReset = shop.status !== "closed" && shop.uberConnected === true;
   const [form, setForm] = useState({
     percent: start ? String(start.percentBp / 100) : "",
@@ -271,6 +273,21 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
     <Section title="Card payments and deal" testId="cards">
       <dl>
         <Row label="Stripe">{cards.stripeReady ? "Connected and ready" : cards.stripeConnected ? "Onboarding not finished" : "Not connected"}</Row>
+        {onSquare || cards.squareConnected ? (
+          <Row label="Square">
+            <span data-testid="square-state">
+              {!onSquare
+                ? "Connected, but not its POS: cards go through Stripe"
+                : cards.squareReady
+                  ? "Connected and ready: cards go here, not to Stripe"
+                  : !cards.squareConnected
+                    ? "Chosen as its POS, not connected"
+                    : cards.termsAccepted
+                      ? "Connected, no location picked yet"
+                      : "Connected, waiting for the terms"}
+            </span>
+          </Row>
+        ) : null}
         <Row label="Terms accepted">{cards.termsAccepted ?? "-"}</Row>
         <Row label="Deal accepted">{dealText(cards.acceptedDeal)}</Row>
         <Row label="Own deal">{cards.ownDeal ? dealText(cards.ownDeal) : "None: the standard deal from Stripe"}</Row>
@@ -278,7 +295,7 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
           <span data-testid="uber-state">{shop.uberConnected ? "Connected" : "Not connected"}</span>
         </Row>
       </dl>
-      {stripeReset || uberReset ? (
+      {stripeReset || squareReset || uberReset ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {stripeReset ? (
             <ActionButton
@@ -295,6 +312,23 @@ function CardsSection({ shop, token, reload }: { shop: Shop; token: string; relo
               run={async () => void (await resetStripe(token, shop.id))}
               onDone={reload}
               testId="reset-stripe"
+            />
+          ) : null}
+          {squareReset ? (
+            <ActionButton
+              label="Reset Square connection"
+              variant="danger"
+              title={`Reset ${shop.name}'s Square connection?`}
+              body={
+                <p>
+                  Ends Dan&apos;s access to this shop&apos;s Square account and forgets it, so the owner connects again under Settings, Integrations.{onSquare ? " Customers cannot pay by card at this shop until they do." : ""} Payments and orders already
+                  on Square stay there. A refund still to be made on Square then has to be made in Square by the shop.
+                </p>
+              }
+              confirm="Yes, reset Square"
+              run={async () => void (await resetSquare(token, shop.id))}
+              onDone={reload}
+              testId="reset-square"
             />
           ) : null}
           {uberReset ? (

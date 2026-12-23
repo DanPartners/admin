@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_WORDS, ago, basisPoints, countsAsReal, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, newTestShopInput, orderLabel, pence, refuseReason, removeConfirmed, sortDomainRequests } from "./format";
+import { ACTION_WORDS, ago, basisPoints, cardsWords, countsAsReal, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, newTestShopInput, orderLabel, pence, refuseReason, removeConfirmed, sortDomainRequests } from "./format";
 import type { DomainRequest, Shop } from "./api";
 import { AdminError, unwrap } from "./api";
 
@@ -136,5 +136,20 @@ describe("the admin's words and numbers", () => {
     expect(ACTION_WORDS.approved_domain).toBe("Connected an own domain");
     expect(ACTION_WORDS.refused_domain).toBe("Refused an own domain");
     expect(ACTION_WORDS.cleared_domain).toBe("Took a removed domain out of Vercel");
+  });
+});
+
+describe("card payments in the shop list (DAN-243)", () => {
+  const none = { till: "none", stripeConnected: false, stripeReady: false, squareConnected: false, squareReady: false, termsAccepted: null };
+  it("says how a shop on Stripe stands", () => {
+    expect(cardsWords(none)).toBe("No Stripe");
+    expect(cardsWords({ ...none, stripeConnected: true })).toBe("Stripe not finished");
+    expect(cardsWords({ ...none, stripeConnected: true, stripeReady: true })).toBe("Waiting for terms");
+    expect(cardsWords({ ...none, stripeConnected: true, stripeReady: true, termsAccepted: "1" })).toBe("On");
+  });
+  it("never says a shop on Square has no Stripe", () => {
+    expect(cardsWords({ ...none, till: "square" })).toBe("Square not connected");
+    expect(cardsWords({ ...none, till: "square", squareConnected: true })).toBe("Square not finished");
+    expect(cardsWords({ ...none, till: "square", squareConnected: true, squareReady: true, stripeReady: true })).toBe("On, Square");
   });
 });
