@@ -69,6 +69,7 @@ export const ACTION_WORDS: Record<string, string> = {
   rotated_key: "Issued a new key",
   set_deal: "Set a deal",
   reset_stripe: "Reset the Stripe connection",
+  reset_square: "Reset the Square connection",
   opened_support: "Made a support session link",
   reset_uber: "Reset Uber Direct",
   // Dan's own suspension (DAN-88): not the owner's open and closed. The action names stay, so older entries read the same.
@@ -136,8 +137,9 @@ export function statusWords(shop: Pick<Shop, "status">): string {
   return shop.status === "open" ? "Active" : shop.status === "closed" ? "Suspended" : shop.status === "demo" ? "Demo" : shop.status;
 }
 
-/** Whether a shop takes cards, in a word or two. */
+/** Whether a shop takes cards, in a word or two: through Stripe, or on its own Square account (DAN-98). */
 export function cardsWords(cards: Shop["cards"]): string {
+  if (cards.till === "square") return cards.squareReady ? "On, Square" : cards.squareConnected ? "Square not finished" : "Square not connected";
   return cards.stripeReady ? (cards.termsAccepted ? "On" : "Waiting for terms") : cards.stripeConnected ? "Stripe not finished" : "No Stripe";
 }
 

@@ -93,11 +93,15 @@ describe("the admin's words and numbers", () => {
   it("says a shop's status and its cards in words, and only a suspended one is in red", () => {
     expect((["open", "closed", "demo"] as const).map((status) => statusWords({ status }))).toEqual(["Active", "Suspended", "Demo"]);
     expect((["open", "closed", "demo"] as const).map((status) => statusTone({ status }))).toEqual(["ok", "accent", "quiet"]);
-    const cards = { stripeConnected: false, stripeReady: false, termsAccepted: null, acceptedDeal: null, ownDeal: null };
+    const cards = { till: "none", stripeConnected: false, stripeReady: false, squareConnected: false, squareReady: false, termsAccepted: null, acceptedDeal: null, ownDeal: null };
     expect(cardsWords(cards)).toBe("No Stripe");
     expect(cardsWords({ ...cards, stripeConnected: true })).toBe("Stripe not finished");
     expect(cardsWords({ ...cards, stripeConnected: true, stripeReady: true })).toBe("Waiting for terms");
     expect(cardsWords({ ...cards, stripeConnected: true, stripeReady: true, termsAccepted: "2026-11-30" })).toBe("On");
+    // A shop on Square is never "No Stripe" (DAN-243).
+    expect(cardsWords({ ...cards, till: "square" })).toBe("Square not connected");
+    expect(cardsWords({ ...cards, till: "square", squareConnected: true })).toBe("Square not finished");
+    expect(cardsWords({ ...cards, till: "square", squareConnected: true, squareReady: true, stripeReady: true })).toBe("On, Square");
   });
 
   it("says whether the cloud emailed a link, and stays quiet when it did not say", () => {

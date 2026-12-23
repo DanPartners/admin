@@ -66,7 +66,17 @@ export type Shop = {
   uberConnected?: boolean;
   /** The owner has the shop open, taking online and table orders (DAN-88). Read on one shop's page only; null when unknown. */
   takingOrders?: boolean | null;
-  cards: { stripeConnected: boolean; stripeReady: boolean; termsAccepted: string | null; acceptedDeal: Deal | null; ownDeal: Deal | null };
+  cards: {
+    stripeConnected: boolean;
+    stripeReady: boolean;
+    /** Where the shop takes its cards (DAN-98): `square`, on its own Square account, or `none`, through Stripe. */
+    till: string;
+    squareConnected: boolean;
+    squareReady: boolean;
+    termsAccepted: string | null;
+    acceptedDeal: Deal | null;
+    ownDeal: Deal | null;
+  };
   /** Dan Basic or Dan Pro (DAN-109). Pro unlocks every Pro feature. */
   plan: Plan;
   /** A test shop Dan made from a demo (DAN-160): a real shop, left out of the counts and the platform's figures. */
@@ -143,7 +153,7 @@ export type DomainStatus = "waiting" | "ready" | "refused" | "removed";
 
 const DEAL = "percentBp fixedPence capPence freeCardOrders offerOrdersPerMonth offerMonths";
 export const SHOP = `id name addressName status ownerEmail createdAt domains ordersToday ${USAGE}
-  cards { stripeConnected stripeReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } } plan test`;
+  cards { stripeConnected stripeReady till squareConnected squareReady termsAccepted acceptedDeal { ${DEAL} } ownDeal { ${DEAL} } } plan test`;
 
 // ---------------------------------------------------------------- calls
 
@@ -239,6 +249,8 @@ export const openSupport = (token: string, shop: string) =>
   );
 /** Forgets the shop's Stripe account in Dan, so the owner connects again (DAN-61). */
 export const resetStripe = (token: string, shop: string) => gql<{ resetStripe: boolean }>("mutation($s: String!) { resetStripe(shop: $s) }", { s: shop }, token);
+/** Ends Dan's access to the shop's Square account and forgets it, so the owner connects again (DAN-243). */
+export const resetSquare = (token: string, shop: string) => gql<{ resetSquare: boolean }>("mutation($s: String!) { resetSquare(shop: $s) }", { s: shop }, token);
 /** Forgets the shop's Uber Direct keys and switches courier delivery off (DAN-61). */
 export const resetUber = (token: string, shop: string) => gql<{ resetUber: boolean }>("mutation($s: String!) { resetUber(shop: $s) }", { s: shop }, token);
 export const closeShop = (token: string, shop: string) => gql<{ closeShop: boolean }>("mutation($s: String!) { closeShop(shop: $s) }", { s: shop }, token);
