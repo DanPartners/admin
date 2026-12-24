@@ -117,7 +117,7 @@ The sign-in is kept in the browser (localStorage) and shared by its tabs (DAN-12
 
 ## Deploy
 
-A Vercel project from this repo, at `admin.dan.partners`, with the first two `NEXT_PUBLIC_` settings above. The Google client and the cloud's settings are in the cloud's DEPLOY.md, step 5. The app sends `X-Frame-Options: DENY` and tells search engines to stay away.
+A Vercel project from this repo, at `admin.dan.partners`, with the first two `NEXT_PUBLIC_` settings above. Vercel builds `main` only (`vercel.json`): the cloud answers this app at no other address, so nobody could sign in to a preview of a branch. The Google client and the cloud's settings are in the cloud's DEPLOY.md, step 5. The app sends `X-Frame-Options: DENY` and tells search engines to stay away.
 
 ## Testing
 
