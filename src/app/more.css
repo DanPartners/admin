@@ -130,6 +130,13 @@
   .log-what {
     font-size: inherit;
   }
+
+  /* 44 for a finger, on one line too. */
+  @media (any-pointer: coarse) {
+    .log-line:has(.row-name) {
+      padding-block: 13px;
+    }
+  }
 }
 
 /* What and about whom in a column each. */

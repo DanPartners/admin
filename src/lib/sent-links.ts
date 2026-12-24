@@ -17,8 +17,6 @@ export const RESET_HOURS = 24;
 export const inviteKey = (email: string) => `invite ${email.toLowerCase()}`;
 export const resetKey = (shopId: string) => `reset ${shopId}`;
 
-export type SentLinks = ReturnType<typeof createSentLinks>;
-
 export function createSentLinks(now: () => Date = () => new Date()) {
   const links = new Map<string, SentLink & { ends: number }>();
   const listeners = new Set<() => void>();

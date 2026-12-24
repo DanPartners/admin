@@ -151,7 +151,13 @@ export type ShopNow = {
   /** The shop's own Uber Direct account is connected (DAN-61). */
   uberConnected: boolean;
   /** The ways to order that work, by the rule its ordering site goes by: switched on, and with a payment that is ready. Null when they cannot be read. */
-  waysReady: { table: boolean; collection: boolean; delivery: boolean } | null;
+  waysReady: {
+    table: boolean;
+    collection: boolean;
+    delivery: boolean;
+    /** It sells food and has no phone number, and the cloud opens no such shop (DAN-273). One that is open stays open. */
+    phoneNeeded: boolean;
+  } | null;
   /** How many items customers can see, sold out or not: drafts are left out. Null when they cannot be read. */
   itemsForSale: number | null;
 };
@@ -276,7 +282,7 @@ export const getShop = (token: string, id: string) =>
 
 /** What only the running shop can say. Never for a suspended shop: see `ShopNow`. */
 export const getShopNow = (token: string, id: string) =>
-  gql<{ shop: ShopNow }>("query($id: String!) { shop(id: $id) { opening { open reason since } dashboardOpen uberConnected waysReady { table collection delivery } itemsForSale } }", { id }, token).then((d) => d.shop);
+  gql<{ shop: ShopNow }>("query($id: String!) { shop(id: $id) { opening { open reason since } dashboardOpen uberConnected waysReady { table collection delivery phoneNeeded } itemsForSale } }", { id }, token).then((d) => d.shop);
 
 /** Orders and sales of one shop, for today, 7 and 30 days, split three ways (DAN-60). */
 export const getUsage = (token: string, id: string) =>

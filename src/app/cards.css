@@ -49,16 +49,6 @@
   min-width: 0;
 }
 
-/* The name of a part of it. */
-.card-sub {
-  padding: 12px 16px 10px;
-  border-top: 1px solid var(--color-rule-faint);
-  color: var(--color-ink-soft);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1rem;
-}
-
 /* It waits for Dan. */
 .card.is-warn > .card-head {
   background: var(--color-warn-soft);
@@ -91,13 +81,6 @@
   }
 }
 
-.card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 2px 16px 16px;
-}
-
 /* A sentence under the name of the card, and one that closes it. */
 .card-say,
 .card-note,
@@ -127,12 +110,6 @@
 .card-fold {
   padding: 0 16px;
   border-top: 1px solid var(--color-rule-faint);
-}
-
-.card-fold-in {
-  display: grid;
-  gap: 14px;
-  padding-bottom: 16px;
 }
 
 /* The rest of a long list, or the way to it. */
@@ -229,7 +206,6 @@
 
 /* Rows that each open something: two lines, or columns where there is room. */
 .small-list,
-.said-list,
 .time-line {
   font-size: 0.8125rem;
 }
@@ -247,7 +223,7 @@
   padding: 11px 16px;
 }
 
-:is(.small-list, .said-list) > li + li {
+.small-list > li + li {
   border-top: 1px solid var(--color-rule-faint);
 }
 
@@ -266,9 +242,11 @@
   overflow-wrap: anywhere;
 }
 
-.small-state,
-.small-end {
-  justify-self: end;
+/* 44 for a finger, also where a row is one line. */
+@media (any-pointer: coarse) {
+  .small-list > li:has(.row-name) {
+    padding-block: 13px;
+  }
 }
 
 .small-about {
@@ -281,17 +259,12 @@
 }
 
 .small-end {
+  justify-self: end;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 /* What people wrote: always plain text, with its own lines. */
-.said-list > li {
-  display: grid;
-  gap: 2px;
-  padding: 12px 16px;
-}
-
 .said-words {
   overflow-wrap: anywhere;
   text-wrap: pretty;

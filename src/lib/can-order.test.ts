@@ -26,10 +26,10 @@ const OPEN: ShopNow = {
   opening: { open: true, reason: "owner", since: "2026-12-24T11:00:00Z" },
   dashboardOpen: true,
   uberConnected: false,
-  waysReady: { table: false, collection: true, delivery: true },
+  waysReady: { table: false, collection: true, delivery: true, phoneNeeded: false },
   itemsForSale: 42,
 };
-const NO_WAY = { table: false, collection: false, delivery: false };
+const NO_WAY = { table: false, collection: false, delivery: false, phoneNeeded: false };
 const closed = (reason: "owner" | "no_dashboard", since: string | null, dashboardOpen = false): Part<ShopNow> => read({ ...OPEN, opening: { open: false, reason, since }, dashboardOpen });
 const domain = (name: string, status: DomainRequest["status"], more: Partial<DomainRequest> = {}): DomainRequest => ({
   shop: "s1",
@@ -105,6 +105,18 @@ describe("can customers order?", () => {
     expect(ask({ now, signedIn: false }).tell).toContain("Nobody is signed in there");
     expect(ask({ now, signedIn: undefined }).tell).not.toContain("Nobody");
     expect(ask({ now: closed("owner", null, true) }).tell).toBe("A dashboard is open there now. Tell the owner to press Open the shop on that screen.");
+  });
+
+  it("says that a shop which sells food cannot open without a phone number, and does not call that its owner's doing (DAN-273)", () => {
+    const waysReady = { ...OPEN.waysReady!, phoneNeeded: true };
+    const shut = (reason: "owner" | "no_dashboard", more: Partial<ShopNow> = {}) => ask({ now: read({ ...OPEN, waysReady, opening: { open: false, reason, since: "2026-12-24T14:20:00Z" }, dashboardOpen: false, ...more }) });
+    expect(shut("owner").words).toBe("No. It closed at 14:20, and cannot open without a phone number.");
+    expect(shut("owner").tell).toBe("Tell the owner to sign in, add a phone number (Settings, Shop), press Open the shop and leave that screen on.");
+    expect(shut("no_dashboard").words).toBe("No. It closed by itself at 14:20, because no dashboard was open for five minutes. It cannot open again without a phone number.");
+    expect(shut("owner", { dashboardOpen: true }).tell).toBe("A dashboard is open there now. Tell the owner to add a phone number (Settings, Shop) and press Open the shop on that screen.");
+    expect(shut("owner", { itemsForSale: 0 }).tell).toContain("After that they add a phone number (Settings, Shop), press Open the shop and leave that screen on.");
+    // One that is open stays open without one.
+    expect(ask({ now: read({ ...OPEN, waysReady }) }).answer).toBe("clear");
   });
 
   it("does not take Dan's own visit for the owner's screen", () => {

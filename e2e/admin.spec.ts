@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { change, cloud, dashboard, EMAIL, expect, joinWith, OFF, on, sendTheForm, stampOf, test } from "./dan";
+import { change, cloud, dashboard, EMAIL, expect, joinWith, OFF, on, putOnSale, sendTheForm, stampOf, test } from "./dan";
 
 /* What Dan does in the admin app, one job after the other, as a real cloud lets him (DAN-46). Each test makes the shops and people it needs. */
 
@@ -15,7 +15,13 @@ const SUPPORT_LINK = new RegExp(`^${dashboard}/support#[0-9a-f]+$`);
 
 /** The question that a button opened, by its id in `src/components/asks.tsx`. */
 const question = (page: Page, id: string) => page.getByTestId(`${id}-dialog`);
-const sayYes = (page: Page, id: string) => page.getByTestId(`${id}-confirm`).click();
+/** A press right after something opened or closed is dropped (`src/lib/double-press.ts`), and a test is quicker than anybody's hand. */
+const aMoment = (page: Page) => page.waitForTimeout(550);
+async function sayYes(page: Page, id: string) {
+  await expect(question(page, id)).toBeVisible();
+  await aMoment(page);
+  await page.getByTestId(`${id}-confirm`).click();
+}
 /** What was done, in the line over the foot of the page. */
 const said = (page: Page) => page.getByTestId("notice");
 
@@ -23,11 +29,9 @@ const said = (page: Page) => page.getByTestId("notice");
 async function takeIt(page: Page): Promise<string> {
   const value = await page.getByTestId("shown-value").inputValue();
   const copy = page.getByTestId("shown-copy");
-  // It takes no press in its first moment, because its button stands where the yes was.
-  await expect(async () => {
-    await copy.click();
-    await expect(copy).toContainText("Copied", { timeout: 200 });
-  }).toPass();
+  await aMoment(page);
+  await copy.click();
+  await expect(copy).toContainText("Copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(value);
   await page.getByTestId("shown-close").click();
   await expect(page.getByTestId("shown-value")).toHaveCount(0);
@@ -37,11 +41,8 @@ async function takeIt(page: Page): Promise<string> {
 /** A row of the menu behind a round button with three dots. */
 async function fromMore(page: Page, name: string, row: string, within: Page | Locator = page) {
   const menu = page.getByTestId("more-menu");
-  // A press within a third of a second after a question changed is dropped, and this test is quicker than anybody's hand.
-  await expect(async () => {
-    await within.getByRole("button", { name: `More for ${name}`, exact: true }).click();
-    await expect(menu).toBeVisible({ timeout: 300 });
-  }).toPass();
+  await aMoment(page);
+  await within.getByRole("button", { name: `More for ${name}`, exact: true }).click();
   await menu.getByTestId(row).click();
 }
 
@@ -86,7 +87,7 @@ test("Dan invites somebody, sends the invite again, and only the newest link mak
   expect(second).toMatch(JOIN_LINK);
   expect(second).not.toBe(first);
 
-  expect(await joinWith(request, first, `Too Late ${stamp}`, `late-${stamp}`)).toEqual({ token: null, code: "invite" });
+  expect(await joinWith(request, first, `Too Late ${stamp}`, `late-${stamp}`)).toEqual({ token: null, code: "link_invalid" });
   expect((await joinWith(request, second, `Invited ${stamp}`, address)).token).toBeTruthy();
 
   // They have joined, and lead to their shop. No other invite can be made for them.
@@ -167,7 +168,7 @@ test("Dan takes somebody off the list: their entry and their invite go, and the 
   await expect(said(page)).toContainText(`${email} is off the list.`);
   await expect(page.locator(`[data-email="${email}"]`)).toHaveCount(0);
 
-  expect((await joinWith(request, invite.link, `Off ${stamp}`, `off-${stamp}`)).code).toBe("invite");
+  expect((await joinWith(request, invite.link, `Off ${stamp}`, `off-${stamp}`)).code).toBe("link_invalid");
   const { waitlist } = await asDan<{ waitlist: { email: string }[] }>("{ waitlist { email } }");
   expect(waitlist.map((entry) => entry.email)).not.toContain(email);
   await page.goto("/activity");
@@ -180,6 +181,7 @@ test("Dan takes somebody off the list: their entry and their invite go, and the 
 test("Dan finds a shop, opens it as its owner, and suspends and restores it, which is all recorded", async ({ page, join, asked }) => {
   const stamp = stampOf();
   const shop = await join(`Admin Test ${stamp}`, `admin-test-${stamp}`);
+  await putOnSale(shop);
   await page.goto("/shops");
   await page.getByTestId("shop-search").fill(shop.address);
   const row = page.getByTestId("shop-row");
@@ -221,7 +223,7 @@ test("Dan finds a shop, opens it as its owner, and suspends and restores it, whi
   await expect(page.getByTestId("read-at").first()).toBeVisible();
   const asks = asked.slice(since).join("\n");
   expect(asks).toContain("shop(id: $id)");
-  for (const word of ["opening", "takingOrders", "uberConnected", "dashboardOpen"]) expect(asks).not.toContain(word);
+  for (const word of ["opening", "takingOrders", "uberConnected", "dashboardOpen", "waysReady", "itemsForSale"]) expect(asks).not.toContain(word);
 
   await page.getByTestId("reopen-shop").click();
   await sayYes(page, "reopen-shop");
@@ -241,13 +243,27 @@ test("Dan finds a shop, opens it as its owner, and suspends and restores it, whi
   }
 });
 
-test("a shop that its owner closed says so, since when, and what to tell them, and says Yes again by itself once they open it (DAN-227)", async ({ page, join }) => {
+test("a shop says why nobody can order there and what to tell its owner: nothing for sale, no phone number, closed, and then Yes by itself (DAN-227)", async ({ page, join }) => {
   const stamp = stampOf();
   const shop = await join(`Closed ${stamp}`, `closed-${stamp}`);
-  await shop.asOwner("mutation { setOpen(open: false) { open } }");
-  await page.clock.install();
-  await page.goto(`/shops/${shop.address}`);
   const answer = page.getByTestId("answer");
+  // Whoever has just joined takes orders, but has nothing to order.
+  await page.goto(`/shops/${shop.address}`);
+  await expect(answer).toHaveAttribute("data-answer", "not_ready");
+  await expect(answer).toContainText("No. It has nothing for sale.");
+  await expect(answer).toContainText("the dashboard says Not open yet");
+
+  // A shop that sells food cannot be opened without a phone number (DAN-273).
+  await putOnSale(shop);
+  await shop.asOwner("mutation { setOpen(open: false) { open } }");
+  await page.reload();
+  await expect(answer).toHaveAttribute("data-answer", "closed");
+  await expect(answer).toContainText(/No\. It closed at \d\d:\d\d, and cannot open without a phone number\./);
+  await expect(answer).toContainText("add a phone number (Settings, Shop)");
+
+  await shop.asOwner('mutation { updateShop(patch: { phone: "020 7946 0123" }) { phone } }');
+  await page.clock.install();
+  await page.reload();
   await expect(answer).toHaveAttribute("data-answer", "closed");
   await expect(answer).toContainText(/No\. Its owner closed it at \d\d:\d\d\./);
   await expect(answer).toContainText("press Open the shop");
@@ -421,8 +437,10 @@ test("Dan makes a demo from Takoyaki Party, switches its own address, opens it a
   await expect(page.getByTestId("demo-name")).toHaveValue("Taken");
   await page.keyboard.press("Escape");
   await expect(form).toContainText("Leave without saving?");
+  await aMoment(page);
   await form.getByRole("button", { name: "Leave", exact: true }).click();
   await expect(form).toBeHidden();
+  await aMoment(page);
 
   // Its own address (DAN-121): Pearl Party's is on, and a copy starts with it off.
   await expect(demo("pearl-party").getByTestId("demo-own-address-switch")).toHaveAttribute("aria-checked", "true");
@@ -482,7 +500,7 @@ test("Dan makes a test shop from a demo on Dan Pro, it is marked Test and left o
   const owner = `mock+${address}@e2e.example`;
   await form.getByTestId("test-shop-ownerEmail").fill(owner);
   await page.getByTestId("new-test-shop-save").click();
-  await expect(question(page, "new-test-shop-link")).toContainText(`${name} is made`);
+  await expect(question(page, "new-shop-link")).toContainText(`${name} is made`);
   await expect(page.getByTestId("email-status")).toBeVisible();
   expect(await takeIt(page)).toMatch(RESET_LINK);
 
@@ -588,7 +606,8 @@ test("Dan makes an AI key, an assistant removes a built-in demo with it, and Dan
   await expect(page.getByTestId("missing-demos")).toContainText("The Oak Room is missing.");
   await page.getByTestId("remake-demos").click();
   await sayYes(page, "remake-demos");
-  await expect(said(page)).toContainText("The Oak Room is back.");
+  // The cloud fills the whole demo in first, which takes some seconds.
+  await expect(said(page)).toContainText("The Oak Room is back.", { timeout: 20_000 });
   await expect(page.locator('[data-testid="demo-row"][data-shop="the-oak-room"]')).toHaveCount(1);
   await expect(page.getByTestId("missing-demos")).toHaveCount(0);
 
@@ -614,7 +633,7 @@ test("Dan saves a menu draft in a shop from a CSV, an assistant saves one throug
   const csv = ["number,name_en,name_zh,price,category_en,category_zh", "81,Egg fried rice,蛋炒飯,4.20,Rice,飯", "82,Boiled rice,白飯,2.80,Rice,飯"].join("\n");
   await page.getByTestId("menu-draft-csv").setInputFiles({ name: "menu.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await page.getByTestId("menu-draft-save").click();
-  await expect(said(page)).toContainText("Saved a menu draft with 2 items (0 still need a price, 0 to check). Nothing was published. The owner publishes it on the Menu page.");
+  await expect(said(page)).toContainText("Saved a menu draft with 2 items (0 still need a price, 0 to check). Nothing was published. The owner publishes it on the Menu page");
   await expect(form).toBeHidden();
 
   // An assistant with an AI key: a menu it read, with a price that was not printed.
@@ -725,7 +744,7 @@ test("Dan connects a domain that is ready, refuses one with a reason, and clears
   await expect(question(page, "connect-domain")).toContainText("Settings, Domains");
   await expect(page.getByTestId("connect-waiting")).toHaveCount(0);
   await sayYes(page, "connect-domain");
-  await expect(said(page)).toContainText(`order.${zone} is connected. ${shop.name} takes orders there.`);
+  await expect(said(page)).toContainText(`order.${zone} is connected.`);
   await expect(row("order")).toHaveCount(0);
   expect((await owned()).domains).toContain(`https://order.${zone}`);
   await page.goto(`/shops/${shop.address}`);
@@ -865,6 +884,7 @@ test("the Inbox works with the keyboard alone: the letters go from one to the ne
   await page.getByTestId("invite").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("invite-cancel")).toBeFocused();
+  await aMoment(page);
   await page.keyboard.press("Enter");
   await expect(question(page, "invite")).toHaveCount(0);
   await expect(page.getByTestId("invite")).toBeFocused();

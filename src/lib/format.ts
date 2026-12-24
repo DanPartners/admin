@@ -274,14 +274,6 @@ export function countsAsReal(shop: Pick<Shop, "status" | "test">): boolean {
   return shop.status !== "demo" && !shop.test;
 }
 
-/** The order Dan works through own domains: ready to connect, removed (take out of Vercel), waiting for DNS, refused. */
-const DOMAIN_ORDER: Record<string, number> = { ready: 0, removed: 1, waiting: 2, refused: 3 };
-
-/** Own domains in the order Dan works through them, oldest first within each (DAN-123). The cloud sorts them so too. */
-export function sortDomainRequests(requests: DomainRequest[]): DomainRequest[] {
-  return [...requests].sort((a, b) => (DOMAIN_ORDER[a.status] ?? 9) - (DOMAIN_ORDER[b.status] ?? 9) || a.requestedAt.localeCompare(b.requestedAt));
-}
-
 /** The status of an own domain in a word or two. */
 export function domainStatusWords(status: string): Mark {
   switch (status) {

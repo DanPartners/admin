@@ -89,7 +89,7 @@ export function HomeNumbers() {
                     <strong className="home-value" data-testid={testId}>
                       <Figure value={now && now[figure]} />
                     </strong>
-                    <span className="home-today">
+                    <span>
                       {labelOf(periodUnder(period))} <Figure value={under && under[figure]} />
                     </span>
                   </Link>

@@ -55,6 +55,12 @@ export async function newSession(request: APIRequestContext): Promise<Session> {
   return signInAdmin;
 }
 
+/** Puts one dish on sale. Whoever has just joined has none, so nobody can order there yet. */
+export async function putOnSale({ asOwner }: NewShop) {
+  const { createCategory } = await asOwner<{ createCategory: { id: string } }>('mutation { createCategory(input: { nameEn: "Rice" }) { id } }');
+  await asOwner('mutation($c: String!) { createItem(input: { number: 81, categoryId: $c, nameEn: "Egg fried rice", pricePence: 420 }) { id } }', { c: createCategory.id });
+}
+
 /** What sets one run's shops and people apart from another's. */
 export const stampOf = () => Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, "0");
 

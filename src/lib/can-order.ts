@@ -95,8 +95,10 @@ function answerOf(parts: ShopParts, now: number): Omit<CanOrder, "lines"> {
 
   const nobody = signedIn === false ? " Nobody is signed in there: if the password is lost, send a reset link." : "";
   const missing = missingIn(shopNow.data);
+  const needsPhone = shopNow.data.waysReady?.phoneNeeded ?? false;
+  const addPhone = needsPhone ? ["add a phone number (Settings, Shop)"] : [];
   if (missing) {
-    const then = opening.open ? "" : " After that they press Open the shop and leave that screen on.";
+    const then = opening.open ? "" : ` After that they ${listed([...addPhone, "press Open the shop", "leave that screen on"])}.`;
     return {
       answer: "not_ready",
       tone: "bad",
@@ -108,14 +110,21 @@ function answerOf(parts: ShopParts, now: number): Omit<CanOrder, "lines"> {
   if (!opening.open) {
     const isVisit = shopNow.data.dashboardOpen && mayBeVisit(parts, now);
     const since = opening.since ? ` ${atOrOn(opening.since, now)}` : "";
+    const words =
+      opening.reason === "no_dashboard"
+        ? `No. It closed by itself${since}, because no dashboard was open for five minutes.${needsPhone ? " It cannot open again without a phone number." : ""}`
+        : needsPhone
+          ? // Maybe not its owner's doing: the cloud closes a new shop without a number once its set-up is finished, and gives no other reason.
+            `No. It closed${since}, and cannot open without a phone number.`
+          : `No. Its owner closed it${since}.`;
     return {
       answer: "closed",
       tone: "bad",
-      words: opening.reason === "no_dashboard" ? `No. It closed by itself${since}, because no dashboard was open for five minutes.` : `No. Its owner closed it${since}.`,
+      words,
       tell:
         shopNow.data.dashboardOpen && !isVisit
-          ? "A dashboard is open there now. Tell the owner to press Open the shop on that screen."
-          : `${isVisit ? "The dashboard that is open there may be your own visit. " : ""}Tell the owner to sign in, press Open the shop and leave that screen on.${nobody}`,
+          ? `A dashboard is open there now. Tell the owner to ${listed([...addPhone, "press Open the shop on that screen"])}.`
+          : `${isVisit ? "The dashboard that is open there may be your own visit. " : ""}Tell the owner to ${listed(["sign in", ...addPhone, "press Open the shop", "leave that screen on"])}.${nobody}`,
     };
   }
 

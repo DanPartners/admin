@@ -25,10 +25,9 @@ import {
   refuseReason,
   removeConfirmed,
   shortDay,
-  sortDomainRequests,
   when,
 } from "./format";
-import type { DomainRequest, Shop } from "./api";
+import type { Shop } from "./api";
 import { AdminError, unwrap } from "./api";
 
 describe("the admin's words and numbers", () => {
@@ -191,11 +190,7 @@ describe("the admin's words and numbers", () => {
     expect(() => unwrap(null)).toThrow("could not read");
   });
 
-  it("puts own domains in the order Dan works through them and says what the DNS check found (DAN-123)", () => {
-    const base = { shop: "s1", shopName: "Golden Dragon", addressName: "golden-dragon", plan: "pro", recordType: "CNAME", recordName: "order", recordValue: "x.vercel-dns-017.com", provider: null, nameserver: null, found: null, foundValue: null, checkedAt: null, reason: null, removedAt: null };
-    const at = (status: string, domain: string, requestedAt: string) => ({ ...base, status, domain, requestedAt }) as DomainRequest;
-    const sorted = sortDomainRequests([at("refused", "a.example", "2026-12-01T00:00:00Z"), at("waiting", "b.example", "2026-12-01T00:00:00Z"), at("ready", "c.example", "2026-12-03T00:00:00Z"), at("ready", "d.example", "2026-12-02T00:00:00Z"), at("removed", "e.example", "2026-12-01T00:00:00Z")]);
-    expect(sorted.map((r) => r.domain)).toEqual(["d.example", "c.example", "e.example", "b.example", "a.example"]);
+  it("says what the DNS check found for an own domain (DAN-123)", () => {
     expect(domainStatusWords("ready")).toEqual({ text: "Ready to connect", tone: "ok" });
     expect(domainStatusWords("refused").tone).toBe("bad");
 
