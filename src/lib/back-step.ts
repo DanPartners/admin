@@ -39,7 +39,7 @@ export const STEP_MS = 400;
 export function createBackStep(
   history: StepHistory,
   later: (run: () => void) => void = queueMicrotask,
-  soon: (run: () => void) => void = (run) => window.setTimeout(run, STEP_MS),
+  soon: (run: () => void, ms: number) => void = (run, ms) => window.setTimeout(run, ms),
 ): BackStep {
   /** How to close each thing that is open. The one on top is the last. */
   let open: { close: () => void }[] = [];
@@ -49,7 +49,7 @@ export function createBackStep(
   let shown: string | null = null;
   let ownMove = false;
   let waiting = false;
-  /** What the page asked for while the browser was taking that step back. */
+  /** What the page asked for while the browser was taking that step back, in its order. */
   let late: (() => void)[] = [];
 
   function runLate() {
@@ -59,7 +59,7 @@ export function createBackStep(
   }
 
   function wait(run: () => void) {
-    if (late.length === 0) soon(runLate);
+    if (late.length === 0) soon(runLate, STEP_MS);
     late.push(run);
   }
 
@@ -97,7 +97,8 @@ export function createBackStep(
     moved() {
       if (ownMove) {
         ownMove = false;
-        runLate();
+        // Next.js hears of this same step after us, and drops a page that was asked for just before.
+        if (late.length > 0) soon(runLate, 0);
         return;
       }
       if (heldAt === null) return;
@@ -116,7 +117,7 @@ export function createBackStep(
     },
     show(path, sameStep = false) {
       // Now it would go into the step that the browser is about to leave.
-      if (ownMove) return wait(() => history.show(path, sameStep));
+      if (ownMove || late.length > 0) return wait(() => history.show(path, sameStep));
       if (heldAt !== null) shown = path;
       history.show(path, heldAt !== null || sameStep);
     },

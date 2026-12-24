@@ -187,6 +187,11 @@
   }
 }
 
+/* While a line about what was just done stands over the page (`.toast-region`), the last of the page can still be moved clear of it. */
+html:has(.toast-region > .toast) .page:not(:has(> .inbox-page)) {
+  padding-bottom: calc(var(--foot) + 6rem);
+}
+
 @media (width < 40em) {
   html {
     /* What is scrolled to stays clear of the page's head and the bar. */
@@ -200,7 +205,7 @@
 
   /* And clear of what was just said, which stands over the bar (`.toast-region`). */
   html:has(.toast-region > .toast) {
-    scroll-padding-bottom: calc(10.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(11.5rem + env(safe-area-inset-bottom));
   }
 
   /* No menu there, so the page itself keeps clear of the notch. */
@@ -728,10 +733,6 @@
 @media (height < 30em) {
   .head {
     position: static;
-  }
-
-  html:has(.toast-region > .toast) {
-    scroll-padding-bottom: 7.5rem;
   }
 }
 

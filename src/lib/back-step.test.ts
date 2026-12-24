@@ -181,7 +181,7 @@ describe("Back while something covers the page", () => {
   });
 
   it("waits with an address until the browser has taken the step back", () => {
-    const { step, steps, settle, goBack } = browser();
+    const { step, steps, settle, goBack, wait } = browser();
     const gone = step.cover(() => {});
     settle();
     gone();
@@ -190,7 +190,11 @@ describe("Back while something covers the page", () => {
     step.show("/inbox?id=2", true);
     expect(steps).toEqual(["/shops", "/shops"]);
     goBack();
-    expect(steps).toEqual(["/inbox?id=2"]);
+    // Next.js hears of the step after us. What is asked for before that, it drops.
+    step.show("/inbox?id=3", true);
+    expect(steps).toEqual(["/shops"]);
+    wait();
+    expect(steps).toEqual(["/inbox?id=3"]);
   });
 
   it("does not wait for ever, and shows it once", () => {
@@ -217,6 +221,8 @@ describe("Back while something covers the page", () => {
     settle();
     expect(opened).toEqual(["at once"]);
     goBack();
+    expect(opened).toEqual(["at once"]);
+    wait();
     expect(opened).toEqual(["at once", "from 1 step"]);
     wait();
     expect(opened).toHaveLength(2);
