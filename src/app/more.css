@@ -160,7 +160,7 @@
  * The terms. Which version it is and who has not accepted it come first, and on
  * a wide page they stand beside the text.
  */
-@container main (width >= 56.25rem) {
+@container main (width >= 63.5rem) {
   .is-terms > .record-beside {
     order: 1;
   }

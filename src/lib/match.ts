@@ -44,12 +44,14 @@ function decoded(part: string): string {
   }
 }
 
+type Text = string | null | undefined;
+
+const wordsIn = (typed: string): string[] => wantedOf(typed).split(/\s+/).map(plain).filter(Boolean);
+const holds = (text: Text, word: string): boolean => plain(text ?? "").includes(word);
+
 /** Every word that was typed stands somewhere in these texts. Nothing typed fits everything. */
-export function matches(typed: string, texts: (string | null | undefined)[]): boolean {
-  const words = wantedOf(typed).split(/\s+/).map(plain).filter(Boolean);
-  if (words.length === 0) return true;
-  const hay = texts.map((text) => plain(text ?? ""));
-  return words.every((word) => hay.some((text) => text.includes(word)));
+export function matches(typed: string, texts: Text[]): boolean {
+  return wordsIn(typed).every((word) => texts.some((text) => holds(text, word)));
 }
 
 /** What made a shop fit, when it was not its name or address name: a row then says it. */
@@ -67,10 +69,12 @@ export function matchShop(shop: Pick<Shop, "id" | "name" | "addressName"> & Part
   if (names.some((name) => plain(name ?? "").startsWith(wanted))) return { rank: 0, because: null };
   if (matches(typed, names)) return { rank: 1, because: null };
   const others = [shop.ownerEmail, ...(shop.domains ?? []), shop.id];
-  const because = others.find((text) => plain(text ?? "").includes(wanted));
+  const because = others.find((text) => holds(text, wanted));
   if (because) return { rank: 2, because };
-  // One word of the name and one of the email, as in "lotus mei".
-  return matches(typed, [...names, ...others]) ? { rank: 2, because: shop.ownerEmail ?? null } : null;
+  if (!matches(typed, [...names, ...others])) return null;
+  // One word of the name and one of something else, as in "lotus mei": what has the other word is said.
+  const word = wordsIn(typed).find((one) => !names.some((name) => holds(name, one))) ?? "";
+  return { rank: 2, because: others.find((text) => holds(text, word)) ?? null };
 }
 
 /** A demo is found by the same words. It has no owner and no domain. */

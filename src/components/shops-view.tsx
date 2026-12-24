@@ -108,7 +108,7 @@ export function ShopsView() {
       <ShopsLeftToDo />
       {isDemo ? (
         <>
-          <MissingDemos demos={demos.data} />
+          <MissingDemos demos={demos.data} shops={shops.data} />
           <div className="filters">
             <div className="filter-bar">
               <SearchField ref={field} label="Name or address" text={typed} onText={setTyped} testId="shop-search" />

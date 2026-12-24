@@ -1,7 +1,8 @@
 /*
  * The worker of the installed app (src/lib/worker.ts, DAN-227). It does one
  * thing: when a page cannot be fetched, it shows the page below, with a way to
- * try again, where a browser would show one of its own.
+ * try again, where a browser would show one of its own. In Chrome and Edge an
+ * app and the tabs of its browser share a worker, so a tab shows it as well.
  *
  * Nothing is kept on the device. Not a page, not an answer of Dan's cloud, not
  * even this one page, which is written out here: the app is for what is true

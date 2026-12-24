@@ -3,7 +3,6 @@
 import { createDemoShop } from "@/lib/api";
 import { newDemoInput } from "@/lib/format";
 import { demoKey } from "@/lib/new-shop";
-import { notices } from "@/lib/notices";
 import { bare, orderingPage } from "@/lib/shop";
 import { demoRows } from "@/lib/shops-list";
 import { LoadError } from "./load-error";
@@ -15,7 +14,7 @@ import { useNewShop, type NewShop } from "./use-new-shop";
 export function NewDemo() {
   const form = useNewShop(newDemoInput, async (token, input) => {
     const shop = await createDemoShop(token, input);
-    return { shop, tell: () => notices.say(`${shop.name} is made. Anyone can order from it now.`) };
+    return { shop, say: `${shop.name} is made. Anyone can order from it now.` };
   });
   return (
     <SideSheet {...form.sheet} title="New demo shop" action="Make the demo" doing="Making it…" testId="new-demo">
@@ -82,7 +81,7 @@ export function ShopFields({ form: { input, demos, change, wrongIn }, testId }: 
       <TextField
         label="Address name"
         name="addressName"
-        hint={page ? `It takes orders at ${bare(page)}.` : "3 to 40 lowercase letters, digits or hyphens."}
+        hint={page ? `Its ordering address: ${bare(page)}` : "3 to 40 lowercase letters, digits or hyphens."}
         mono
         value={input.addressName}
         onChange={(event) => change({ addressName: event.target.value })}

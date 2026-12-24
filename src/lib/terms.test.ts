@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity, Shop } from "./api";
-import { acceptanceOf, askedToAccept, bracketsIn, draftWords, freeVersion, TERMS_BYTES, textOfFile, textProblem, usedVersions, versionProblem } from "./terms";
+import { acceptanceOf, askedWords, bracketsIn, draftWords, freeVersion, TERMS_BYTES, textOfFile, textProblem, usedVersions, versionProblem } from "./terms";
 
 const NOW = Date.parse("2026-12-24T12:00:00Z");
 const CARDS: Shop["cards"] = { till: "none", stripeConnected: false, stripeReady: false, squareConnected: false, squareReady: false, termsAccepted: null, acceptedDeal: null, ownDeal: null };
@@ -109,6 +109,9 @@ describe("who has accepted", () => {
   });
 
   it("asks the owners of test shops too, and nobody for a demo", () => {
-    expect(askedToAccept(SHOPS)).toEqual({ real: 4, test: 1 });
+    expect(askedWords(SHOPS)).toBe("The owners of 4 real shops and 1 test shop");
+    expect(askedWords([shop("Lotus", null)])).toBe("The owner of 1 real shop");
+    expect(askedWords([shop("Try", null, { test: true })])).toBe("The owner of 1 test shop");
+    expect(askedWords([shop("Demo", null, { status: "demo" })])).toBeNull();
   });
 });

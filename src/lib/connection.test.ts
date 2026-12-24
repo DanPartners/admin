@@ -16,6 +16,8 @@ describe("who is silent", () => {
     ["the cloud, when nobody can read what it says", "bad_answer", true, "cloud"],
     ["the cloud, when it cannot be reached and the app's own site can", "unreachable", true, "cloud"],
     ["this device, when neither can be reached", "unreachable", false, "device"],
+    ["this device, when both take too long", "no_answer", false, "device"],
+    ["this device, when an answer broke off and the app's own site cannot be reached", "bad_answer", false, "device"],
   ])("is %s", async (_, code, online, state) => {
     const { watch } = world(code, online);
     await watch.check();

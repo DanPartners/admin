@@ -33,7 +33,7 @@ export function ShopAnswer({
 }) {
   const { answer: kind, tone, words, tell, lines } = answer;
   // For the owner's ears, or only for Dan's.
-  const toTheOwner = kind === "closed" || kind === "suspended";
+  const toTheOwner = kind === "closed" || kind === "suspended" || kind === "not_ready";
   return (
     <Card title="Can customers order?" ref={ref} testId="can-order">
       <ul className="in-the-way">

@@ -2,9 +2,14 @@
 
 import { X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { dropHastyPress } from "@/lib/double-press";
 import { Layer } from "./layer";
 import { Button, Problem } from "./ui";
+import { useLeaveWarning } from "./use-leave-warning";
 import { useProblemFocus, type FormProblem } from "./use-problem-focus";
+
+/** Two quick taps on Cancel must not lose what was typed, and two on Keep editing must not send it. */
+const HASTY_MS = 500;
 
 type Props = {
   open: boolean;
@@ -26,13 +31,14 @@ type Props = {
 
 /**
  * A form beside the list it belongs to, which stays in view and stays where it
- * was. On a phone it is all of the screen. Escape, a press on the page and a
- * phone's Back close it, and ask first when that would lose what was typed.
+ * was. On a phone it is all of the screen. Escape, a press on the page and Back
+ * close it, and ask first when that would lose what was typed.
  */
 export function SideSheet({ open, title, onClose, testId, ...rest }: Props) {
   const id = useId();
   const [asking, setAsking] = useState(false);
   if (!open && asking) setAsking(false);
+  useLeaveWarning(open && rest.isDirty);
 
   // Escape while it asks means no.
   function close() {
@@ -59,6 +65,7 @@ function SideForm({ id, title, asking, busy, action, doing = "Working…", probl
   useLayoutEffect(() => {
     if (asking === wasAsking.current) return;
     wasAsking.current = asking;
+    dropHastyPress(HASTY_MS);
     form.current?.querySelector<HTMLElement>(asking ? "[data-stay]" : 'button[type="submit"]')?.focus();
   }, [asking]);
 

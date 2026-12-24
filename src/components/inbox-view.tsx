@@ -47,7 +47,7 @@ export function InboxView() {
   const lists = useInboxLists();
   const inbox = useInboxOpen({ page, panes, view, lists });
   const { items, isReady, code, open, isOne, step } = inbox;
-  const letterKeys = useInboxKeys(page, step);
+  const letterKeys = useInboxKeys(step);
 
   const all = itemsOf(lists.groups[show]);
   const counts = lists.isWhole ? countsOf(all) : null;
@@ -73,7 +73,7 @@ export function InboxView() {
   }
 
   function dropStrayPress(event: MouseEvent<HTMLElement>) {
-    // A menu that a button here has opened is not in the bar, though React says so.
+    // A menu that a button here has opened is not in it, though React says so.
     if (!event.currentTarget.contains(event.target as Node) || !inbox.isStray(event.detail)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -126,7 +126,7 @@ export function InboxView() {
 
         <div className="inbox-pane">
           {/* Another one starts afresh, at its top. */}
-          <section key={code} className="inbox-item" aria-label={open ? itemTitle(open.item) : undefined}>
+          <section key={code} className="inbox-item" aria-label={open ? itemTitle(open.item) : undefined} onClickCapture={dropStrayPress}>
             {open ? (
               <ItemBody item={open.item} headingRef={inbox.heading} />
             ) : inbox.isUnknown ? (

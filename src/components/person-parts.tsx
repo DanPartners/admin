@@ -7,7 +7,7 @@ import type { Shop, WaitingAnswers, WaitingEntry } from "@/lib/api";
 import { copyAndSay } from "@/lib/copy";
 import { shortDay, when } from "@/lib/format";
 import { mailLink, personWay } from "@/lib/inbox";
-import { invitedByDan, lostAnswerAt } from "@/lib/person";
+import { formAfterWords, noWords } from "@/lib/person";
 import { inviteKey } from "@/lib/sent-links";
 import { shopPath } from "@/lib/shop";
 import type { MenuAction } from "./action-menu";
@@ -42,28 +42,25 @@ export function PersonEmail({ entry }: { entry: WaitingEntry }) {
   );
 }
 
-/** "Invite emailed at 18:42", with the link to copy when they say that it has not come. */
+/** "Invite emailed at 18:42", with the link to copy when they say that it has not come. Not once they have used it. */
 export function PersonSent({ entry }: { entry: WaitingEntry }) {
-  return <SentLinkLine of={inviteKey(entry.email)} name="Invite" />;
+  return entry.invitedAt && !entry.shopId ? <SentLinkLine of={inviteKey(entry.email)} name="Invite" newestAt={entry.invitedAt} /> : null;
 }
 
 /** What they wrote, newest first. A stranger typed it: always plain text, in which nothing is a link. */
 export function PersonWords({ entry }: { entry: WaitingEntry }) {
   const now = useNow();
   const [latest, ...earlier] = entry.answers;
-  const lostAt = lostAnswerAt(entry);
+  const later = formAfterWords(entry);
   return (
     <div className="inbox-answers">
-      {lostAt ? (
-        <p className="meta" data-testid="answers-lost">
-          They sent the form again on {shortDay(lostAt, now)}. What they wrote then was not kept.
+      {later ? (
+        <p className="meta" data-testid="form-again">
+          They sent the form again on {shortDay(later.at, now)}
+          {later.isFull ? ". Anything they wrote then was not kept." : ", with only their email."}
         </p>
       ) : null}
-      {latest ? (
-        <Answers said={latest} at={lostAt || earlier.length > 0 ? latest.at : null} />
-      ) : (
-        <p className="meta">{invitedByDan(entry) ? "They have not sent the form." : "They left only an email."}</p>
-      )}
+      {latest ? <Answers said={latest} at={later || earlier.length > 0 ? latest.at : null} /> : <p className="meta">{noWords(entry)}</p>}
       {earlier.length > 0 ? (
         <Folded summary={earlier.length === 1 ? "What they wrote before that" : `What they wrote before that, ${earlier.length} times`} testId="answers-earlier">
           <div className="inbox-earlier">

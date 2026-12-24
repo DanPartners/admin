@@ -22,6 +22,8 @@ export function Notices({ className = "toast-region" }: { className?: string }) 
   );
 }
 
+const LOOK_MS = 500;
+
 /** Goes away by itself, but not while the pointer or the keyboard is on it. */
 function NoticeBar({ notice: { id, text, tone, stays } }: { notice: Notice }) {
   const [held, setHeld] = useState(false);
@@ -29,8 +31,14 @@ function NoticeBar({ notice: { id, text, tone, stays } }: { notice: Notice }) {
   const before = useRef<Element | null>(null);
   useEffect(() => {
     if (held || stays) return;
-    const timer = window.setTimeout(() => notices.clear(id), NOTICE_MS);
-    return () => window.clearTimeout(timer);
+    let left = NOTICE_MS;
+    const timer = window.setInterval(() => {
+      // Only the time in which Dan can have seen it counts: not in a tab behind another, nor under a form or a question.
+      if (document.visibilityState !== "visible" || document.querySelector("dialog[open]")) return;
+      left -= LOOK_MS;
+      if (left <= 0) notices.clear(id);
+    }, LOOK_MS);
+    return () => window.clearInterval(timer);
   }, [held, stays, id]);
 
   function close({ currentTarget }: MouseEvent) {

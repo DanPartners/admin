@@ -10,6 +10,7 @@ import { personPath } from "@/lib/person";
 import { shopPath } from "@/lib/shop";
 import { Bones, Card } from "./card";
 import { LoadError } from "./load-error";
+import { RowLink } from "./row-link";
 import { useAnswer } from "./use-answer";
 import { useNow } from "./use-now";
 
@@ -56,9 +57,9 @@ export function HomeDid() {
             const { about, href } = lineOf(entry);
             return (
               <li key={`${entry.at}-${at}`} data-testid="activity-entry" data-action={entry.action}>
-                <Link href={href} prefetch={false} className="row-name">
+                <RowLink href={href} className="row-name">
                   {actionWords(entry.action)} <span className="is-quiet">{about}</span>
-                </Link>
+                </RowLink>
                 <span className="small-end is-quiet">{ago(entry.at, now)}</span>
               </li>
             );

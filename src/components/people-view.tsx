@@ -1,7 +1,6 @@
 "use client";
 
 import { Plus, Users } from "lucide-react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef, type MouseEvent } from "react";
 import type { Known } from "@/lib/answers";
@@ -39,6 +38,7 @@ import { FilterToolbar } from "./filter-toolbar";
 import { Head } from "./head";
 import { LoadError } from "./load-error";
 import { ReadAt } from "./read-at";
+import { RowLink } from "./row-link";
 import { StateWord } from "./state-word";
 import type { TabCount } from "./tabs";
 import { Button } from "./ui";
@@ -253,9 +253,9 @@ function columnsOf(now: number, onOpen: (key: string) => void): DataColumn<Perso
         const isBeside = because !== null && because.text === beside;
         return (
           <>
-            <Link href={rowPath(person, now)} className="row-name" onClick={() => onOpen(person.key)}>
+            <RowLink href={rowPath(person, now)} className="row-name" onClick={() => onOpen(person.key)}>
               <Breaks text={nameOf(person)} />
-            </Link>
+            </RowLink>
             {beside ? <span className={isBeside ? "row-more is-whole" : "row-more in-table"}>{beside}</span> : null}
             {because && !isBeside ? <span className="row-more is-whole">{because.isTheirs ? `“${because.text}”` : because.text}</span> : null}
           </>

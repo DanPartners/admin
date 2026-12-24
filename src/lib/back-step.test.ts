@@ -51,7 +51,7 @@ function browser() {
   };
 }
 
-describe("Back on a phone", () => {
+describe("Back while something covers the page", () => {
   it("adds one step while something is open, and takes it back after", () => {
     const { asked, step, settle } = browser();
     const gone = step.cover(() => {});
@@ -204,6 +204,34 @@ describe("Back on a phone", () => {
     expect(steps).toEqual(["/shops", "/shops", "/inbox"]);
     goBack();
     expect(steps).toEqual(["/shops", "/shops"]);
+  });
+
+  it("waits with a page that comes in the place of this one until the step is taken back", () => {
+    const { step, steps, settle, goBack, wait } = browser();
+    const opened: string[] = [];
+    step.after(() => opened.push("at once"));
+    const gone = step.cover(() => {});
+    settle();
+    step.after(() => opened.push(`from ${steps.length} step`));
+    gone();
+    settle();
+    expect(opened).toEqual(["at once"]);
+    goBack();
+    expect(opened).toEqual(["at once", "from 1 step"]);
+    wait();
+    expect(opened).toHaveLength(2);
+  });
+
+  it("does not wait for a step that is the page's own by now", () => {
+    const { step, settle, goTo } = browser();
+    const opened = vi.fn();
+    const gone = step.cover(() => {});
+    settle();
+    goTo("/shops?state=suspended");
+    step.after(opened);
+    gone();
+    settle();
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 
   it("has nothing to do when nothing is open", () => {

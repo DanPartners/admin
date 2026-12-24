@@ -39,10 +39,13 @@ const WITHOUT_GRIP: readonly Props["kind"][] = ["search", "side"];
 /** Long enough for the styles to take it away (src/app/layers.css). */
 export const LEAVE_MS = 260;
 
+/** The Enter that opened a question is not the answer to it, nor is a second one this soon. */
+const KEY_MS = 500;
+
 /**
  * What lies over the page and has to be answered or closed first. The browser's
  * own dialog keeps the focus in it and the page behind it out of reach. Escape,
- * a press outside it, a pull downwards and a phone's Back all close it.
+ * a press outside it, a pull downwards and Back all close it.
  */
 export function Layer({ open, onClose, kind, role, label, labelledBy, describedBy, from, byItself = false, testId, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -52,6 +55,8 @@ export function Layer({ open, onClose, kind, role, label, labelledBy, describedB
   const pressedAt = useRef(0);
   const close = useEffectEvent(onClose);
   const onLink = useLayerLinks(onClose);
+  /** It holds what was typed, or what is shown only once. So Back closes it first at every width, and a hasty Enter does not answer it. */
+  const holds = kind === "question" || kind === "side";
   /** Goes up each time the browser has closed it by itself. */
   const [shut, setShut] = useState(0);
 
@@ -70,15 +75,16 @@ export function Layer({ open, onClose, kind, role, label, labelledBy, describedB
     const giveBack = rememberFocus(box);
     openedAt.current = performance.now();
     box.showModal();
-    box.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    const gone = window.matchMedia(PHONE).matches ? backStep.cover(() => close()) : null;
+    // In a low window the buttons of a question are further down: it is read from its top all the same.
+    box.querySelector<HTMLElement>("[data-autofocus]")?.focus({ preventScroll: kind === "question" });
+    const gone = holds || window.matchMedia(PHONE).matches ? backStep.cover(() => close()) : null;
     return () => {
       gone?.();
       box.close();
       giveBack();
       dropSecondPress(pressedAt.current);
     };
-  }, [open]);
+  }, [open, kind, holds]);
 
   // Whoever opened it may keep it open, to ask something first. A browser that
   // closed it all the same, as on a second Escape, then has to show it again.
@@ -133,10 +139,14 @@ export function Layer({ open, onClose, kind, role, label, labelledBy, describedB
         pressedOutside.current = event.target === event.currentTarget;
       }}
       onClickCapture={(event) => {
-        // Enter has no `detail`: Ctrl K and then Enter can be this quick.
+        // Enter has no `detail`. In Search it can be quick: Ctrl K and then Enter.
         const isPress = event.detail > 0;
         const byMouse = (event.nativeEvent as PointerEvent["nativeEvent"]).pointerType === "mouse";
-        const isStray = isPress && (byItself ? isHasty(event, openedAt.current) : isSecondPress(event, openedAt.current, byMouse));
+        const isStray = isPress
+          ? byItself
+            ? isHasty(event, openedAt.current)
+            : isSecondPress(event, openedAt.current, byMouse)
+          : holds && event.timeStamp - openedAt.current < KEY_MS;
         if (!isStray) {
           if (isPress) pressedAt.current = event.timeStamp;
           return onLink(event);
@@ -149,6 +159,10 @@ export function Layer({ open, onClose, kind, role, label, labelledBy, describedB
         // Not for a press that began on some words in it and ended out here.
         const outside = event.target === event.currentTarget;
         if (outside && pressedOutside.current) onClose();
+      }}
+      onKeyDownCapture={(event) => {
+        // Held down, it would go on pressing whatever comes next.
+        if (holds && event.key === "Enter" && event.repeat && !(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
       }}
       onKeyDown={keepInside}
       onSubmit={keepInside}

@@ -1,11 +1,11 @@
 "use client";
 
 import { Search, Store } from "lucide-react";
-import Link from "next/link";
 import { useId, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { initials } from "@/lib/initials";
 import { nextRow, type Hit } from "@/lib/search";
 import { LoadError } from "./load-error";
+import { RowLink } from "./row-link";
 
 /** What was found of one kind. */
 export type HitGroup = { name: string; hits: readonly Hit[] };
@@ -171,9 +171,9 @@ function HitRow({ id, hit, marked, onMark, onPick }: { id: string; hit: Hit; mar
       {inIt}
     </button>
   ) : (
-    <Link {...row} href={hit.href} prefetch={false}>
+    <RowLink {...row} href={hit.href}>
       {inIt}
-    </Link>
+    </RowLink>
   );
 }
 

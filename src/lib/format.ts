@@ -44,6 +44,11 @@ export function dayOrClock(at: Moment, now: number = Date.now()): string {
   return said(at, (date) => (londonDay(date.getTime()) === londonDay(now) ? CLOCK.format(date) : shortDay(date.getTime(), now)));
 }
 
+/** "at 14:20" today, else "on 23 Dec". */
+export function atOrOn(at: string, now: number = Date.now()): string {
+  return londonDay(at) === londonDay(now) ? `at ${dayOrClock(at, now)}` : `on ${shortDay(at, now)}`;
+}
+
 /** "3 shops", "1 shop", "1,204 orders". */
 export function counted(count: number, one: string, many: string = `${one}s`): string {
   return `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;

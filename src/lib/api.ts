@@ -71,11 +71,24 @@ async function post<T>(query: string, variables: Record<string, unknown>, token:
     credentials: "omit",
     signal,
   });
-  return (await response.json().catch(() => {
+  const text = await response.text().catch(() => {
     // The answer stopped half way because its time was up. Anything else that cannot be read is a bad answer.
     if (signal.aborted) throw signal.reason;
+    return "";
+  });
+  try {
+    return JSON.parse(text, withoutTurning) as Answer<T> | null;
+  } catch {
     return null;
-  })) as Answer<T> | null;
+  }
+}
+
+/** Marks that turn the direction of the text after them. */
+const TURNING = /[\u202A-\u202E\u2066-\u2069]/g;
+
+/** A stranger's name or message could show Dan other words with them than it has. An email keeps them: the cloud finds somebody by exactly that. */
+function withoutTurning(key: string, value: unknown): unknown {
+  return typeof value === "string" && key !== "email" && key !== "ownerEmail" ? value.replace(TURNING, "") : value;
 }
 
 /** There was no answer: its time was up, or the connection failed. */
@@ -137,6 +150,10 @@ export type ShopNow = {
   dashboardOpen: boolean;
   /** The shop's own Uber Direct account is connected (DAN-61). */
   uberConnected: boolean;
+  /** The ways to order that work, by the rule its ordering site goes by: switched on, and with a payment that is ready. Null when they cannot be read. */
+  waysReady: { table: boolean; collection: boolean; delivery: boolean } | null;
+  /** How many items customers can see, sold out or not: drafts are left out. Null when they cannot be read. */
+  itemsForSale: number | null;
 };
 export type Plan = "BASIC" | "PRO";
 export type Order = { number: number; createdAt: string; status: string; source: string; fulfilment: string; totalPence: number; payment: string };
@@ -259,7 +276,7 @@ export const getShop = (token: string, id: string) =>
 
 /** What only the running shop can say. Never for a suspended shop: see `ShopNow`. */
 export const getShopNow = (token: string, id: string) =>
-  gql<{ shop: ShopNow }>("query($id: String!) { shop(id: $id) { opening { open reason since } dashboardOpen uberConnected } }", { id }, token).then((d) => d.shop);
+  gql<{ shop: ShopNow }>("query($id: String!) { shop(id: $id) { opening { open reason since } dashboardOpen uberConnected waysReady { table collection delivery } itemsForSale } }", { id }, token).then((d) => d.shop);
 
 /** Orders and sales of one shop, for today, 7 and 30 days, split three ways (DAN-60). */
 export const getUsage = (token: string, id: string) =>

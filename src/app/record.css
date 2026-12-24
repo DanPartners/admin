@@ -1,8 +1,8 @@
 /*
  * One shop or one person. What is worked on comes first, and beside it the
- * facts, once the page has room for a column of 21rem and still 34.1rem for a
- * line of recent orders. Where it has not, all of it is one column in the same
- * order.
+ * facts, once the page has room for a column of 21rem and still 37.25rem for a
+ * line of recent orders: with the space at its sides that is 63.5rem. Where it
+ * has not, all of it is one column in the same order.
  */
 .record {
   display: grid;
@@ -21,7 +21,7 @@
 }
 
 /* The facts under it, two cards to a line. The only one, as on a demo, has the whole line. */
-@container main (42rem <= width < 56.25rem) {
+@container main (42rem <= width < 63.5rem) {
   .record > .record-beside {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
@@ -32,7 +32,7 @@
   }
 }
 
-@container main (width >= 56.25rem) {
+@container main (width >= 63.5rem) {
   .record {
     grid-template-columns: minmax(0, 1fr) 21rem;
     align-items: start;
@@ -56,7 +56,7 @@
   flex: 1 1 auto;
 }
 
-@container main (width >= 56.25rem) {
+@container main (width >= 63.5rem) {
   .head-wide {
     display: flex;
   }
@@ -282,7 +282,7 @@
   justify-self: start;
 }
 
-@container main (width < 37rem) {
+@container main (width < 40rem) {
   .record-tabs {
     justify-self: stretch;
   }
@@ -387,6 +387,12 @@
   border-top: 1px solid var(--color-rule-faint);
 }
 
+/* The first of the lines that came with "Show more" gets the focus. */
+.order-list > li:focus-visible {
+  outline: 2px solid var(--color-accent-ink);
+  outline-offset: -2px;
+}
+
 .order-list strong {
   font-weight: 600;
 }
@@ -415,7 +421,8 @@
   text-align: right;
 }
 
-@container orders (width >= 39rem) {
+/* It fits from 34.25rem on. That would be so in a window without a menu, and not in one a little wider that has it. */
+@container orders (width >= 37.25rem) {
   .order-list > li {
     grid-template-areas: "number way state time total";
     grid-template-columns: 4rem minmax(0, 1fr) 6rem 6.25rem 4.75rem;
@@ -433,6 +440,13 @@
   gap: 1px;
   border-block: 1px solid var(--color-rule-faint);
   background: var(--color-rule-faint);
+}
+
+/* With much larger text a sum would break in two. */
+@container sales (width < 16rem) {
+  .sales-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .sales-figures > div {
@@ -559,7 +573,7 @@
   gap: 8px;
 }
 
-@container main (width < 37rem) {
+@container main (width < 40rem) {
   .person-do {
     flex: 1 0 100%;
   }

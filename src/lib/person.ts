@@ -49,14 +49,15 @@ export function invitedByDan(entry: WaitingEntry): boolean {
   return entry.invitedAt !== null && !entry.lastSentAt && entry.answers.length === 0 && entry.askedAt === entry.invitedAt;
 }
 
-/**
- * How they came on the list: "Asked 3 Dec", "Invited by Dan", or, for an entry
- * from before the form's time was kept, only since when they are on it.
- */
+/** They sent the form. Of an invited one from before the form's time was kept nobody can say it. */
+export function hasAsked(entry: WaitingEntry): boolean {
+  return !entry.invitedAt || entry.lastSentAt !== null || entry.answers.length > 0;
+}
+
+/** How they came on the list: "Asked 3 Dec", "Invited by Dan", or only since when they are on it. */
 export function cameOn(entry: WaitingEntry, now: number = Date.now()): string {
   if (invitedByDan(entry)) return "Invited by Dan";
-  const asked = !entry.invitedAt || entry.lastSentAt !== null || entry.answers.length > 0;
-  return `${asked ? "Asked" : "On the list since"} ${shortDay(entry.askedAt, now)}`;
+  return `${hasAsked(entry) ? "Asked" : "On the list since"} ${shortDay(entry.askedAt, now)}`;
 }
 
 /** Their state in a few words, for a row: "Waiting 3 days", "Invite ends in 9 days". */
@@ -105,17 +106,25 @@ export function wordsOf(answers: WaitingAnswers[]): string {
   return answers.flatMap((one) => [one.shopName, one.shopType, one.pos, one.message, one.heardFrom, ...one.services]).join(" ");
 }
 
+/** What stands in the place of their words when there are none. */
+export function noWords(entry: WaitingEntry): string {
+  if (invitedByDan(entry)) return "They have not sent the form.";
+  return hasAsked(entry) ? "They left only an email." : "Nothing from them is kept.";
+}
+
 /** The cloud keeps this many sets of answers of one person (its WAITLIST_ANSWERS_MAX). */
 const ANSWERS_KEPT = 3;
 
 /**
- * When somebody with three sets of answers sent the form once more: the cloud
- * notes the time, and what they wrote then is not kept. Null for everyone else.
+ * When they sent the form once more than what they wrote tells of, so that
+ * nobody takes the older words for the newest. That time they left only an
+ * email, or `isFull`: three sets of answers are there, and the cloud keeps no
+ * more. Null for everyone else.
  */
-export function lostAnswerAt(entry: WaitingEntry): string | null {
-  if (!entry.askedAgainAt || entry.answers.length < ANSWERS_KEPT) return null;
+export function formAfterWords({ lastSentAt, answers }: Pick<WaitingEntry, "lastSentAt" | "answers">): { at: string; isFull: boolean } | null {
   // The same form writes both times, a moment apart.
-  return Date.parse(entry.askedAgainAt) > Date.parse(entry.answers[0].at) + 1000 ? entry.askedAgainAt : null;
+  if (!lastSentAt || answers.length === 0 || Date.parse(lastSentAt) <= Date.parse(answers[0].at) + 1000) return null;
+  return { at: lastSentAt, isFull: answers.length >= ANSWERS_KEPT };
 }
 
 /**

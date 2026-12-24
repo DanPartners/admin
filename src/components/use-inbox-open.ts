@@ -32,9 +32,10 @@ export function useInboxOpen({ page, panes, view, lists }: { page: RefObject<HTM
   const items = itemsOf(groupsOn(view.tab, lists.groups[view.show]));
   const isReady = lists.on(view.tab).every(isKnown);
 
-  // It stays open when newer ones come in above it.
+  // It stays open when newer ones come in above it. One that went while another was open by its address is no longer the first.
   const [first, setFirst] = useState({ list, code: "" });
-  if (isReady && (first.list !== list || (first.code === "" && items.length > 0))) setFirst({ list, code: items[0]?.code ?? "" });
+  const isFirstGone = view.open !== null && first.code !== "" && !items.some((item) => item.code === first.code);
+  if (isReady && (first.list !== list || isFirstGone || (first.code === "" && items.length > 0))) setFirst({ list, code: items[0]?.code ?? "" });
   const isFirstOpen = panes === 2 && isReady && first.list === list && first.code !== "";
   const code = view.open ?? (isFirstOpen ? first.code : null);
   const isOne = panes === 1 && code !== null;
@@ -113,11 +114,13 @@ export function useInboxOpen({ page, panes, view, lists }: { page: RefObject<HTM
       close();
       return;
     }
-    if (!byDan) notices.say(`Already done: ${itemTitle(open.item)}.`);
+    if (!byDan) notices.say(lists.became(open.item));
     const next = afterSettling(before.current, code, items) ?? items[0];
     opensByItself.current = next !== undefined;
-    if (view.open === null) setFirst({ list, code: next?.code ?? "" });
-    else if (next) backStep.show(inboxPath({ ...view, open: next.code }), true);
+    // Also with an address: without it, it would be the one that has just gone.
+    setFirst({ list, code: next?.code ?? "" });
+    if (view.open === null) return;
+    if (next) backStep.show(inboxPath({ ...view, open: next.code }), true);
     else close();
   });
   // Not while a question lies over it: that may still show a link, or say why it was not done.

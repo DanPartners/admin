@@ -30,6 +30,7 @@ export function ShopAbout({
 }) {
   const { actions } = useAdmin();
   const isDemo = shop.status === "demo";
+  const suspended = shop.status === "closed" ? "Off, because you suspended it" : null;
   const moved = activity.data && planSince(shop, activity.data);
   const signedIn = usage.data?.lastSignInAt;
   return (
@@ -65,7 +66,7 @@ export function ShopAbout({
           ) : shop.subdomain ? (
             <>
               <Breaks text={bare(shop.subdomainAddress)} />
-              <Under>{ownAddressWorks(shop) ? "Works" : "Off, because it is on Dan Basic"}</Under>
+              <Under>{suspended ?? (ownAddressWorks(shop) ? "Works" : "Off, because it is on Dan Basic")}</Under>
             </>
           ) : (
             "Not switched on"
@@ -74,7 +75,7 @@ export function ShopAbout({
         {shop.domains.map((domain) => (
           <Row key={domain} name="Own domain" testId="shop-domain" domain={domain}>
             <Breaks text={domain} />
-            <Under>{shop.plan === "PRO" ? "Connected" : "Off, because it is on Dan Basic"}</Under>
+            <Under>{suspended ?? (shop.plan === "PRO" || isDemo ? "Connected" : "Off, because it is on Dan Basic")}</Under>
           </Row>
         ))}
         {domainItems(domains.data ?? []).map((item) => {

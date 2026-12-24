@@ -73,7 +73,8 @@ export function OwnDeal({ shop, open, onClose }: { shop: OneShop; open: boolean;
     setProblem(null);
     try {
       await act((token) => setDeal(token, shop.id, read.deal));
-      onClose();
+      // Closed meanwhile: another form may be open there now.
+      if (isOpen.current) onClose();
       notices.say(`${shop.name} has a deal of its own. It counts once its owner accepts it, under Settings, Account, Dan Plan.`, { stays: true });
     } catch (error) {
       const { problem: text } = problemOf(error);
@@ -90,6 +91,7 @@ export function OwnDeal({ shop, open, onClose }: { shop: OneShop; open: boolean;
       name,
       value: typed[name],
       problem: problem?.field === name ? problem.text : null,
+      readOnly: busy,
       autoComplete: "off",
       onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
         const { value } = event.target;

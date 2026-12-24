@@ -11,6 +11,7 @@ import {
   getDomainRequests,
   getMe,
   getUsages,
+  getWaitlist,
   gql,
   invite,
   makeAiKey,
@@ -72,6 +73,16 @@ describe("invite and reset links", () => {
     fetchMock.mockImplementation(async () => answer({ errors: [{ message: "That shop is closed.", extensions: { code: "closed" } }] }));
     await expect(resetLink("token", "shop-1")).rejects.toBeInstanceOf(AdminError);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("what strangers typed", () => {
+  it("comes without the marks that turn text round, but for an email, by which the cloud finds somebody", async () => {
+    const answers = [{ at: "", shopType: "", shopName: "Lotus \u202Eesuoh", pos: "", services: ["\u2066Cards\u2069"], heardFrom: "", message: "Hello, 你好" }];
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { waitlist: [{ email: "mei\u202E@lotus.example", answers }] } })));
+    const [entry] = await getWaitlist("token");
+    expect(entry.answers[0]).toMatchObject({ shopName: "Lotus esuoh", services: ["Cards"], message: "Hello, 你好" });
+    expect(entry.email).toBe("mei\u202E@lotus.example");
   });
 });
 

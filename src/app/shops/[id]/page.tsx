@@ -4,6 +4,11 @@ import { ShopView } from "@/components/shop-view";
 
 type Props = { params: Promise<{ id: string }> };
 
+/** Each page is made when it is first asked for, and then kept: it holds only what is in its own address. So the next time it opens at once. */
+export function generateStaticParams(): { id: string }[] {
+  return [];
+}
+
 /** The tab says the shop by its address name, which is in the page's own address: its name is known only to a browser that is signed in. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: decodeURIComponent((await params).id) };

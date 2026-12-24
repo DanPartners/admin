@@ -30,11 +30,17 @@ export function MenuDraft({ shop, open, onClose }: { shop: { id: string; name: s
     if (file.size > MAX_MENU_CSV_BYTES) return setProblem({ text: "That file is over 1 MB.", field: "csv" });
     setBusy(true);
     setProblem(null);
+    const csv = await file.text().catch(() => null);
+    if (csv === null) {
+      setBusy(false);
+      // A browser does not read a file that was saved again since.
+      return setProblem({ text: "The file has changed since you chose it. Choose it again.", field: "csv" });
+    }
     try {
-      const csv = await file.text();
       const draft = await act((token) => draftShopMenuCsv(token, shop.id, csv, file.name));
-      onClose();
-      notices.say(`${draft.summary} The owner publishes it on the Menu page.`, { stays: true });
+      // Closed meanwhile: another form may be open there now.
+      if (isOpen.current) onClose();
+      notices.say(`${draft.summary} The owner publishes it on the Menu page (Catalogue in an e-commerce shop).`, { stays: true });
     } catch (error) {
       const { problem: text } = problemOf(error);
       // Closed while it was being saved: the frame says it then.
@@ -59,8 +65,8 @@ export function MenuDraft({ shop, open, onClose }: { shop: { id: string; name: s
       testId="menu-draft"
     >
       <p className="type-hint text-ink-soft">
-        A CSV in Dan&apos;s menu columns becomes a draft on the shop&apos;s Menu page, matched against its menu. The owner checks it and publishes it: nothing
-        reaches customers until they do.
+        A CSV in Dan&apos;s menu columns becomes a draft on the shop&apos;s Menu page (Catalogue in an e-commerce shop), matched against its menu. The owner
+        checks it and publishes it: nothing reaches customers until they do.
       </p>
       <TextField
         label="CSV file"
@@ -69,6 +75,12 @@ export function MenuDraft({ shop, open, onClose }: { shop: { id: string; name: s
         accept=".csv,text/csv"
         hint="Columns: number, name_en, name_zh, price, category_en, category_zh, allergens, description_en, includes, sold_out. Up to 1 MB."
         problem={problem?.field === "csv" ? problem.text : null}
+        onClick={(event) => {
+          if (busy) return event.preventDefault();
+          // So that the same file can be chosen again once it was corrected.
+          event.currentTarget.value = "";
+          setFile(null);
+        }}
         onChange={(event) => {
           setFile(event.target.files?.[0] ?? null);
           setProblem(null);

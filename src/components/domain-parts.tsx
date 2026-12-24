@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { DomainRequest } from "@/lib/api";
 import { ago, dnsCompany, domainFoundWords, planWords } from "@/lib/format";
-import { domainMark, onPro, recordCauses, recordForOwner, type DomainItem } from "@/lib/inbox";
+import { domainMark, neverConnected, onPro, recordCauses, recordForOwner, staysFor, type DomainItem } from "@/lib/inbox";
 import { notices } from "@/lib/notices";
 import { shopPath } from "@/lib/shop";
 import type { MenuAction } from "./action-menu";
@@ -47,17 +47,23 @@ export function DomainShop({ request }: { request: DomainRequest }) {
 }
 
 /** What there is to do, or what is in the way of it. */
-export function DomainAdvice({ item: { request, addedAgain } }: { item: DomainItem }) {
-  if (addedAgain) {
+export function DomainAdvice({ item }: { item: DomainItem }) {
+  const { request } = item;
+  const why = staysFor(item);
+  if (why) {
     return (
-      <p className="notice-warn" data-testid="domain-added-again">
-        Its owner has added it again, so leave it in Vercel. Press Done to clear only the removed one from this list.
+      <p className="notice-warn" data-testid="domain-stays">
+        {why}, so leave it in Vercel. Press Done to clear only the removed one from this list.
       </p>
     );
   }
   switch (request.status) {
     case "removed":
-      return (
+      return neverConnected(request) ? (
+        <p>
+          Its owner removed it before it was connected. If you had added it to the ordering site&apos;s project in Vercel (Settings, Domains), take it out there. Then mark it done.
+        </p>
+      ) : (
         <p>
           Its owner removed it, and it stopped working in Dan at once. Take it out of the ordering site&apos;s project in Vercel (Settings, Domains), then mark it done.
         </p>
@@ -179,7 +185,8 @@ function CopyAndOpen({ domain, tone, onOpened }: { domain: string; tone: ButtonT
 }
 
 /** What can be done with it now. The red one is the next step: first Vercel, and once that was opened what comes after it. */
-export function DomainButtons({ item: { request, addedAgain } }: { item: DomainItem }) {
+export function DomainButtons({ item }: { item: DomainItem }) {
+  const { request } = item;
   const { actions } = useAdmin();
   const [isOpened, setOpened] = useState(false);
 
@@ -189,12 +196,6 @@ export function DomainButtons({ item: { request, addedAgain } }: { item: DomainI
     <Button onClick={() => actions.ask(refuseTheDomain(request))} data-testid="refuse-domain">
       Refuse
     </Button>
-  );
-  const refuseOrMore = (
-    <div className="inbox-pair">
-      {refuse}
-      <MoreMenu label={`More for ${request.domain}`} actions={anyway} className="inbox-more" />
-    </div>
   );
   /** Vercel, then `next`: whichever is the next step comes first and is red. */
   const viaVercel = (words: string, testId: string, onClick: () => void, rest: ReactNode = null) => {
@@ -212,23 +213,31 @@ export function DomainButtons({ item: { request, addedAgain } }: { item: DomainI
 
   switch (request.status) {
     case "ready":
-      return onPro(request) ? viaVercel("Connect", "connect-domain", connect, refuse) : refuseOrMore;
+      return onPro(request) ? viaVercel("Connect", "connect-domain", connect, refuse) : refuse;
     case "waiting":
       return (
         <>
           <CopyButton value={recordForOwner(request)} label="Copy the record for the owner" tone="accent" data-testid="copy-record" />
-          {refuseOrMore}
+          {/* The cloud connects none for a shop on Dan Basic. */}
+          {onPro(request) ? (
+            <div className="inbox-pair">
+              {refuse}
+              <MoreMenu label={`More for ${request.domain}`} actions={anyway} className="inbox-more" />
+            </div>
+          ) : (
+            refuse
+          )}
         </>
       );
     case "removed":
-      if (addedAgain) {
+      if (staysFor(item)) {
         return (
-          <Button variant="accent" onClick={() => actions.ask(doneInVercel(request, addedAgain))} data-testid="clear-domain">
+          <Button variant="accent" onClick={() => actions.ask(doneInVercel(item))} data-testid="clear-domain">
             Done, it stays in Vercel
           </Button>
         );
       }
-      return viaVercel("Done, out of Vercel", "clear-domain", () => actions.ask(doneInVercel(request)));
+      return viaVercel("Done, out of Vercel", "clear-domain", () => actions.ask(doneInVercel(item)));
     case "refused":
       return <p className="inbox-state">Nothing to do here. Its owner can add it again once it is put right.</p>;
     default:

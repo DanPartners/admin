@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { Shown } from "@/lib/action";
 import { problemOf } from "@/lib/answers";
 import type { NewTestShop } from "@/lib/api";
 import { backStep } from "@/lib/back-step";
@@ -13,23 +14,23 @@ import { shopPath } from "@/lib/shop";
 import { useAdmin } from "./admin-context";
 import { useAnswer } from "./use-answer";
 
-/** What came of it, and how to tell Dan. */
-type Made = { shop: { id: string; addressName: string | null }; tell: () => void };
+/** What came of it: the line for Dan, and a password link that the cloud could not email. */
+type Made = { shop: { id: string; addressName: string | null }; say: string; link?: Shown };
 
 export type NewShop = Pick<ReturnType<typeof useNewShop>, "input" | "demos" | "change" | "wrongIn">;
 
 /**
- * A form that makes a shop from a demo, and then leads to that shop's page. It
- * is told there what came of it, because a password link that is shown only once
- * must not go with this page. Closed while the cloud was at work, the form comes
- * back if that failed; when it did not, Dan is told and stays where he is.
+ * A form that makes a shop from a demo, and then leads to that shop's page. A
+ * password link that is shown only once comes first, and the page after it.
+ * Closed while the cloud was at work, the form comes back if that failed; when
+ * it did not, Dan is told and stays where he is.
  */
 export function useNewShop<Sent>(
   /** What is sent, or null while something is left out. */
   ready: (input: NewTestShop) => Sent | null,
   make: (token: string, sent: Sent) => Promise<Made>,
 ) {
-  const { act } = useAdmin();
+  const { act, actions } = useAdmin();
   const router = useRouter();
   const demos = useAnswer(DEMOS);
   const [form, setForm] = useState(NEW_SHOP);
@@ -66,11 +67,17 @@ export function useNewShop<Sent>(
     if (!sent) return;
     setBusy(true);
     try {
-      const { shop, tell } = await act((token) => make(token, sent));
-      if (!isHere.current || !isOpen.current) return tell();
+      const { shop, say, link } = await act((token) => make(token, sent));
+      const isWatched = isHere.current && isOpen.current;
+      if (isWatched) listMemory.open("/shops", shop.id);
+      if (link) {
+        show(false);
+        return actions.show("new-shop-link", link, isWatched ? shopPath(shop) : null);
+      }
+      const tell = () => notices.say(say);
+      if (!isWatched) return tell();
       untold.current = tell;
-      listMemory.open("/shops", shop.id);
-      // On a phone the form holds a step of the browser's history: the page takes its place.
+      // The form holds a step of the browser's history: the page takes its place.
       if (backStep.follow()) router.replace(shopPath(shop));
       else router.push(shopPath(shop));
     } catch (error) {

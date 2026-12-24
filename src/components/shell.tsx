@@ -1,12 +1,12 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { createActions } from "@/lib/action";
 import { createAnswers, FRESH_MS, problemOf } from "@/lib/answers";
 import { getMe, signOut, watchCalls, type Session } from "@/lib/api";
-import { backStep } from "@/lib/back-step";
+import { backStep, dropOldStep } from "@/lib/back-step";
 import { AGAIN_MS, createConnection, FINE } from "@/lib/connection";
 import { readFolded, saveFolded } from "@/lib/folded-menu";
 import { HAND_OVER_PATH, isApple, isInstalled } from "@/lib/hand-over";
@@ -15,18 +15,21 @@ import { listMemory } from "@/lib/list-memory";
 import { useNewVersion, watchVersion } from "@/lib/new-version";
 import { notices } from "@/lib/notices";
 import { sentLinks } from "@/lib/sent-links";
-import { endSession, renewSession, signedOutHereOnly, useSession, whyOut } from "@/lib/session";
+import { endSession, isSignedInWith, renewSession, signedOutHereOnly, useSession, whyOut } from "@/lib/session";
 import { startWorker } from "@/lib/worker";
 import { Questions } from "./action";
 import { AdminContext, type Admin } from "./admin-context";
 import { ConnectionLine } from "./connection-line";
 import { Notices } from "./notices";
+import { OpeningLine } from "./opening-line";
 import { QuickSearchProvider } from "./quick-search";
 import { BareMenu, BottomBar, SideMenu } from "./side-menu";
 import { SignIn } from "./sign-in";
 
 /** Away for longer than this, and what is on the screen is asked for again. */
 const AWAY_MS = 60_000;
+/** The app's own site is asked for a few letters. When that takes longer, this device has no connection to speak of. */
+const OWN_SITE_MS = 5_000;
 
 /** Every page: signed in, or the sign-in page. Until the browser has looked, neither: a sign-in page that flashes past says something that is not so. */
 export function Shell({ children }: { children: ReactNode }) {
@@ -40,6 +43,12 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [mustLook]);
   useEffect(startWorker, []);
   useEffect(watchVersion, []);
+  // Here and not in the frame: a sign-out from the menu takes the frame away, and the menu's step with it.
+  useEffect(() => {
+    window.addEventListener("popstate", backStep.moved);
+    dropOldStep();
+    return () => window.removeEventListener("popstate", backStep.moved);
+  }, []);
   if (session === undefined || mustLook) return <BareShell />;
   if (!session) return <SignIn />;
   return (
@@ -57,7 +66,9 @@ function useAdminOf({ token, email }: Session): Admin {
     /** Does it, and has everything on the screen read again, also when it failed: it may have been done all the same. */
     async function act<T>(run: (token: string) => Promise<T>): Promise<T> {
       try {
-        return await run(token);
+        const done = await run(token);
+        // The sign-in has ended meanwhile. What came of it is not for whoever signs in next, so nobody hears of it.
+        return isSignedInWith(token) ? done : new Promise<T>(() => {});
       } finally {
         answers.changed();
       }
@@ -69,11 +80,12 @@ function useAdminOf({ token, email }: Session): Admin {
         act,
         say: notices.say,
         where: () => window.location.pathname,
-        // In the place of the page whose shop or person is gone, so that Back does not lead there. On a phone the question
-        // holds a step of the browser's history, and the new page takes that one.
-        go: (path) => {
-          backStep.follow();
-          router.replace(path);
+        go(path, inPlace) {
+          // In the place of a page whose shop or person is gone, once the question's own step is out of the way.
+          if (inPlace) backStep.after(() => router.replace(path));
+          // The question holds a step of the browser's history: the new page takes that one.
+          else if (backStep.follow()) router.replace(path);
+          else router.push(path);
         },
       }),
       connection: createConnection({
@@ -87,7 +99,7 @@ function useAdminOf({ token, email }: Session): Admin {
             (error: unknown) => problemOf(error).code,
           ),
         ownSite: () =>
-          fetch("/api/version", { method: "HEAD", cache: "no-store" }).then(
+          fetch("/api/version", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(OWN_SITE_MS) }).then(
             () => true,
             () => false,
           ),
@@ -108,7 +120,7 @@ function SignedIn({ session, children }: { session: Session; children: ReactNode
   const admin = useAdminOf(session);
   const { token, answers, actions, connection } = admin;
 
-  // However a sign-in ends, nothing of it is left for whoever signs in next: no link, no place in a list, no message.
+  // However a sign-in ends, nothing of it is left for whoever signs in next: no link, no place in a list, no message. See `act` for what comes later.
   useEffect(
     () => () => {
       notices.clear();
@@ -192,10 +204,6 @@ function Frame({ admin, children }: { admin: Admin; children: ReactNode }) {
   const isBehind = useNewVersion();
 
   useEffect(watchKeyboard, []);
-  useEffect(() => {
-    window.addEventListener("popstate", backStep.moved);
-    return () => window.removeEventListener("popstate", backStep.moved);
-  }, []);
 
   function fold() {
     const before = main.current?.getBoundingClientRect().left ?? 0;
@@ -210,7 +218,15 @@ function Frame({ admin, children }: { admin: Admin; children: ReactNode }) {
 
   return (
     <div className="shell" data-folded={folded || undefined}>
-      <a className="skip-link" href="#main">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(event) => {
+          // Not by the address: it would be a step in the browser's history.
+          event.preventDefault();
+          main.current?.focus();
+        }}
+      >
         Skip to the page
       </a>
       <SideMenu folded={folded} onFold={fold} />
@@ -221,6 +237,9 @@ function Frame({ admin, children }: { admin: Admin; children: ReactNode }) {
         </div>
       </main>
       <BottomBar />
+      <Suspense>
+        <OpeningLine />
+      </Suspense>
       <Notices />
       <p className="sr-only" role="status">
         {isBehind ? "A new version is ready. Update is in the menu." : null}

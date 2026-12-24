@@ -456,21 +456,23 @@ button.chip {
 /*
  * The tabs of a list stand in the page's head where that has room for them, and
  * on a line of their own where it has not. Only one of the two is ever there.
+ * They have room from 37rem on, but a window of that width has no menu at its
+ * side, and one of 40em has: from 40rem they do not come and go.
  */
-@container main (width < 37rem) {
+@container main (width < 40rem) {
   .in-head.in-head {
     display: none;
   }
 }
 
-@container main (width >= 37rem) {
+@container main (width >= 40rem) {
   .under-head.under-head {
     display: none;
   }
 }
 
 /* Four of them, with the page's own button beside them, need 45rem. */
-@container main (37rem <= width < 46rem) {
+@container main (40rem <= width < 46rem) {
   .is-many.in-head {
     display: none;
   }

@@ -3,6 +3,7 @@ import type { DomainRequest, WaitingAnswers, WaitingEntry } from "./api";
 import {
   afterSettling,
   badgeText,
+  becameWords,
   countsOf,
   groupsOn,
   groupsWith,
@@ -206,13 +207,50 @@ describe("a row", () => {
     expect([itemTag(item), itemAbout(item), itemWords(item, NOW), itemTop(item, NOW)]).toEqual(["Invited by Dan", "", "They have not sent the form.", "invited 20 Dec, 12:00"]);
   });
 
-  it("warns to leave a removed domain in Vercel when its owner has added it again", () => {
-    const again = waitingGroups({ waitlist: [], domains: [domain("x.example", "removed", { removedAt: daysAgo(1) }), domain("x.example", "waiting")] });
-    const [item] = itemsOf(again);
-    expect(itemWords(item)).toBe("Its owner has added it again: leave it in Vercel.");
+  it("says no more than is known of somebody from before the form's time was kept", () => {
+    const item = personItem(person("early@shop.example", 40, { invitedAt: daysAgo(4), lastSentAt: null }));
+    expect([itemTag(item), itemWords(item, NOW)]).toEqual(["On the list", "Nothing from them is kept."]);
+  });
+
+  it("warns to leave a removed domain in Vercel when a shop has added it again", () => {
+    const removed = domain("x.example", "removed", { removedAt: daysAgo(1), checkedAt: null });
+    const words = (...others: DomainRequest[]) => itemWords(itemsOf(waitingGroups({ waitlist: [], domains: [removed, ...others] })).at(-1)!);
+    expect(words()).toBe("Take it out of Vercel, then mark it done.");
+    expect(words(domain("x.example", "waiting"))).toBe("Its owner has added it again: leave it in Vercel.");
+    expect(words(domain("x.example", "ready", { shop: "s2", shopName: "Kam Fung" }))).toBe("Kam Fung has added it: leave it in Vercel.");
+    // One that was refused, or another domain, is no reason to leave it there.
+    expect(words(domain("x.example", "refused"), domain("y.example", "ready"))).toBe("Take it out of Vercel, then mark it done.");
     // The two are not the same item.
-    const theirs = itemsOf(theirGroups({ waitlist: [], domains: [domain("x.example", "removed"), domain("x.example", "waiting")] }, NOW));
-    expect(theirs[0].code).not.toBe(item.code);
+    const both = { waitlist: [], domains: [removed, domain("x.example", "waiting")] };
+    expect(itemsOf(theirGroups(both, NOW))[0].code).not.toBe(itemsOf(waitingGroups(both))[0].code);
+  });
+
+  it("does not say that a domain is in Vercel which was never connected", () => {
+    const [item] = itemsOf(waitingGroups({ waitlist: [], domains: [domain("x.example", "removed", { removedAt: daysAgo(1), checkedAt: daysAgo(1) })] }));
+    expect(itemWords(item)).toBe("If you had added it in Vercel, take it out there. Then mark it done.");
+  });
+});
+
+describe("what left the list by itself", () => {
+  const items = itemsOf(waitingGroups(LISTS));
+  const row = (title: string) => items.find((item) => itemTitle(item) === title)!;
+
+  it("is told as it is, and is only done when it is", () => {
+    const words = (title: string, ...domains: DomainRequest[]) => becameWords(row(title), { waitlist: WAITLIST, domains });
+    expect(words("first.example")).toBe("Already done: first.example.");
+    expect(words("first.example", domain("first.example", "refused"))).toBe("Already done: first.example.");
+    expect(words("first.example", domain("first.example", "waiting"))).toBe("first.example waits for its record again.");
+    expect(words("first.example", domain("first.example", "ready", { plan: "basic" }))).toBe("first.example cannot be connected now: Lotus House is on Dan Basic.");
+    expect(words("first.example", domain("first.example", "removed"))).toBe("The owner of first.example has removed it.");
+    // It is on the list of another shop, which says nothing about this one.
+    expect(words("first.example", domain("first.example", "waiting", { shop: "s2" }))).toBe("Already done: first.example.");
+    expect(words("out.example")).toBe("Already done: out.example.");
+  });
+
+  it("names somebody who has made a shop meanwhile", () => {
+    const now = (more: Partial<WaitingEntry>) => becameWords(row("old@shop.example"), { waitlist: [person("old@shop.example", 12, more)], domains: [] });
+    expect(now({ invitedAt: daysAgo(0) })).toBe("Already done: old@shop.example.");
+    expect(now({ invitedAt: daysAgo(1), shopId: "s9" })).toBe("old@shop.example has a shop now.");
   });
 });
 

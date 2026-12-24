@@ -2,9 +2,11 @@ import type { DomainRequest, WaitingEntry } from "./api";
 import { ago, clock, domainFoundWords, domainStatusWords, lasting, planWords, shortDay, type Mark } from "./format";
 import {
   cameOn,
+  hasAsked,
   inviteEnds,
   invitedByDan,
   newest,
+  noWords,
   personCode,
   personMark,
   personName,
@@ -29,8 +31,8 @@ export type DomainItem = {
   kind: "domain";
   code: string;
   request: DomainRequest;
-  /** A removed domain whose owner has added it again: it may as well stay in Vercel. */
-  addedAgain: boolean;
+  /** Who has a removed domain on its way again, the same shop or another one: it has to stay in Vercel then. */
+  wantedBy: Pick<DomainRequest, "shop" | "shopName"> | null;
 };
 export type InboxItem = PersonItem | DomainItem;
 
@@ -53,15 +55,27 @@ export function personItem(entry: WaitingEntry): PersonItem {
 export function domainItems(requests: DomainRequest[]): DomainItem[] {
   return requests.map((request) => {
     const removed = request.status === "removed";
-    const isSame = (other: DomainRequest) => other.shop === request.shop && other.domain === request.domain;
+    // One that was refused is on its way to nobody.
+    const isWanted = (other: DomainRequest) => other.domain === request.domain && (other.status === "waiting" || other.status === "ready");
     return {
       kind: "domain",
       // A domain that was removed and added again is here twice.
       code: shortCode(`${request.shop}/${request.domain}${removed ? "/removed" : ""}`),
       request,
-      addedAgain: removed && requests.some((other) => isSame(other) && other.status !== "removed"),
+      wantedBy: (removed && requests.find(isWanted)) || null,
     };
   });
+}
+
+/** Why a removed domain has to stay in Vercel, or null when it can go. */
+export function staysFor({ request, wantedBy }: DomainItem): string | null {
+  if (!wantedBy) return null;
+  return wantedBy.shop === request.shop ? "Its owner has added it again" : `${wantedBy.shopName} has added it`;
+}
+
+/** Its owner took it back before it was connected: it is in Vercel only if Dan was early. The cloud looks for the record of a domain only until it is connected. */
+export function neverConnected({ status, checkedAt }: Pick<DomainRequest, "status" | "checkedAt">): boolean {
+  return status === "removed" && checkedAt !== null;
 }
 
 /** Only a shop on Dan Pro can have its own domain: the cloud refuses to connect one for any other. */
@@ -167,7 +181,8 @@ export function itemTitle(item: InboxItem): string {
 /** What it is, for its tag. Somebody whom Dan invited by hand has asked for nothing. */
 export function itemTag(item: InboxItem): string {
   if (item.kind === "domain") return "Domain";
-  return invitedByDan(item.entry) ? "Invited by Dan" : "Join request";
+  if (invitedByDan(item.entry)) return "Invited by Dan";
+  return hasAsked(item.entry) ? "Join request" : "On the list";
 }
 
 /** What stands beside that: the kind of shop they have, or the shop whose domain it is. Empty when they did not say. */
@@ -226,21 +241,39 @@ export function itemWords(item: InboxItem, now: number = Date.now()): string {
     if (personState(entry, now) === "ended") return "Send it again, or take them off the list.";
     const wrote = newest(entry, "message") || [newest(entry, "pos"), wouldLike(entry).join(", ")].filter(Boolean).join(". ");
     if (wrote) return wrote;
-    if (entry.answers.length === 0) return invitedByDan(entry) ? "They have not sent the form." : "They left only an email.";
+    if (entry.answers.length === 0) return noWords(entry);
     // Without a shop's name the email is over it already.
     return shopNameGiven(entry) ? entry.email : "They wrote no message.";
   }
-  const { request, addedAgain } = item;
+  const { request } = item;
+  const why = staysFor(item);
   switch (request.status) {
     case "ready":
-      return onPro(request) ? "Its record points at Dan: add it in Vercel, then connect it." : "The cloud connects it once the shop is on Dan Pro again.";
+      return onPro(request) ? "Its record points at Dan: add it in Vercel, then connect it." : "Its shop is on Dan Basic. Once it is on Dan Pro, this one is yours to connect.";
     case "removed":
-      return addedAgain ? "Its owner has added it again: leave it in Vercel." : "Take it out of Vercel, then mark it done.";
+      if (why) return `${why}: leave it in Vercel.`;
+      return neverConnected(request) ? "If you had added it in Vercel, take it out there. Then mark it done." : "Take it out of Vercel, then mark it done.";
     case "refused":
       return request.reason ?? "";
     default:
       return domainFoundWords(request);
   }
+}
+
+/** What became of an item that has left the list though nothing was done with it here. `lists` is what the cloud says now. */
+export function becameWords(was: InboxItem, { waitlist, domains }: Lists): string {
+  const done = `Already done: ${itemTitle(was)}.`;
+  if (was.kind === "person") {
+    const entry = waitlist?.find((one) => one.email === was.entry.email);
+    return entry?.shopId ? `${itemTitle(was)} has a shop now.` : done;
+  }
+  const { shop, domain, status } = was.request;
+  if (status === "removed") return done;
+  const now = (domains ?? []).filter((one) => one.shop === shop && one.domain === domain);
+  const live = now.find((one) => one.status !== "removed");
+  if (live?.status === "waiting") return `${domain} waits for its record again.`;
+  if (live?.status === "ready" && !onPro(live)) return `${domain} cannot be connected now: ${live.shopName} is on Dan Basic.`;
+  return !live && now.length > 0 ? `The owner of ${domain} has removed it.` : done;
 }
 
 // ------------------------------------------------------- an open item

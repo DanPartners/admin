@@ -1,7 +1,6 @@
 "use client";
 
 import { FileX2, TriangleAlert } from "lucide-react";
-import Link from "next/link";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Shop, Terms } from "@/lib/api";
 import { counted, when } from "@/lib/format";
@@ -16,6 +15,7 @@ import { LoadError } from "./load-error";
 import { MoreMenu } from "./more-menu";
 import { PublishTerms } from "./publish-terms";
 import { ReadAt } from "./read-at";
+import { RowLink } from "./row-link";
 import { Button } from "./ui";
 import { useAnswer } from "./use-answer";
 import { useFocusAfter } from "./use-focus-after";
@@ -174,9 +174,9 @@ function Accepted({ version, shops, onAgain }: { version: string; shops: ReturnT
           <ul ref={list} className="small-list border-t border-rule-faint">
             {(all ? known.others : known.others.slice(0, FIRST)).map((shop) => (
               <li key={shop.id} data-testid="terms-not-accepted" data-shop={shop.id}>
-                <Link href={shopPath(shop)} prefetch={false} className="row-name">
+                <RowLink href={shopPath(shop)} className="row-name">
                   {shop.name}
-                </Link>
+                </RowLink>
                 <span className="small-end text-ink-soft">{shop.status === "closed" ? "Suspended" : (shop.cards.termsAccepted ?? "None")}</span>
               </li>
             ))}

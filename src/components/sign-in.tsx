@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminError, signInAdmin } from "@/lib/api";
 import { isApple, isInstalled, putOnThis } from "@/lib/hand-over";
 import { saveSession, useWhyOut, type WhyOut } from "@/lib/session";
+import { LoadError } from "./load-error";
 import { DanMark } from "./mark";
 import { Button, Problem, TextField } from "./ui";
 import { useTitle } from "./use-title";
@@ -12,6 +13,12 @@ import { useTitle } from "./use-title";
 const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 /** A stand-in for Google, for local runs and tests only. Never in a production build. */
 const STAND_IN = process.env.NODE_ENV !== "production" ? (process.env.NEXT_PUBLIC_DAN_STAND_IN_GOOGLE ?? "") : "";
+
+/** Google's script has not come after this long: something holds it up, and no error says so. */
+const GOOGLE_MS = 10_000;
+
+/** The cloud was not reached. What it says of a call like this is about an action that may have been done, and a sign-in is not one. */
+const SILENT: readonly string[] = ["unreachable", "no_answer", "bad_answer"];
 
 type GoogleId = {
   accounts: {
@@ -21,6 +28,8 @@ type GoogleId = {
     };
   };
 };
+
+const googleOf = () => (window as unknown as { google?: GoogleId }).google;
 
 /** Why Dan is here again, when it was not Dan's own wish. The page that was open opens again after it. */
 const WHY: Record<WhyOut, { text: string; className: string } | null> = {
@@ -38,7 +47,9 @@ export function SignIn() {
   const button = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [standInEmail, setStandInEmail] = useState("admin@slashie.app");
+  const [hasNoButton, setHasNoButton] = useState(false);
+  // Only for the stand-in: a production build does not have the address.
+  const [standInEmail, setStandInEmail] = useState(process.env.NODE_ENV !== "production" ? "admin@slashie.app" : "");
   const out = useWhyOut();
   const why = out ? WHY[out] : null;
 
@@ -51,15 +62,17 @@ export function SignIn() {
     try {
       saveSession(await signInAdmin(idToken));
     } catch (error) {
-      setProblem(error instanceof AdminError ? error.message : "Sign-in did not work. Try again.");
+      const isSilent = error instanceof AdminError && SILENT.includes(error.code);
+      setProblem(isSilent ? "Dan's cloud could not be reached. Try again." : error instanceof AdminError ? error.message : "Sign-in did not work. Try again.");
     } finally {
       setBusy(false);
     }
   }, []);
 
   const showGoogle = useCallback(() => {
-    const google = (window as unknown as { google?: GoogleId }).google;
+    const google = googleOf();
     if (!google || !button.current || !CLIENT_ID) return;
+    setHasNoButton(false);
     google.accounts.id.initialize({
       client_id: CLIENT_ID,
       ux_mode: "popup",
@@ -72,6 +85,9 @@ export function SignIn() {
 
   useEffect(() => {
     showGoogle();
+    if (!CLIENT_ID) return;
+    const timer = window.setTimeout(() => setHasNoButton(!googleOf()), GOOGLE_MS);
+    return () => window.clearTimeout(timer);
   }, [showGoogle]);
 
   return (
@@ -92,12 +108,17 @@ export function SignIn() {
           <p>For Dan only. Sign in with the Google account Dan uses for admin.</p>
           <div className="sign-in-google" ref={button} data-testid="google-button" />
           {CLIENT_ID ? (
-            <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onLoad={showGoogle} />
+            <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onLoad={showGoogle} onError={() => setHasNoButton(true)} />
           ) : (
             <p className="notice" data-testid="no-google-client">
               No Google client is set up for this admin app (NEXT_PUBLIC_GOOGLE_CLIENT_ID).
             </p>
           )}
+          {hasNoButton ? (
+            <LoadError onRetry={() => window.location.reload()} testId="no-google-button">
+              Google&apos;s sign-in button did not come. Is there a connection, and does nothing in this browser block accounts.google.com?
+            </LoadError>
+          ) : null}
           {isApple() && isInstalled() ? (
             <p className="notice" data-testid="sign-in-in-safari">
               Google&apos;s button may do nothing in this app. Then open admin.dan.partners in Safari, sign in, and choose {putOnThis()} under More. That makes a new app that is signed in, and you can delete this one.

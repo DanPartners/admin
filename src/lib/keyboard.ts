@@ -44,6 +44,7 @@ export function watchKeyboard(): () => void {
   const touch = window.matchMedia("(any-pointer: coarse)");
   let width = window.innerWidth;
   let tallest = window.innerHeight;
+  let over = 0;
   let frame = 0;
 
   function update() {
@@ -66,6 +67,9 @@ export function watchKeyboard(): () => void {
     root.style.setProperty("--kb", `${covered}px`);
     root.style.setProperty("--seen-top", `${covered > 0 ? view.seenTop : 0}px`);
     root.toggleAttribute("data-keyboard", open);
+    // A form has just become shorter by that much, and the field in it may be under its new edge.
+    if (covered > 0 && covered !== over && document.activeElement?.closest("dialog")) document.activeElement.scrollIntoView({ block: "nearest" });
+    over = covered;
   }
 
   function soon() {

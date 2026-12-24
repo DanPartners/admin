@@ -40,27 +40,33 @@ export function ShopFacts({ shop, now, usage, clock, onGo }: { shop: OneShop | u
         </Fact>
       )}
       <Fact name="Last order" onGo={() => onGo("orders")}>
-        {used(({ lastOrderAt }) => (lastOrderAt ? ago(lastOrderAt, clock) : "None yet"))}
+        {used(({ lastOrderAt }) => (lastOrderAt ? ago(lastOrderAt, clock) : isDemo ? "None in 2 hours" : "None yet"))}
       </Fact>
-      <Fact name="Orders today" onGo={() => onGo("sales")}>
+      {/* A demo's orders go after two hours. */}
+      <Fact name={isDemo ? "Orders, last 2 hours" : "Orders today"} onGo={() => onGo("sales")}>
         {used((read) => (
           <Figure value={periodOf(read, "today").orders} />
         ))}
       </Fact>
-      <Fact name="Last sign-in" onGo={() => onGo("about")}>
-        {isDemo
-          ? "Nobody signs in"
-          : used(({ lastSignInAt }) =>
-              lastSignInAt ? (
-                <>
-                  Signed in
-                  <Since at={dayOrClock(lastSignInAt, clock)} />
-                </>
-              ) : (
-                "Nobody is signed in"
-              ),
-            )}
-      </Fact>
+      {isDemo ? (
+        // Anybody can look round its dashboard, and is signed in there for 12 hours.
+        <Fact name="Last visitor" onGo={() => onGo("about")}>
+          {used(({ lastSignInAt }) => (lastSignInAt ? ago(lastSignInAt, clock) : "None in 12 hours"))}
+        </Fact>
+      ) : (
+        <Fact name="Last sign-in" onGo={() => onGo("about")}>
+          {used(({ lastSignInAt }) =>
+            lastSignInAt ? (
+              <>
+                Signed in
+                <Since at={dayOrClock(lastSignInAt, clock)} />
+              </>
+            ) : (
+              "Nobody is signed in"
+            ),
+          )}
+        </Fact>
+      )}
       <Fact name="Plan" onGo={() => onGo("about")}>
         {shop ? <span data-testid="shop-plan">{planWords(shop.plan)}</span> : <Figure value={undefined} />}
       </Fact>

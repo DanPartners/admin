@@ -15,6 +15,10 @@ describe("whether a shop can take cards", () => {
     expect(cardsOf(READY)).toEqual({ state: "on", text: "Stripe ready", missing: null });
   });
 
+  it("is unfinished where the owner has accepted a deal and the account is gone, as after Reset Stripe", () => {
+    expect(cardsOf({ ...NO_CARDS, acceptedDeal: DEAL })).toEqual({ state: "unfinished", text: "Stripe not connected", missing: "stripe_connection" });
+  });
+
   it("looks at Square alone for a shop that is on Square (DAN-243)", () => {
     const square = { ...READY, till: "square" };
     expect(cardsOf(square)).toMatchObject({ state: "unfinished", text: "Square not connected" });

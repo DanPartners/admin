@@ -17,14 +17,14 @@ let cached: { raw: string | null; session: Session | null } = { raw: null, sessi
 let moved = false;
 
 /**
- * Why nobody is signed in, for the sign-in page to say (DAN-227). In this
- * tab's memory only.
+ * Why nobody is signed in, for the sign-in page to say (DAN-227).
  * - `ended`: 30 days without use, or signed out everywhere from another device.
  * - `chosen`: Dan signed out, here or in another tab.
  * - `here_only`: Dan signed out while the cloud did not hear it, so the
  *   sign-in lives on there until it ends by itself.
  */
 export type WhyOut = "ended" | "chosen" | "here_only";
+/** What this tab saw. All but `chosen` also stand where the sign-in was, so that they are still said after a reload and in other tabs. */
 let why: WhyOut | null = null;
 
 /** A stored sign-in, if it is one and has not ended by `now`. */
@@ -94,29 +94,36 @@ export function renewSession(session: Session) {
  */
 export function endSession(because: WhyOut, token?: string) {
   if (token !== undefined && read()?.token !== token) return;
-  why = because;
-  keep(null);
+  leave(because);
 }
 
 /** Signed out, and the cloud's answer came later: it did not hear it. */
 export function signedOutHereOnly() {
-  if (read()) return;
-  why = "here_only";
-  for (const listener of listeners) listener();
+  if (!read()) leave("here_only");
 }
 
 export function whyOut(): WhyOut | null {
+  if (why !== null || read() !== null || cached.raw === null) return why;
   // One that was over before the app opened is still there, and no longer read.
-  return why ?? (read() === null && cached.raw !== null ? "ended" : null);
+  return cached.raw === "here_only" ? "here_only" : "ended";
 }
 
-function keep(session: Session | null) {
+/** Whether this is still the sign-in here: what was asked with it can be answered after it has ended. */
+export function isSignedInWith(token: string): boolean {
+  return read()?.token === token;
+}
+
+function leave(because: WhyOut) {
+  why = because;
+  keep(null, because === "chosen" ? null : because);
+}
+
+function keep(session: Session | null, raw: string | null = JSON.stringify(session)) {
   try {
-    if (session) window.localStorage.setItem(KEY, JSON.stringify(session));
+    if (raw !== null) window.localStorage.setItem(KEY, raw);
     else window.localStorage.removeItem(KEY);
   } catch {
     // Private mode or blocked storage: the sign-in lasts for this page only.
-    const raw = session ? JSON.stringify(session) : null;
     cached = { raw, session };
   }
   for (const listener of listeners) listener();
@@ -129,12 +136,22 @@ function onStorage(event: StorageEvent) {
   for (const listener of listeners) listener();
 }
 
+/** A page that the browser had put away and shows again: it heard nothing meanwhile, not even that Dan signed out in another tab. */
+function onShow() {
+  for (const listener of listeners) listener();
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
+  if (listeners.size === 1) {
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("pageshow", onShow);
+  }
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
+    if (listeners.size > 0) return;
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("pageshow", onShow);
   };
 }
 

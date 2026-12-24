@@ -1,7 +1,6 @@
 "use client";
 
 import { Clock } from "lucide-react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef, type MouseEvent } from "react";
 import { daysOf, logLines, logPath, LOG_VIEW, parseLogView, reachWords, shownLines, tabOf, whatOptions, WHO_OPTIONS, type LogLine, type LogTab, type LogView } from "@/lib/activity";
@@ -15,6 +14,7 @@ import { FilterToolbar } from "./filter-toolbar";
 import { Head } from "./head";
 import { LoadError } from "./load-error";
 import { ReadAt } from "./read-at";
+import { RowLink } from "./row-link";
 import { SearchField } from "./search-field";
 import { Button } from "./ui";
 import { useAnswer } from "./use-answer";
@@ -162,9 +162,9 @@ function Line({ line: { entry, words, shop, name, detail }, isOpened, onOpen }: 
         <strong>{words}</strong>{" "}
         <div className="log-about">
           {shop ? (
-            <Link href={shopPath(shop)} prefetch={false} className="row-name" onClick={onOpen}>
+            <RowLink href={shopPath(shop)} className="row-name" onClick={onOpen}>
               {shop.name}
-            </Link>
+            </RowLink>
           ) : name ? (
             <span className="log-name">{name}</span>
           ) : null}{" "}

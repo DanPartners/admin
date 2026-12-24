@@ -85,7 +85,7 @@
   border-top: 1px solid var(--color-rule-faint);
 }
 
-@container main (width < 56.25rem) {
+@container main (width < 63.5rem) {
   .card-foot > :is(button, a) {
     flex: 1 1 auto;
   }

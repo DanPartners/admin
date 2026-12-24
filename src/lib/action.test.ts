@@ -7,10 +7,10 @@ const LINK: Shown = { title: "Invite for mei@lotus.example", value: "https://onl
 /** The actions, with what they said and where they went, and answers that come when the test says so. */
 function setUp() {
   const said: [string, boolean | undefined][] = [];
-  const went: string[] = [];
+  const went: [string, boolean][] = [];
   const page = { at: "/inbox" };
   const act = vi.fn((run: (token: string) => Promise<Done>) => run("token-1"));
-  const actions = createActions({ act, say: (text, { stays }) => said.push([text, stays]), where: () => page.at, go: (path) => went.push(path) });
+  const actions = createActions({ act, say: (text, { stays }) => said.push([text, stays]), where: () => page.at, go: (path, inPlace) => went.push([path, inPlace]) });
   return { actions, said, went, page, act };
 }
 
@@ -81,6 +81,21 @@ describe("a question before every action", () => {
     expect(remove.run).toHaveBeenCalledWith("token-1", "lotus-house");
   });
 
+  it("keeps a reason that was typed and not sent, until it is", async () => {
+    const { actions } = setUp();
+    const refuse = later({ id: "refuse-domain", field: { label: "Reason", keep: "refuse order.lotus.example", check: () => null } });
+    actions.ask(refuse.action);
+    actions.type("It belongs to another business.");
+    actions.close();
+    actions.ask(refuse.action);
+    expect(actions.read()?.typed).toBe("It belongs to another business.");
+    void actions.confirm();
+    refuse.finish();
+    await settled();
+    actions.ask(refuse.action);
+    expect(actions.read()?.typed).toBe("");
+  });
+
   it("begins with what is known", () => {
     const { actions } = setUp();
     actions.ask(later({ field: { label: "Their email", start: "mei@lotus.example", check: () => null } }).action);
@@ -114,6 +129,23 @@ describe("a link that is shown once", () => {
     actions.close();
     actions.leave();
     expect(actions.read()).toBeNull();
+  });
+
+  it("comes before the page of what was made, which opens only from where it was made", () => {
+    const { actions, went, page } = setUp();
+    page.at = "/shops";
+    actions.show("new-test-shop-link", LINK, "/shops/lotus-house");
+    actions.close();
+    actions.close();
+    expect(went).toEqual([]);
+    actions.took();
+    actions.close();
+    expect(went).toEqual([["/shops/lotus-house", false]]);
+
+    actions.show("new-test-shop-link", LINK, "/shops/kam-fung");
+    page.at = "/people";
+    actions.leave();
+    expect(went).toHaveLength(1);
   });
 
   it("asks nothing about a link that Dan only opens: another one is made in a moment", () => {
@@ -159,6 +191,28 @@ describe("closed while it was being done", () => {
     expect(actions.read()).toMatchObject({ testId: "suspend", problem: "The Dan cloud did not answer in time." });
   });
 
+  it("comes back when the same is asked again, and is not done twice", async () => {
+    const { actions } = setUp();
+    const one = later({ id: "invite", title: "Invite mei@lotus.example?" });
+    const again = later({ id: "invite", title: "Invite mei@lotus.example?" });
+    actions.ask(one.action);
+    void actions.confirm();
+    actions.close();
+    actions.ask(again.action);
+    expect(actions.read()).toMatchObject({ testId: "invite", busy: true });
+    void actions.confirm();
+    expect(again.run).not.toHaveBeenCalled();
+    one.finish({ show: LINK });
+    await settled();
+    expect(actions.read()).toMatchObject({ shown: LINK });
+
+    const other = later({ id: "invite", title: "Invite ho@kamfung.example?" });
+    actions.took();
+    actions.close();
+    actions.ask(other.action);
+    expect(actions.read()).toMatchObject({ busy: false, shown: null });
+  });
+
   it("never takes the place of a question that Dan is reading: it comes after that one", async () => {
     const { actions } = setUp();
     const invite = later({ id: "invite" });
@@ -182,7 +236,7 @@ describe("another page", () => {
     void actions.confirm();
     one.finish({ go: "/shops" });
     await settled();
-    expect(went).toEqual(["/shops"]);
+    expect(went).toEqual([["/shops", true]]);
 
     const two = later();
     actions.ask(two.action);
@@ -191,7 +245,7 @@ describe("another page", () => {
     page.at = "/people";
     two.finish({ go: "/shops" });
     await settled();
-    expect(went).toEqual(["/shops"]);
+    expect(went).toHaveLength(1);
   });
 
   it("takes an unanswered question away, and leaves a link and what is being done", async () => {

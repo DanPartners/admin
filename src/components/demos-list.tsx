@@ -1,13 +1,12 @@
 "use client";
 
 import { Copy, ExternalLink, Link2, Trash2, TriangleAlert } from "lucide-react";
-import Link from "next/link";
 import { useRef } from "react";
-import type { DemoShop } from "@/lib/api";
+import type { DemoShop, Shop } from "@/lib/api";
 import { copyAndSay } from "@/lib/copy";
 import { counted, listed, shortDay } from "@/lib/format";
 import { demoKey } from "@/lib/new-shop";
-import { bare, BUILT_IN_DEMOS, missingDemos, orderingPage, shopPath, visitorDashboard } from "@/lib/shop";
+import { bare, BUILT_IN_DEMOS, missingDemos, orderingPage, shopInItsPlace, shopPath, visitorDashboard } from "@/lib/shop";
 import { demoRows, namedOrders, type DemoRow, type ShopSort, type ShopsView } from "@/lib/shops-list";
 import type { MenuAction } from "./action-menu";
 import { useAdmin } from "./admin-context";
@@ -17,6 +16,7 @@ import { DataTable, type DataColumn } from "./data-table";
 import { LoadError } from "./load-error";
 import { MoreMenu } from "./more-menu";
 import { ReadAt } from "./read-at";
+import { RowLink } from "./row-link";
 import type { Asked, Empty } from "./shops-list";
 import { Button, Pill, Switch } from "./ui";
 import { useFocusAfter } from "./use-focus-after";
@@ -83,29 +83,40 @@ export function DemosList({
 }
 
 /** The cloud makes six demos itself. Dan can take one away, and here he gets it back. */
-export function MissingDemos({ demos }: { demos: DemoShop[] | undefined }) {
+export function MissingDemos({ demos, shops }: { demos: DemoShop[] | undefined; shops: Shop[] | undefined }) {
   const missing = demos ? missingDemos(demos) : [];
-  return missing.length > 0 ? <Missing missing={missing} /> : null;
+  return missing.length > 0 ? <Missing missing={missing} shops={shops ?? []} /> : null;
 }
 
-function Missing({ missing }: { missing: typeof BUILT_IN_DEMOS }) {
+function Missing({ missing, shops }: { missing: typeof BUILT_IN_DEMOS; shops: Shop[] }) {
   const { actions } = useAdmin();
   const words = useRef<HTMLDivElement>(null);
   useFocusAfter(words, "section");
-  const isOne = missing.length === 1;
+  const held = missing.flatMap((demo) => {
+    const shop = shopInItsPlace(demo, shops);
+    return shop ? [{ ...demo, shop }] : [];
+  });
+  const free = missing.filter((demo) => !held.some((one) => one.addressName === demo.addressName));
   return (
     <section className="page-note" data-testid="missing-demos">
       <TriangleAlert size={18} aria-hidden />
       <div ref={words}>
         <p>
           <strong>
-            {listed(missing.map((demo) => demo.name))} {isOne ? "is" : "are"} missing.
+            {listed(missing.map((demo) => demo.name))} {missing.length === 1 ? "is" : "are"} missing.
           </strong>{" "}
-          The cloud makes {isOne ? "this demo" : "these demos"} again when it next starts, or now if you ask.
+          {free.length > 0 ? `The cloud makes ${free.length === 1 ? "this demo" : "these demos"} again when it next starts, or now if you ask.` : null}
         </p>
-        <Button size="sm" className="mt-1 justify-self-start" onClick={() => actions.ask(remakeDemos(missing))} data-testid="remake-demos">
-          Make the built-in demos again
-        </Button>
+        {held.map(({ addressName, name, shop }) => (
+          <p key={addressName}>
+            {shop} has the address name of {name} (<span className="font-mono">{addressName}</span>), so the cloud cannot make {held.length === missing.length ? "it" : "that one"}.
+          </p>
+        ))}
+        {free.length > 0 ? (
+          <Button size="sm" className="mt-1 justify-self-start" onClick={() => actions.ask(remakeDemos(free))} data-testid="remake-demos">
+            Make the built-in demos again
+          </Button>
+        ) : null}
       </div>
     </section>
   );
@@ -120,9 +131,9 @@ function columnsOf(onOpen: (id: string) => void): DataColumn<DemoRow, ShopSort>[
       firstDir: "asc",
       render: ({ demo, because }) => (
         <>
-          <Link href={shopPath(demo)} className="row-name" onClick={() => onOpen(demo.id)}>
+          <RowLink href={shopPath(demo)} className="row-name" onClick={() => onOpen(demo.id)}>
             {demo.name}
-          </Link>
+          </RowLink>
           {isBuiltIn(demo) ? <Pill>Built in</Pill> : null}
           {/* A table has the address in the column beside it. */}
           {because ? <span className={because === demo.addressName ? "row-more in-rows font-mono" : "row-more is-whole"}>{because}</span> : null}

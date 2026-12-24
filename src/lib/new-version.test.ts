@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { createVersionMemory } from "./new-version";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createVersionMemory, watchVersion } from "./new-version";
 
 const at = (build: string) => ({ build });
 
@@ -40,5 +40,27 @@ describe("which version is open, and which one is live (DAN-227)", () => {
     stop();
     memory.hear(at("wednesday"));
     expect(changed).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("when it asks", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("asks again soon until the first answer has come: that one is about the build that is open", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    vi.stubGlobal("document", { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {} });
+    const asked = vi.fn(async () => Promise.reject<Response>(new TypeError("Failed to fetch")));
+    vi.stubGlobal("fetch", asked);
+    const stop = watchVersion();
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(asked).toHaveBeenCalledTimes(3);
+    asked.mockImplementation(async () => Response.json(at("monday")));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toHaveBeenCalledTimes(4);
+    stop();
   });
 });

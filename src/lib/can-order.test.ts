@@ -22,7 +22,14 @@ const SHOP: OneShop = {
 const read = <T,>(data: T): Part<T> => ({ data, problem: null });
 const READING: Part<never> = { data: undefined, problem: null };
 const FAILED: Part<never> = { data: undefined, problem: "The Dan cloud did not answer in time." };
-const OPEN: ShopNow = { opening: { open: true, reason: "owner", since: "2026-12-24T11:00:00Z" }, dashboardOpen: true, uberConnected: false };
+const OPEN: ShopNow = {
+  opening: { open: true, reason: "owner", since: "2026-12-24T11:00:00Z" },
+  dashboardOpen: true,
+  uberConnected: false,
+  waysReady: { table: false, collection: true, delivery: true },
+  itemsForSale: 42,
+};
+const NO_WAY = { table: false, collection: false, delivery: false };
 const closed = (reason: "owner" | "no_dashboard", since: string | null, dashboardOpen = false): Part<ShopNow> => read({ ...OPEN, opening: { open: false, reason, since }, dashboardOpen });
 const domain = (name: string, status: DomainRequest["status"], more: Partial<DomainRequest> = {}): DomainRequest => ({
   shop: "s1",
@@ -49,16 +56,32 @@ const ask = (more: Partial<ShopParts> = {}) => canOrder(parts(more), NOW);
 const keys = (more: Partial<ShopParts>) => ask(more).lines.map((line) => line.key);
 
 describe("can customers order?", () => {
-  it("never says a plain yes: it names what Dan cannot see", () => {
+  it("never says a plain yes: it names the ways that work, and what Dan cannot see", () => {
     const { answer, words, tell, lines } = ask();
-    expect([answer, words, lines]).toEqual(["clear", "Nothing that Dan can see is in the way.", []]);
-    expect(tell).toContain("whether items are published");
+    expect([answer, words, lines]).toEqual(["clear", "Yes, as far as Dan can see.", []]);
+    expect(tell).toBe("Customers can order for collection and for delivery. Dan cannot see what is sold out, the hours of its menus, the printer, or the shop's own internet.");
+    expect(ask({ now: read({ ...OPEN, waysReady: { ...NO_WAY, table: true } }) }).tell).toMatch(/^Customers can order at a table\. /);
   });
 
-  it("says when the last order came with an all clear, once that is known", () => {
-    expect(ask().tell).toMatch(/^Dan cannot see/);
-    expect(ask({ lastOrderAt: "2026-12-24T17:31:00Z" }).tell).toMatch(/^Its last order came 29 min ago\. Dan cannot see/);
-    expect(ask({ lastOrderAt: null }).tell).toMatch(/^It has had no order yet\. Dan cannot see/);
+  it("says when the last order came with a yes, once that is known", () => {
+    expect(ask({ lastOrderAt: "2026-12-24T17:31:00Z" }).tell).toContain("delivery. Its last order came 29 min ago. Dan cannot see");
+    expect(ask({ lastOrderAt: null }).tell).toContain("delivery. It has had no order yet. Dan cannot see");
+    // A demo's orders go after two hours.
+    expect(ask({ shop: { ...SHOP, status: "demo" }, lastOrderAt: null }).tell).toContain("It has had no order in the last 2 hours.");
+  });
+
+  it("is no while nobody could order there, open or not, as the owner's own dashboard says", () => {
+    const words = (more: Partial<ShopNow>) => ask({ now: read({ ...OPEN, ...more }) }).words;
+    expect(words({ itemsForSale: 0 })).toBe("No. It has nothing for sale.");
+    expect(words({ waysReady: NO_WAY })).toBe("No. No way to order works there.");
+    expect(words({ waysReady: NO_WAY, itemsForSale: 0 })).toBe("No. It has nothing for sale, and no way to order works.");
+    const open = ask({ now: read({ ...OPEN, itemsForSale: 0, dashboardOpen: false }) });
+    expect(open).toMatchObject({ answer: "not_ready", tone: "bad", lines: [] });
+    expect(open.tell).toBe("Tell the owner: the dashboard says Not open yet, and its Orders page lists what is left.");
+    // Its dashboard has no Open the shop before that.
+    const shut = ask({ now: read({ ...OPEN, itemsForSale: 0, opening: { open: false, reason: "no_dashboard", since: null } }), signedIn: false });
+    expect(shut.words).toBe("No. It has nothing for sale.");
+    expect(shut.tell).toMatch(/what is left\. After that they press Open the shop and leave that screen on\. Nobody is signed in there/);
   });
 
   it("is no for a suspended shop, whatever its owner's switch says, with the day from the log", () => {
@@ -81,7 +104,19 @@ describe("can customers order?", () => {
     expect(ask({ now }).tell).toBe("Tell the owner to sign in, press Open the shop and leave that screen on.");
     expect(ask({ now, signedIn: false }).tell).toContain("Nobody is signed in there");
     expect(ask({ now, signedIn: undefined }).tell).not.toContain("Nobody");
-    expect(ask({ now: closed("owner", null, true) }).tell).toContain("A dashboard is open there now");
+    expect(ask({ now: closed("owner", null, true) }).tell).toBe("A dashboard is open there now. Tell the owner to press Open the shop on that screen.");
+  });
+
+  it("does not take Dan's own visit for the owner's screen", () => {
+    const visit = (minutes: number, shop = "s1"): Activity[] => [{ at: new Date(NOW - minutes * 60_000).toISOString(), email: "dan@example.com", action: "opened_support", shop, detail: "" }];
+    const now = closed("owner", null, true);
+    const mayBeMine = "The dashboard that is open there may be your own visit. Tell the owner to sign in, press Open the shop and leave that screen on.";
+    expect(ask({ now, activity: visit(20) }).tell).toBe(mayBeMine);
+    expect(ask({ now, activity: visit(40) }).tell).toMatch(/^A dashboard is open there now/);
+    expect(ask({ now, activity: visit(20, "s2") }).tell).toMatch(/^A dashboard is open there now/);
+    expect(ask({ now, activity: undefined }).tell).toMatch(/^A dashboard is open there now/);
+    // With nobody signed in it can only be Dan's.
+    expect(ask({ now, signedIn: false }).tell).toBe(`${mayBeMine} Nobody is signed in there: if the password is lost, send a reset link.`);
   });
 
   it("does not take a shop that cannot be read for a closed one", () => {
@@ -103,6 +138,7 @@ describe("an all clear", () => {
     expect(ask({ domains: FAILED, terms: FAILED }).tell).toContain("Not read: its own domains and the terms in force.");
     // Read before, but not this time: what it says may no longer be so.
     expect(ask({ now: { data: OPEN, problem: "The Dan cloud could not be reached." } }).answer).toBe("partly");
+    expect(ask({ now: read({ ...OPEN, waysReady: null, itemsForSale: null }) }).tell).toContain("Not read: its ways to order and what is for sale.");
   });
 });
 
@@ -112,6 +148,14 @@ describe("what is in the way", () => {
   it("is a shop that is open with nobody watching", () => {
     expect(keys({ now: read({ ...OPEN, dashboardOpen: false }) })).toEqual(["no-dashboard"]);
     expect(keys({ now: closed("owner", null) })).toEqual([]);
+    // Dan's own visit does not watch it for its owner.
+    const [mine] = ask({ signedIn: false }).lines;
+    expect(mine).toMatchObject({ key: "no-dashboard", what: "It is open, but the dashboard that is open there may be your own visit." });
+  });
+
+  it("does not promise other ways to pay while cards are off", () => {
+    const [line] = ask({ shop: cards({ stripeReady: false }) }).lines;
+    expect(line.tell).toBe("Tell the owner: Settings, Integrations, Stripe says what is missing.");
   });
 
   it("is what is missing before cards work, and never that a shop wants none", () => {
@@ -120,7 +164,9 @@ describe("what is in the way", () => {
     expect(what({ acceptedDeal: null })).toBe("Cards are off: the owner has not accepted Dan's deal.");
     expect(what({ till: "square" })).toBe("Cards are off: the shop chose Square, but Square is not connected.");
     expect(what({ till: "square", squareConnected: true })).toBe("Cards are off: Square is connected, but no location is picked.");
-    expect(what({ stripeConnected: false, stripeReady: false })).toBeUndefined();
+    expect(what({ stripeConnected: false, stripeReady: false, acceptedDeal: null })).toBeUndefined();
+    // Its owner has started: Dan has reset the account since, or the shop has left Square.
+    expect(what({ stripeConnected: false, stripeReady: false })).toBe("Cards are off: no Stripe account is connected.");
   });
 
   it("is Dan's own to do when no terms are in force", () => {
@@ -149,6 +195,9 @@ describe("what is in the way", () => {
     ]);
     expect(lines[0].go?.href).toMatch(/^\/inbox\?tab=domains&open=\w+$/);
     expect(lines[1].go?.href).toMatch(/^\/inbox\?tab=domains&show=theirs&open=\w+$/);
+    expect(lines[1].tell).toBe("Tell the owner: Settings, Domain shows the record to add where the domain's DNS is managed.");
+    const [there] = ask({ domains: read([domain("e.example", "waiting", { provider: "Cloudflare" })]) }).lines;
+    expect(there.tell).toBe("Tell the owner: Settings, Domain shows the record to add at Cloudflare.");
   });
 
   it("is a domain that cannot be connected on Dan Basic, with the address that works", () => {
@@ -187,6 +236,11 @@ describe("taking orders, in a word", () => {
 
   it("is never Yes for a suspended shop, whatever was read before", () => {
     expect(word({ shop: { ...SHOP, status: "closed" } })?.mark).toEqual({ text: "No, suspended", tone: "bad" });
+  });
+
+  it("is never Yes while nobody could order there", () => {
+    expect(word({ now: read({ ...OPEN, itemsForSale: 0 }) })).toEqual({ mark: { text: "No, not ready", tone: "bad" }, since: null });
+    expect(word({ now: read({ ...OPEN, waysReady: null, itemsForSale: null }) })?.mark.text).toBe("Yes");
   });
 
   it("is empty until it is read, and not known when it could not be", () => {

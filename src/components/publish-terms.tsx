@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { counted } from "@/lib/format";
+import { useEffect, useRef, useState } from "react";
 import { ACTIVITY, SHOPS, TERMS } from "@/lib/questions";
-import { askedToAccept, draftWords, freeVersion, TERMS_BYTES, textOfFile, textProblem, usedVersions, versionProblem } from "@/lib/terms";
+import { askedWords, draftWords, freeVersion, TERMS_BYTES, textOfFile, textProblem, usedVersions, versionProblem } from "@/lib/terms";
 import { useAdmin } from "./admin-context";
 import { publishTheTerms } from "./asks";
 import { LoadError } from "./load-error";
@@ -31,6 +30,10 @@ export function PublishTerms({ open, onClose }: { open: boolean; onClose: () => 
   const [problem, setProblem] = useState<FormProblem | null>(null);
   // A finger does not get the keyboard at once: it would cover half of the form.
   const byFinger = useMediaQuery("(any-pointer: coarse)");
+  const isOpen = useRef(open);
+  useEffect(() => {
+    isOpen.current = open;
+  }, [open]);
 
   // An owner said yes to a name. So a name that was ever used is not free, also when its version was withdrawn.
   const used = usedVersions({ activity: activity.data, shops: shops.data, inForce: terms.data });
@@ -40,7 +43,7 @@ export function PublishTerms({ open, onClose }: { open: boolean; onClose: () => 
   const isUsed = used.has(version);
   const next = freeVersion(used, version, now);
   const unfinished = draftWords(text);
-  const asked = shops.data && askedToAccept(shops.data);
+  const asked = shops.data ? askedWords(shops.data) : null;
 
   function submit() {
     if (known.some((one) => one.data === undefined && !one.problem)) return setProblem({ field: null, text: "The names that were used before are still being read. Press it again in a moment." });
@@ -49,7 +52,10 @@ export function PublishTerms({ open, onClose }: { open: boolean; onClose: () => 
     const wrongText = textProblem(text);
     if (wrongText) return setProblem({ field: "text", text: wrongText });
     setProblem(null);
-    const question = publishTheTerms({ version, text }, onClose);
+    const question = publishTheTerms({ version, text }, asked, () => {
+      // Closed meanwhile: another form may be open there now.
+      if (isOpen.current) onClose();
+    });
     actions.ask({
       ...question,
       // Dan can close the question while it works. The form behind it then says so, and cannot be sent twice.
@@ -168,7 +174,7 @@ export function PublishTerms({ open, onClose }: { open: boolean; onClose: () => 
       ) : null}
       {asked ? (
         <p className="type-hint text-pretty text-ink-soft" data-testid="terms-asked">
-          Once it is published, the {asked.real === 1 ? "owner" : "owners"} of {counted(asked.real, "real shop")} and {counted(asked.test, "test shop")} cannot carry on in the dashboard until they accept it.
+          {asked} cannot carry on in the dashboard until they accept it.
         </p>
       ) : null}
     </SideSheet>

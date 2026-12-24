@@ -8,6 +8,7 @@ import { BUSY_WORDS, shopsAreBusy } from "@/lib/shop";
 import { CopyButton } from "./copy-button";
 import { Layer, LEAVE_MS } from "./layer";
 import { Button, buttonClass, Problem, TextArea, TextField } from "./ui";
+import { useLeaveWarning } from "./use-leave-warning";
 import { useMediaQuery } from "./use-media-query";
 import { useNow } from "./use-now";
 
@@ -39,6 +40,7 @@ function Question({ asked, open, actions }: { asked: Asked; open: boolean; actio
 
   // It was closed while it was being done, or a form made what it shows.
   const [byItself] = useState(shown !== null || problem !== null);
+  useLeaveWarning(open && shown !== null && !shown.open && !asked.taken);
 
   // Other buttons stand where the pressed one was.
   const part = useRef<HTMLFormElement>(null);

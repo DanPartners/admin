@@ -27,10 +27,10 @@ export function dropSecondPress(first: number) {
   dropNextPress((press, byMouse) => isSecondPress(press, first, byMouse));
 }
 
-/** Other buttons stand where the pressed one was, once the cloud has answered. A hasty press on them is dropped. */
-export function dropHastyPress() {
+/** Other buttons stand where the pressed one was. A hasty press on them is dropped: one that comes sooner than this many ms. */
+export function dropHastyPress(ms: number = FINGER_MS) {
   const since = performance.now();
-  dropNextPress((press) => isHasty(press, since));
+  dropNextPress((press) => press.timeStamp - since < ms);
 }
 
 /** Drops the next press if it is a stray one, before anything hears of it. The focus stays where it is. */

@@ -3,10 +3,11 @@ import type { WaitingAnswers, WaitingEntry } from "./api";
 import {
   askedWords,
   cameOn,
+  formAfterWords,
   inviteEnds,
-  lostAnswerAt,
   nameOf,
   newest,
+  noWords,
   onPeopleTab,
   parsePeopleView,
   peopleOf,
@@ -108,13 +109,19 @@ describe("what somebody wrote", () => {
     expect(wouldLike(entry)).toEqual(["Order at the table"]);
   });
 
-  it("says when they wrote once more than the cloud keeps", () => {
+  it("is not taken for the newest when they sent the form once more", () => {
     const three = [said(9), said(10), said(11)];
-    expect(lostAnswerAt(person({ invitedAt: daysAgo(8), askedAgainAt: daysAgo(2), answers: three }))).toBe(daysAgo(2));
-    expect(lostAnswerAt(person({ invitedAt: daysAgo(8), askedAgainAt: daysAgo(2), answers: [said(2), ...three.slice(1)] }))).toBeNull();
-    // Fewer than three: they sent it again with nothing but their email.
-    expect(lostAnswerAt(person({ invitedAt: daysAgo(8), askedAgainAt: daysAgo(2), answers: [said(9)] }))).toBeNull();
-    expect(lostAnswerAt(person())).toBeNull();
+    expect(formAfterWords(person({ lastSentAt: daysAgo(2), answers: three }))).toEqual({ at: daysAgo(2), isFull: true });
+    expect(formAfterWords(person({ lastSentAt: daysAgo(2), answers: [said(9)] }))).toEqual({ at: daysAgo(2), isFull: false });
+    expect(formAfterWords(person({ lastSentAt: daysAgo(2), answers: [said(2), ...three.slice(1)] }))).toBeNull();
+    expect(formAfterWords(person())).toBeNull();
+  });
+
+  it("says why there is nothing of it", () => {
+    expect(noWords(person())).toBe("They left only an email.");
+    expect(noWords(person({ lastSentAt: null, invitedAt: daysAgo(3) }))).toBe("They have not sent the form.");
+    // From before the form's time was kept.
+    expect(noWords(person({ lastSentAt: null, invitedAt: daysAgo(1) }))).toBe("Nothing from them is kept.");
   });
 });
 

@@ -24,14 +24,17 @@ export const AGAIN_MS = 20_000;
 /** These could be anybody's fault. */
 const SILENT = new Set(["unreachable", "no_answer", "bad_answer", "internal"]);
 
-/** What an answer to the question who is signed in says. Null: it needs one look more, at the app's own site. */
+/**
+ * What an answer to the question who is signed in says. Null: it needs one look
+ * more, at the app's own site. On a weak connection an answer can also take too
+ * long or break off, and that is not the cloud's fault.
+ */
 export function stateOf(code: string | null): ConnectionState | null {
   switch (code) {
     case "unreachable":
-      return null;
     case "no_answer":
     case "bad_answer":
-      return "cloud";
+      return null;
     case "internal":
       return "database";
     default:

@@ -27,6 +27,11 @@ export function missingDemos(demos: Pick<DemoShop, "addressName">[]): typeof BUI
   return BUILT_IN_DEMOS.filter((demo) => !demos.some((shop) => shop.addressName === demo.addressName));
 }
 
+/** The shop that has the address name of a built-in demo: the cloud cannot make that demo while it has. */
+export function shopInItsPlace(demo: { addressName: string }, shops: Pick<Shop, "name" | "addressName" | "status">[]): string | null {
+  return shops.find((shop) => shop.addressName === demo.addressName && shop.status !== "demo")?.name ?? null;
+}
+
 /** The three lists of shops, a tab each. */
 export type ShopKind = "real" | "test" | "demo";
 
@@ -64,13 +69,14 @@ export type CardsState = {
   state: "on" | "unfinished" | "none";
   /** Said wherever the cards are: "Stripe ready", "Deal not accepted". */
   text: string;
-  missing: "stripe" | "deal" | "square" | "square_connection" | null;
+  missing: "stripe" | "stripe_connection" | "deal" | "square" | "square_connection" | null;
 };
 
 /**
  * The cloud's own rule (its src/payments.rs and src/square.rs): through Stripe
  * once the account is ready and a deal has been accepted, or on the shop's own
- * Square account once `squareReady`. Newer terms do not switch cards off.
+ * Square account once `squareReady`. Newer terms do not switch cards off. One
+ * with a deal and no account had it reset by Dan, or has left Square.
  */
 export function cardsOf(cards: Shop["cards"]): CardsState {
   if (cards.till === "square") {
@@ -78,7 +84,7 @@ export function cardsOf(cards: Shop["cards"]): CardsState {
     if (!cards.squareConnected) return { state: "unfinished", text: "Square not connected", missing: "square_connection" };
     return cards.acceptedDeal ? { state: "unfinished", text: "Square not finished", missing: "square" } : { state: "unfinished", text: "Deal not accepted", missing: "deal" };
   }
-  if (!cards.stripeConnected) return { state: "none", text: "None", missing: null };
+  if (!cards.stripeConnected) return cards.acceptedDeal ? { state: "unfinished", text: "Stripe not connected", missing: "stripe_connection" } : { state: "none", text: "None", missing: null };
   if (!cards.stripeReady) return { state: "unfinished", text: "Stripe not finished", missing: "stripe" };
   if (!cards.acceptedDeal) return { state: "unfinished", text: "Deal not accepted", missing: "deal" };
   return { state: "on", text: "Stripe ready", missing: null };

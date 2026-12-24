@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Action, Done } from "@/lib/action";
 import {
+  AdminError,
   approveDomain,
   clearRemovedDomain,
   closeShop,
@@ -34,11 +35,12 @@ import {
 } from "@/lib/api";
 import { STEP_MS } from "@/lib/back-step";
 import { domainFoundWords, emailDeliveryWords, listed, refuseReason, removeConfirmed } from "@/lib/format";
+import { neverConnected, staysFor, type DomainItem } from "@/lib/inbox";
 import { readLeftToDo, saveLeftToDo } from "@/lib/left-to-do";
 import { INVITE_DAYS } from "@/lib/person";
 import { SHOPS } from "@/lib/questions";
-import { inviteKey, resetKey, sentLinks } from "@/lib/sent-links";
-import { endSession } from "@/lib/session";
+import { inviteKey, resetKey, RESET_HOURS, sentLinks } from "@/lib/sent-links";
+import { endSession, isSignedInWith } from "@/lib/session";
 import { bare, BUILT_IN_DEMOS, shopPath } from "@/lib/shop";
 import { useAnswer } from "./use-answer";
 
@@ -49,11 +51,16 @@ import { useAnswer } from "./use-answer";
  * and names what it is about; what stops or removes something is `danger`.
  */
 
-/** A one-time link that the cloud emails. Once it has, a line is enough: the link can be copied where the person or the shop is open (sent-link.tsx). */
-export function linkMade(made: LinkResult, key: string, title: string, note: string): Done {
+/**
+ * A one-time link that the cloud emails. Once it has, a line is enough: the link
+ * can be copied where the person or the shop is open (sent-link.tsx), for as
+ * many `hours` as it works. `token` is the sign-in it was made with: a link is
+ * not kept for whoever signs in after that one has ended.
+ */
+export function linkMade(token: string, made: LinkResult, { key, hours, title, note }: { key: string; hours: number; title: string; note: string }): Done {
   const delivery = emailDeliveryWords(made.emailDelivery);
   if (delivery.code === "sent") {
-    sentLinks.keep(key, made.link);
+    if (isSignedInWith(token)) sentLinks.keep(key, made.link, hours);
     return { say: `Emailed to ${made.email}.` };
   }
   // The one from before has stopped working.
@@ -67,7 +74,7 @@ const INVITE_NOTE = `It works once, for ${INVITE_DAYS} days, and is not shown ag
 
 async function makeInvite(token: string, email: string): Promise<Done> {
   const made = await invite(token, email);
-  return linkMade(made, inviteKey(made.email), `Invite for ${made.email}`, INVITE_NOTE);
+  return linkMade(token, made, { key: inviteKey(made.email), hours: INVITE_DAYS * 24, title: `Invite for ${made.email}`, note: INVITE_NOTE });
 }
 
 /** Over the limit of emails to one address the cloud makes no link, so nothing has stopped working (`rate_limited`). */
@@ -91,7 +98,7 @@ export function inviteSomeone(email = ""): Action {
   return {
     id: "invite-new",
     title: "Invite someone",
-    body: <p>Makes a link for them to make their shop with, whether or not they are on the list. It works once, for {INVITE_DAYS} days. The cloud emails it to them, or you get it here to send yourself.</p>,
+    body: <p>Makes a link for them to make their shop with, whether or not they are on the list. It works once, for {INVITE_DAYS} days. An earlier link that they have not used stops working. The cloud emails it to them, or you get it here to send yourself.</p>,
     confirm: "Make the invite",
     field: {
       label: "Their email",
@@ -158,7 +165,9 @@ export function openAsOwner(shop: Pick<Shop, "id" | "name">): Action {
     body: (
       <>
         <p>You can then change what its owner can, for 30 minutes. A band at the top of the dashboard says that it is Dan support.</p>
-        <p>Only its owner can accept terms or a deal, connect Stripe, change the password, or cancel an order paid by card.</p>
+        <p>
+          Only its owner can accept terms or a deal, choose or connect Stripe or Square, import a menu or publish a draft of one, use the assistant, change the password or the AI key, or cancel an order paid by card.
+        </p>
         <p>The visit is in the activity log here, and what you change is in the shop&apos;s own Activity as Dan support, with your email.</p>
       </>
     ),
@@ -186,8 +195,9 @@ export function resetLinkFor(shop: Pick<Shop, "id" | "name" | "ownerEmail">): Ac
     body: (
       <>
         <p>
-          Makes a link for <strong>{shop.ownerEmail}</strong> to choose a new password. It works once, for 24 hours. {again ? "The link you made before stops working." : "Any reset link from before stops working."}
+          Makes a link for <strong>{shop.ownerEmail}</strong> to choose a new password. It works once, for {RESET_HOURS} hours. {again ? "The link you made before stops working." : "Any reset link from before stops working."}
         </p>
+        <p>Once it is used, every other device of the shop is signed out, the one at the counter too, and so is any AI app the owner connected.</p>
         <p>
           <strong>Whoever has the link can take over the shop.</strong> Ask the caller which email they sign in with, and do not read it out to them.
         </p>
@@ -197,7 +207,8 @@ export function resetLinkFor(shop: Pick<Shop, "id" | "name" | "ownerEmail">): Ac
     confirm: again ? "Send again" : "Make the link",
     run: async (token) => {
       const made = await resetLink(token, shop.id);
-      return linkMade(made, resetKey(shop.id), `Reset link for ${shop.name}`, `For ${made.email}. It works once, for 24 hours, and is not shown again.`);
+      const note = `For ${made.email}. It works once, for ${RESET_HOURS} hours, and is not shown again.`;
+      return linkMade(token, made, { key: resetKey(shop.id), hours: RESET_HOURS, title: `Reset link for ${shop.name}`, note });
     },
     refused: (code) => (code === "rate_limited" ? (again ? LAST_WORKS : "No new link was made.") : null),
   };
@@ -227,7 +238,12 @@ export function restoreShop(shop: Pick<Shop, "id" | "name">): Action {
   return {
     id: "reopen-shop",
     title: `Restore ${shop.name}?`,
-    body: <p>Its address and its owner&apos;s sign-in work again at once. To take orders, its owner then signs in and presses Open the shop.</p>,
+    body: (
+      <>
+        <p>Its address and its owner&apos;s sign-in work again at once.</p>
+        <p>To take orders, its owner then signs in and presses Open the shop. If the dashboard says Not open yet, it also says what is missing first.</p>
+      </>
+    ),
     confirm: "Restore shop",
     run: async (token) => {
       await reopenShop(token, shop.id);
@@ -236,15 +252,17 @@ export function restoreShop(shop: Pick<Shop, "id" | "name">): Action {
   };
 }
 
-/** The addresses that are part of Dan Pro. A demo keeps its own on any plan. */
+/** The addresses that work on Dan Pro only. A demo keeps all of its own on any plan. */
 function proAddresses(shop: Pick<OneShop, "status" | "domains" | "subdomain" | "subdomainAddress">): string[] {
-  return [...(shop.subdomain && shop.status !== "demo" ? [bare(shop.subdomainAddress)] : []), ...shop.domains];
+  if (shop.status === "demo") return [];
+  return [...(shop.subdomain ? [bare(shop.subdomainAddress)] : []), ...shop.domains];
 }
 
 export function changePlan(shop: Pick<OneShop, "id" | "name" | "plan" | "status" | "domains" | "subdomain" | "subdomainAddress">): Action {
   const toBasic = shop.plan === "PRO";
   const plan = toBasic ? "Dan Basic" : "Dan Pro";
-  const addresses = proAddresses(shop);
+  // At a suspended shop none of them works on any plan.
+  const addresses = shop.status === "closed" ? [] : proAddresses(shop);
   return {
     id: "change-plan",
     title: `Move ${shop.name} to ${plan}?`,
@@ -279,9 +297,17 @@ export function changePlan(shop: Pick<OneShop, "id" | "name" | "plan" | "status"
   };
 }
 
-/** A real or a test shop, once Dan has typed its address name (DAN-160). What is left to do by hand is then kept over the list of shops. */
-export function removeForGood(shop: Pick<Shop, "id" | "name" | "addressName" | "test" | "domains" | "cards">): Action {
+/**
+ * A real or a test shop, once Dan has typed its address name (DAN-160). What is
+ * left to do by hand is then kept over the list of shops. `requests`: the own
+ * domains on their way in or out, which go from the Inbox with the shop.
+ */
+export function removeForGood(shop: Pick<Shop, "id" | "name" | "addressName" | "test" | "domains" | "cards">, requests: DomainRequest[]): Action {
   const address = shop.addressName ?? shop.id;
+  // One that its owner removed is still in Vercel, and one that is ready may be.
+  const own = (status: DomainRequest["status"]) => requests.filter((one) => one.shop === shop.id && one.status === status).map((one) => one.domain);
+  const there = [...new Set([...shop.domains, ...own("removed")])];
+  const maybe = own("ready").filter((domain) => !there.includes(domain));
   return {
     id: "remove-shop",
     title: `Remove ${shop.name} for good?`,
@@ -292,7 +318,8 @@ export function removeForGood(shop: Pick<Shop, "id" | "name" | "addressName" | "
         </p>
         <p>The terms its owner accepted stay on record.</p>
         {shop.cards.stripeConnected ? <p>Its Stripe account is not closed: that is done in Stripe.</p> : null}
-        {shop.domains.length > 0 ? <p>{listed(shop.domains)} {shop.domains.length === 1 ? "stays" : "stay"} in Vercel: take {shop.domains.length === 1 ? "it" : "them"} out there.</p> : null}
+        {there.length > 0 ? <p>Afterwards take {listed(there)} out of Vercel.</p> : null}
+        {maybe.length > 0 ? <p>If you have added {listed(maybe)} in Vercel already, take {maybe.length === 1 ? "it" : "them"} out there too.</p> : null}
       </>
     ),
     confirm: "Remove for good",
@@ -305,32 +332,45 @@ export function removeForGood(shop: Pick<Shop, "id" | "name" | "addressName" | "
       testId: "remove-shop-typed",
     },
     run: async (token, typed) => {
-      await removeShop(token, shop.id, typed);
+      try {
+        await removeShop(token, shop.id, typed);
+      } catch (error) {
+        // It was removed at an earlier yes whose answer never came: only now is it known, so what is left to do is kept now.
+        if (!(error instanceof AdminError && error.code === "not_found")) throw error;
+      }
       sentLinks.drop(resetKey(shop.id));
-      if (shop.cards.stripeConnected || shop.domains.length > 0) {
-        saveLeftToDo([...readLeftToDo(), { shop: shop.name, at: new Date().toISOString(), stripe: shop.cards.stripeConnected, domains: shop.domains }]);
+      if (shop.cards.stripeConnected || there.length + maybe.length > 0) {
+        saveLeftToDo([...readLeftToDo(), { shop: shop.name, at: new Date().toISOString(), stripe: shop.cards.stripeConnected, domains: there, maybe }]);
       }
       return { say: `${shop.name} is removed for good.`, go: shop.test ? "/shops?show=test" : "/shops" };
     },
   };
 }
 
-export function resetStripeOf(shop: Pick<Shop, "id" | "name">): Action {
+export function resetStripeOf(shop: Pick<Shop, "id" | "name" | "cards">): Action {
+  const inUse = shop.cards.till !== "square";
   return {
     id: "reset-stripe",
     title: `Reset Stripe for ${shop.name}?`,
     body: (
       <>
-        <p>Dan forgets this shop&apos;s Stripe account. Customers cannot pay by card there until its owner connects again, from the start, under Settings, Integrations.</p>
-        <p>Nothing is deleted at Stripe, and the terms and the deal the owner accepted stay accepted.</p>
+        <p>
+          Dan forgets this shop&apos;s Stripe account.
+          {inUse
+            ? " Customers cannot pay by card there until its owner connects again, from the start, under Settings, Integrations."
+            : " Its cards go through Square, so this stops no card payment."}
+        </p>
+        <p>
+          Nothing is deleted at Stripe, and the terms and the deal the owner accepted stay accepted. If an order paid through Stripe is cancelled after this, Dan cannot refund it: the shop refunds it in Stripe.
+        </p>
       </>
     ),
     confirm: "Reset Stripe",
     danger: true,
-    stopsShop: true,
+    stopsShop: inUse,
     run: async (token) => {
       await resetStripe(token, shop.id);
-      return { say: `Stripe is reset for ${shop.name}. Its owner connects again under Settings, Integrations.` };
+      return { say: `Stripe is reset for ${shop.name}.${inUse ? " Its owner connects again under Settings, Integrations." : ""}` };
     },
   };
 }
@@ -351,7 +391,7 @@ export function resetSquareOf(shop: Pick<Shop, "id" | "name" | "cards">): Action
     stopsShop: inUse,
     run: async (token) => {
       await resetSquare(token, shop.id);
-      return { say: `Square is reset for ${shop.name}. Its owner connects again under Settings, Integrations.` };
+      return { say: `Square is reset for ${shop.name}. Its owner ${inUse ? "connects" : "can connect"} again under Settings, Integrations.` };
     },
   };
 }
@@ -360,7 +400,7 @@ export function resetUberOf(shop: Pick<Shop, "id" | "name">): Action {
   return {
     id: "reset-uber",
     title: `Reset Uber Direct for ${shop.name}?`,
-    body: <p>Dan forgets this shop&apos;s Uber Direct keys and switches courier delivery off, so customers are no longer offered it. Its owner enters the keys again under Settings, Integrations.</p>,
+    body: <p>Dan forgets this shop&apos;s Uber Direct keys and switches courier delivery off, so customers are no longer offered it. It cannot be put back for now: the dashboard has no place for the keys.</p>,
     confirm: "Reset Uber Direct",
     danger: true,
     stopsShop: true,
@@ -407,7 +447,9 @@ export function switchOwnAddress(demo: Pick<DemoShop, "id" | "name" | "subdomain
     body: off ? (
       <p>It stops working at once. The demo&apos;s order.dan.partners address goes on working. If {host} was its main address, its links and QR codes go back to order.dan.partners.</p>
     ) : (
-      <p>Anyone can then order from {demo.name} at {host} as well. Its links and QR codes keep its main address.</p>
+      <p>
+        Anyone can then order from {demo.name} at {host} as well, once that address leads to the ordering site in Cloudflare and in Vercel. Its links and QR codes keep its main address.
+      </p>
     ),
     confirm: off ? "Switch it off" : "Switch it on",
     danger: off,
@@ -458,7 +500,7 @@ export function connectDomain(request: Pick<DomainRequest, "shop" | "shopName" |
           </p>
         ) : null}
         <p>
-          {request.shopName} then takes orders at {request.domain} at once, and its owner can make it the main address. It has to be in Vercel first:
+          Customers then find {request.shopName} at {request.domain} at once, and its owner can make it the main address. It has to be in Vercel first:
         </p>
         <VercelSteps />
       </>
@@ -466,7 +508,7 @@ export function connectDomain(request: Pick<DomainRequest, "shop" | "shopName" |
     confirm: "Connect it",
     run: async (token) => {
       await approveDomain(token, request.shop, request.domain);
-      return { say: `${request.domain} is connected. ${request.shopName} takes orders there.` };
+      return { say: `${request.domain} is connected.` };
     },
   };
 }
@@ -486,6 +528,7 @@ export function refuseTheDomain(request: Pick<DomainRequest, "shop" | "domain">)
       maxLength: 300,
       placeholder: "This domain belongs to another business.",
       check: (typed) => (refuseReason(typed) ? null : "Give a reason the owner can read."),
+      keep: `refuse ${request.shop} ${request.domain}`,
       testId: "refuse-reason",
     },
     run: async (token, typed) => {
@@ -495,19 +538,27 @@ export function refuseTheDomain(request: Pick<DomainRequest, "shop" | "domain">)
   };
 }
 
-/** `addedAgain`: its owner has it back on the list too, so it has to stay in Vercel. */
-export function doneInVercel(request: Pick<DomainRequest, "shop" | "shopName" | "domain">, addedAgain = false): Action {
+/** A removed one leaves the list. It may have to stay in Vercel. */
+export function doneInVercel(item: DomainItem): Action {
+  const { request } = item;
+  const why = staysFor(item);
   return {
     id: "clear-domain",
-    title: addedAgain ? `Clear the removed ${request.domain}?` : `Is ${request.domain} out of Vercel?`,
-    body: addedAgain ? (
-      <p>{request.shopName}&apos;s owner has added it again, so leave it in Vercel. Only the one that was removed leaves this list.</p>
+    title: why ? `Clear the removed ${request.domain}?` : `Is ${request.domain} out of Vercel?`,
+    body: why ? (
+      <p>
+        {why}, so leave it in Vercel. Only the one that {request.shopName} removed leaves this list.
+      </p>
+    ) : neverConnected(request) ? (
+      <p>
+        {request.shopName}&apos;s owner removed it before it was connected. If you had added it to the ordering site&apos;s project in Vercel (Settings, Domains), take it out there first. It then leaves this list.
+      </p>
     ) : (
       <p>
         {request.shopName}&apos;s owner removed it, and it stopped working in Dan at once. Take it out of the ordering site&apos;s project in Vercel (Settings, Domains) first. It then leaves this list.
       </p>
     ),
-    confirm: addedAgain ? "Clear it" : "It is out of Vercel",
+    confirm: why ? "Clear it" : "It is out of Vercel",
     run: async (token) => {
       await clearRemovedDomain(token, request.shop, request.domain);
       return { say: `${request.domain} is done.` };
@@ -517,8 +568,8 @@ export function doneInVercel(request: Pick<DomainRequest, "shop" | "shopName" | 
 
 /* ---- Terms, AI keys, and Dan's own sign-in ---- */
 
-/** `done` closes the form that the text was written in. */
-export function publishTheTerms({ version, text }: { version: string; text: string }, done: () => void): Action {
+/** `who`: whose dashboard then waits for a yes, as `askedWords` says it. `done` closes the form that the text was written in. */
+export function publishTheTerms({ version, text }: { version: string; text: string }, who: string | null, done: () => void): Action {
   return {
     id: "publish-terms",
     title: `Publish terms ${version}?`,
@@ -526,7 +577,7 @@ export function publishTheTerms({ version, text }: { version: string; text: stri
       <>
         <p>Anyone who joins from now on accepts them as they join.</p>
         <p>
-          <strong>Every shop&apos;s owner has to accept them too</strong>, the next time they open the dashboard, and sees nothing else there until they do. Orders and card payments go on meanwhile.
+          <strong>{who ?? "The owner of every shop"} cannot carry on in the dashboard until they accept them.</strong> It asks the next time they open it, and shows nothing else until then. Orders and card payments go on meanwhile.
         </p>
         <p>A version published by mistake can be withdrawn.</p>
       </>
@@ -604,7 +655,7 @@ export function updateApp(): Action {
     body: <p>A new version is ready. The page loads again, so save what you are typing first.</p>,
     confirm: "Update",
     run: async () => {
-      // On a phone, closing the question takes a step back in the browser's history first.
+      // Closing the question takes a step back in the browser's history first.
       window.setTimeout(() => window.location.reload(), STEP_MS);
       return {};
     },
@@ -619,9 +670,12 @@ export function signOutEverywhereOf(email: string): Action {
     body: (
       <>
         <p>
-          Every admin sign-in of <strong>{email}</strong> ends: in this browser, in other browsers and on other devices. Use it when a laptop or a phone is lost.
+          Every admin sign-in of <strong>{email}</strong> ends: in this browser, in other browsers and on other devices. You then sign in here again with Google.
         </p>
-        <p>You then sign in here again with Google.</p>
+        <p>
+          <strong>When a laptop or a phone is lost, first take it out of your Google account</strong> (myaccount.google.com, Security, Your devices): while it is signed in there, it can sign in here again.
+        </p>
+        <p>AI keys go on working. Revoke those that were on it, on the AI keys page.</p>
       </>
     ),
     confirm: "Sign out everywhere",

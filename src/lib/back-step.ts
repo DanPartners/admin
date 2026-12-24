@@ -1,7 +1,8 @@
 /**
- * On a phone, Back closes what lies over the page first, and leaves the page
- * second. While something covers the page, the browser's history holds one more
- * step for the same address. Closing it another way takes that step back.
+ * Back closes what lies over the page first, and leaves the page second: a
+ * question or a form at every width, and everything on a phone. While it covers
+ * the page, the browser's history holds one more step for the same address.
+ * Closing it another way takes that step back.
  * Filters chosen in what covers the page go into that step: one visit to the
  * filters is one step, whichever way they are closed.
  */
@@ -28,6 +29,8 @@ export type BackStep = {
    * then undoes a whole search, not one letter of it.
    */
   show: (path: string, sameStep?: boolean) => void;
+  /** Runs this once the extra step has been taken back, or at once when there is none: for a page that comes in the place of this one. */
+  after: (run: () => void) => void;
 };
 
 /** Longer than a browser takes for a step back. */
@@ -47,12 +50,17 @@ export function createBackStep(
   let ownMove = false;
   let waiting = false;
   /** What the page asked for while the browser was taking that step back. */
-  let late: { path: string; sameStep: boolean }[] = [];
+  let late: (() => void)[] = [];
 
-  function showLate() {
+  function runLate() {
     const asked = late;
     late = [];
-    for (const { path, sameStep } of asked) history.show(path, sameStep);
+    for (const run of asked) run();
+  }
+
+  function wait(run: () => void) {
+    if (late.length === 0) soon(runLate);
+    late.push(run);
   }
 
   // One thing can open as another closes. Only what is left of that counts.
@@ -69,7 +77,7 @@ export function createBackStep(
         const same = heldAt === history.href();
         heldAt = null;
         shown = null;
-        if (!same) return;
+        if (!same) return runLate();
         ownMove = true;
         history.back();
       }
@@ -89,7 +97,7 @@ export function createBackStep(
     moved() {
       if (ownMove) {
         ownMove = false;
-        showLate();
+        runLate();
         return;
       }
       if (heldAt === null) return;
@@ -107,21 +115,24 @@ export function createBackStep(
       return held;
     },
     show(path, sameStep = false) {
-      if (ownMove) {
-        // Now it would go into the step that the browser is about to leave.
-        if (late.length === 0) soon(showLate);
-        late.push({ path, sameStep });
-        return;
-      }
+      // Now it would go into the step that the browser is about to leave.
+      if (ownMove) return wait(() => history.show(path, sameStep));
       if (heldAt !== null) shown = path;
       history.show(path, heldAt !== null || sameStep);
+    },
+    after(run) {
+      if (heldAt === null && !ownMove) run();
+      else wait(run);
     },
   };
 }
 
+/** Marks the extra step in the browser's history. */
+const MARK = "danLayer";
+
 /** The one for this browser tab. The frame passes it the browser's moves. */
 export const backStep = createBackStep({
-  push: () => window.history.pushState(null, ""),
+  push: () => window.history.pushState({ [MARK]: true }, ""),
   back: () => window.history.back(),
   href: () => window.location.href,
   // Nothing is asked of the web server, so a list starts loading at once.
@@ -130,3 +141,12 @@ export const backStep = createBackStep({
     else window.history.pushState(null, "", path);
   },
 });
+
+let hasLooked = false;
+
+/** The page was loaded again while something covered it. That is gone now, and its step goes too, or Back would do nothing once. */
+export function dropOldStep() {
+  if (hasLooked) return;
+  hasLooked = true;
+  if (window.history.state?.[MARK]) window.history.back();
+}

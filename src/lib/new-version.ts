@@ -11,6 +11,8 @@ import { useSyncExternalStore } from "react";
 const AWAY_MS = 60_000;
 /** Left open and in front, it asks this often. */
 const EVERY_MS = 30 * 60_000;
+/** Only the first answer says which build is open, so until that has come it asks this often. */
+const FIRST_MS = 5_000;
 
 /** The build that /api/version names, or null when something else answered, such as the sign-in page of a hotel's wifi. */
 function buildIn(answer: unknown): string | null {
@@ -31,6 +33,8 @@ export function createVersionMemory() {
       behind = build !== opened;
       for (const changed of listeners) changed();
     },
+    /** Which build is open is known. */
+    knows: () => opened !== null,
     isBehind: () => behind,
     subscribe(changed: () => void) {
       listeners.add(changed);
@@ -51,14 +55,18 @@ export function useNewVersion(): boolean {
 /** Asks which build is live: now, on coming back, and now and then. */
 export function watchVersion(): () => void {
   let askedAt = 0;
+  let soon: number | undefined;
+  let isOver = false;
 
   async function ask() {
     askedAt = Date.now();
+    window.clearTimeout(soon);
     try {
       const response = await fetch("/api/version", { cache: "no-store" });
       memory.hear(await response.json());
     } catch {
       // No connection for a moment. The next time will do.
+      if (!memory.knows() && !isOver) soon = window.setTimeout(() => void ask(), FIRST_MS);
     }
   }
 
@@ -70,6 +78,8 @@ export function watchVersion(): () => void {
   document.addEventListener("visibilitychange", askInFront);
   const timer = window.setInterval(askInFront, EVERY_MS);
   return () => {
+    isOver = true;
+    window.clearTimeout(soon);
     document.removeEventListener("visibilitychange", askInFront);
     window.clearInterval(timer);
   };

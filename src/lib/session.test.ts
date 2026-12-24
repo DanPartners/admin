@@ -54,9 +54,35 @@ describe("why nobody is signed in", () => {
     saveSession(SESSION);
     expect([whyOut(), store.size]).toEqual([null, 1]);
     endSession("ended");
-    expect([whyOut(), store.size]).toEqual(["ended", 0]);
+    expect([whyOut(), store.get("dan.admin.session")]).toEqual(["ended", "ended"]);
     saveSession(SESSION);
     expect(whyOut()).toBeNull();
+    endSession("chosen");
+    expect([whyOut(), store.size]).toEqual(["chosen", 0]);
+  });
+
+  it("is still known after a reload, unless Dan has signed out", async () => {
+    for (const word of ["ended", "here_only"] as const) {
+      const first = await browser();
+      first.saveSession(SESSION);
+      if (word === "ended") first.endSession("ended");
+      else {
+        first.endSession("chosen");
+        first.signedOutHereOnly();
+      }
+      const again = await browser(Object.fromEntries(first.store));
+      expect(again.whyOut()).toBe(word);
+      again.saveSession(SESSION);
+      expect(again.whyOut()).toBeNull();
+    }
+  });
+
+  it("knows whether a sign-in is still the one that is there", async () => {
+    const { saveSession, endSession, isSignedInWith } = await browser();
+    saveSession(SESSION);
+    expect([isSignedInWith("dadm_x"), isSignedInWith("dadm_old")]).toEqual([true, false]);
+    endSession("chosen");
+    expect(isSignedInWith("dadm_x")).toBe(false);
   });
 
   it("says that the cloud did not hear a sign-out, but not once somebody has signed in again", async () => {
@@ -93,7 +119,7 @@ describe("why nobody is signed in", () => {
     endSession("ended", "dadm_old");
     expect([store.size, whyOut()]).toEqual([1, null]);
     endSession("ended", "dadm_new");
-    expect([store.size, whyOut()]).toEqual([0, "ended"]);
+    expect([store.get("dan.admin.session"), whyOut()]).toEqual(["ended", "ended"]);
   });
 });
 

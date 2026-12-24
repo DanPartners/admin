@@ -29,8 +29,9 @@
  * A width is where the words stop fitting (measured, 24 Dec 2026), never a
  * device, and it is in em or rem, so larger text in someone's browser counts.
  *
- * What lies over what: menu 2, page head 5, bar 20, results 30, the skip link
- * 50, and dialogs in the browser's own top layer.
+ * What lies over what: menu 2, page head 5, bar 20, results 30, the line of a
+ * page on its way 45, the skip link 50, and dialogs in the browser's own top
+ * layer.
  */
 .shell {
   --menu: 0px;
@@ -59,6 +60,28 @@
   max-width: 80rem;
   margin-inline: auto;
   padding: 0 var(--right) var(--foot) var(--left);
+}
+
+/* The next page is on its way. How far it is nobody knows, so the line only slows down. */
+.opening {
+  position: fixed;
+  inset: env(safe-area-inset-top) 0 auto;
+  z-index: 45;
+  height: 3px;
+  background: var(--color-seal);
+  transform-origin: left;
+  animation: opening 10s cubic-bezier(0, 0.8, 0.2, 1) both;
+  pointer-events: none;
+}
+
+@keyframes opening {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(0.94);
+  }
 }
 
 .menu,
@@ -175,6 +198,11 @@
     scroll-padding-top: 6.25rem;
   }
 
+  /* And clear of what was just said, which stands over the bar (`.toast-region`). */
+  html:has(.toast-region > .toast) {
+    scroll-padding-bottom: calc(10.5rem + env(safe-area-inset-bottom));
+  }
+
   /* No menu there, so the page itself keeps clear of the notch. */
   .page {
     --left: max(var(--gut), env(safe-area-inset-left));
@@ -182,6 +210,15 @@
 }
 
 @media (width >= 40em) {
+  /* The head of a table stays in view over its rows. */
+  html:has(.list-table) {
+    scroll-padding-top: 3.5rem;
+  }
+
+  html:has(.toast-region > .toast) {
+    scroll-padding-bottom: 6.5rem;
+  }
+
   .shell {
     --icons: calc(4rem + max(0px, env(safe-area-inset-left) - 10px));
     --menu: var(--icons);
@@ -691,6 +728,37 @@
 @media (height < 30em) {
   .head {
     position: static;
+  }
+
+  html:has(.toast-region > .toast) {
+    scroll-padding-bottom: 7.5rem;
+  }
+}
+
+/* No table is there, and nothing else stays in view over the page. */
+@media (height < 30em) and (width < 40em) {
+  html,
+  html:has(.head.is-record) {
+    scroll-padding-top: 8px;
+  }
+}
+
+/* Text so large that a name breaks beside its buttons: it has a line of its own, and of what was opened the way back comes first. */
+@container main (width < 17rem) {
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .head h1 {
+    flex: 1 0 100%;
+  }
+
+  .head.is-record h1 {
+    order: 1;
+  }
+
+  .head.is-record > .round:first-child {
+    margin-right: auto;
   }
 }
 

@@ -13,6 +13,7 @@ import { Figure } from "./figure";
 import { FilterToolbar, type Filter } from "./filter-toolbar";
 import { LoadError } from "./load-error";
 import { ReadAt } from "./read-at";
+import { RowLink } from "./row-link";
 import { StateWord } from "./state-word";
 import { Button } from "./ui";
 import type { ListPlace } from "./use-list-place";
@@ -239,9 +240,9 @@ function columnsOf({ view, now, figure, onOpen }: { view: View; now: number; fig
       firstDir: "asc",
       render: ({ shop, because }) => (
         <>
-          <Link href={shopPath(shop)} className="row-name" onClick={() => onOpen(shop.id)}>
+          <RowLink href={shopPath(shop)} className="row-name" onClick={() => onOpen(shop.id)}>
             {shop.name}
-          </Link>
+          </RowLink>
           {because && because !== shop.addressName ? (
             <span className="row-more is-whole">{because}</span>
           ) : shop.addressName ? (

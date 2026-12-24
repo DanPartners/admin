@@ -2,9 +2,7 @@
 
 import { makeTestShop } from "@/lib/api";
 import { newTestShopInput } from "@/lib/format";
-import { notices } from "@/lib/notices";
-import { resetKey } from "@/lib/sent-links";
-import { useAdmin } from "./admin-context";
+import { resetKey, RESET_HOURS } from "@/lib/sent-links";
 import { linkMade } from "./asks";
 import { ShopFields } from "./new-demo";
 import { SideSheet } from "./side-sheet";
@@ -17,18 +15,11 @@ import { useNewShop } from "./use-new-shop";
  * until Dan has copied it.
  */
 export function NewTestShop() {
-  const { actions } = useAdmin();
   const form = useNewShop(newTestShopInput, async (token, input) => {
     const { shop, passwordLink } = await makeTestShop(token, input);
-    const note = `For ${passwordLink.email} to choose a password. It works once, for 24 hours, and is not shown again.`;
-    const { say, show } = linkMade(passwordLink, resetKey(shop.id), `${shop.name} is made`, note);
-    return {
-      shop,
-      tell() {
-        if (show) actions.show("new-test-shop-link", show);
-        else notices.say(`${shop.name} is made. ${say}`);
-      },
-    };
+    const note = `For ${passwordLink.email} to choose a password. It works once, for ${RESET_HOURS} hours, and is not shown again.`;
+    const { say, show } = linkMade(token, passwordLink, { key: resetKey(shop.id), hours: RESET_HOURS, title: `${shop.name} is made`, note });
+    return { shop, say: `${shop.name} is made. ${say}`, link: show };
   });
   return (
     <SideSheet {...form.sheet} title="New test shop" action="Make the test shop" doing="Making it…" testId="new-test-shop">

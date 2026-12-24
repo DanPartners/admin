@@ -89,7 +89,7 @@ function Reset({ what, testId, onClick }: { what: string; testId: string; onClic
 
 /** Only for a shop that has something to do with Square: null for the others. */
 function squareWords(cards: Shop["cards"]): string | null {
-  if (cards.till !== "square") return cards.squareConnected ? "Connected, but it is not its till: cards go through Stripe" : null;
+  if (cards.till !== "square") return cards.squareConnected ? "Connected, but it is not its till" : null;
   if (cards.squareReady) return "Connected and ready: cards go here, not to Stripe";
   if (!cards.squareConnected) return "Chosen as its till, but not connected";
   return cards.acceptedDeal ? "Connected, but no location is picked yet" : "Connected, but the deal is not accepted yet";

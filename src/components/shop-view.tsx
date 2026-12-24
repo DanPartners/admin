@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { FRESH_MS, type Answers, type Question } from "@/lib/answers";
-import { AdminError, type OneShop, type Shop, type ShopNow } from "@/lib/api";
+import { AdminError, type DomainRequest, type OneShop, type Shop, type ShopNow } from "@/lib/api";
 import { backStep } from "@/lib/back-step";
 import { canOrder, type CanOrder, type Part } from "@/lib/can-order";
 import { copyAndSay } from "@/lib/copy";
@@ -153,7 +153,7 @@ export function ShopView({ shopId }: { shopId: string }) {
         actions={
           <>
             {hasDoors ? <div className="head-wide">{doors("")}</div> : null}
-            {shop.data ? <MoreMenu label={`More for ${known.name}`} actions={moreFor(shop.data, actions, openSheet)} /> : <span className="round invisible" aria-hidden />}
+            {shop.data ? <MoreMenu label={`More for ${known.name}`} actions={moreFor(shop.data, domains.data ?? [], actions, openSheet)} /> : <span className="round invisible" aria-hidden />}
           </>
         }
       />
@@ -218,9 +218,9 @@ export function ShopView({ shopId }: { shopId: string }) {
           <div ref={work} tabIndex={-1} className="record-work">
             <Tabs label="About this shop" value={tab} options={TABS} onChoose={openTab} className="record-tabs" testId="shop-tabs" />
             {tab === "orders" ? (
-              <ShopOrders shopId={shopId} name={known.name} />
+              <ShopOrders shopId={shopId} isDemo={known.status === "demo"} />
             ) : tab === "sales" ? (
-              <ShopSales usage={usage} period={period} onPeriod={setPeriod} now={clock} />
+              <ShopSales usage={usage} period={period} onPeriod={setPeriod} now={clock} isDemo={known.status === "demo"} />
             ) : (
               <ShopHistory shopId={known.id} activity={activity} />
             )}
@@ -331,7 +331,7 @@ const mailTo = (email: string) => `mailto:${encodeURIComponent(email).replace("%
 type Ask = ReturnType<typeof useAdmin>["actions"];
 
 /** What is not needed on every call, with what stops the shop or takes it away last. */
-function moreFor(shop: OneShop, actions: Ask, openSheet: (open: "deal" | "menu") => void): MenuAction[] {
+function moreFor(shop: OneShop, requests: DomainRequest[], actions: Ask, openSheet: (open: "deal" | "menu") => void): MenuAction[] {
   const isDemo = shop.status === "demo";
   const isSuspended = shop.status === "closed";
   const plan: MenuAction = {
@@ -362,7 +362,7 @@ function moreFor(shop: OneShop, actions: Ask, openSheet: (open: "deal" | "menu")
     ...(isSuspended ? [] : [draft]),
     { label: "Copy the id", icon: Copy, onChoose: () => void copyAndSay(shop.id, "The id is copied."), testId: "copy-id" },
     ...(isSuspended ? [] : [{ label: "Suspend shop", icon: OctagonPause, onChoose: () => actions.ask(suspendShop(shop)), apart: true, danger: true, testId: "close-shop" }]),
-    { label: "Remove for good", icon: Trash2, onChoose: () => actions.ask(removeForGood(shop)), apart: isSuspended, danger: true, testId: "remove-shop" },
+    { label: "Remove for good", icon: Trash2, onChoose: () => actions.ask(removeForGood(shop, requests)), apart: isSuspended, danger: true, testId: "remove-shop" },
   ];
 }
 

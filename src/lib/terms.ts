@@ -1,5 +1,5 @@
 import type { Activity, Shop, Terms } from "./api";
-import { countsAsReal, listed, londonDay } from "./format";
+import { counted, countsAsReal, listed, londonDay } from "./format";
 
 /*
  * Dan's terms for shops (DAN-73): what a version can be called, whether a text
@@ -89,8 +89,11 @@ export function acceptanceOf<T extends Pick<Shop, "status" | "test" | "cards">>(
   return { real: real.length, accepted: real.length - others.length, others: others.sort((a, b) => Number(a.status === "closed") - Number(b.status === "closed")) };
 }
 
-/** Whose owners have to accept a new version: the test shops too, and never a demo. */
-export function askedToAccept(shops: Pick<Shop, "status" | "test">[]): { real: number; test: number } {
+/** Whose owners have to accept a new version, to begin a sentence with: the test shops too, and never a demo. Null when there is no shop. */
+export function askedWords(shops: Pick<Shop, "status" | "test">[]): string | null {
   const real = shops.filter(countsAsReal).length;
-  return { real, test: shops.filter(({ status }) => status !== "demo").length - real };
+  const test = shops.filter(({ status }) => status !== "demo").length - real;
+  if (real + test === 0) return null;
+  const all = [real > 0 ? counted(real, "real shop") : "", test > 0 ? counted(test, "test shop") : ""].filter(Boolean);
+  return `The ${real + test === 1 ? "owner" : "owners"} of ${listed(all)}`;
 }

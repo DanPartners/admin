@@ -293,6 +293,13 @@ html:has(.layer.is-side[open]):not(:has(.layer.is-sheet[open])) {
   flex: 1;
 }
 
+/* A window this low has no room for a field over them. */
+@media (height < 30em) {
+  .sheet-foot {
+    position: static;
+  }
+}
+
 .layer-me {
   display: flex;
   align-items: center;
@@ -528,6 +535,17 @@ button.find-row {
   margin: 8px;
 }
 
+/* There is no room beside each other on a phone, but there is under: a long name or email goes on there. */
+@media (width < 40em) {
+  .find-words > * {
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
 @media (width >= 40em) {
   .is-search .layer-panel {
     place-self: start center;
@@ -621,6 +639,23 @@ button.find-row {
 .side-foot.is-leaving {
   border-color: var(--color-warn);
   background: var(--color-warn-soft);
+}
+
+/* In a window this low the head and the buttons would leave no room for a field: all of the form moves. */
+@media (height < 24em) {
+  .is-side .layer-panel {
+    overflow: hidden auto;
+  }
+
+  .side {
+    flex: 1 0 100%;
+    max-width: 100%;
+  }
+
+  .side-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
 }
 
 /* Two short fields on a line, also with a scrollbar beside them. */
@@ -729,9 +764,7 @@ button.find-row {
 .toast p {
   flex: 1 1 auto;
   min-width: 0;
-  max-height: 5.5rem;
   padding: 12px 6px 12px 0;
-  overflow: hidden;
   overflow-wrap: anywhere;
 }
 

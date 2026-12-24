@@ -17,7 +17,7 @@ const FIRST = 20;
 const MOST = 100;
 
 /** A shop's latest orders, to find the one its owner is ringing about. Nothing in them says who the customer is. */
-export function ShopOrders({ shopId, name }: { shopId: string; name: string }) {
+export function ShopOrders({ shopId, isDemo }: { shopId: string; isDemo: boolean }) {
   const now = useNow();
   const [wantsMore, setWantsMore] = useState(false);
   const more = useAnswer(wantsMore ? moreOrdersOf(shopId) : null);
@@ -46,7 +46,7 @@ export function ShopOrders({ shopId, name }: { shopId: string; name: string }) {
           <Bones rows={6} />
         )
       ) : orders.length === 0 ? (
-        <p className="card-none">{name} has no orders yet.</p>
+        <p className="card-none">No orders to show.{isDemo ? " A demo's orders go after two hours." : ""}</p>
       ) : (
         <ul className="order-list" ref={list}>
           {orders.map((order) => (

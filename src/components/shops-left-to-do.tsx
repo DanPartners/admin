@@ -4,7 +4,7 @@ import { ListTodo } from "lucide-react";
 import { useRef, useState } from "react";
 import { shortDay } from "@/lib/format";
 import { leftWords, readLeftToDo, saveLeftToDo, type LeftToDo } from "@/lib/left-to-do";
-import { SHOPS } from "@/lib/questions";
+import { DOMAINS, SHOPS } from "@/lib/questions";
 import { Button } from "./ui";
 import { useAnswer } from "./use-answer";
 import { useFocusAfter } from "./use-focus-after";
@@ -15,10 +15,15 @@ import { useFocusAfter } from "./use-focus-after";
  */
 export function ShopsLeftToDo() {
   // A shop can be gone while this page is open: then the list is read again, and so is this.
-  const { readAt } = useAnswer(SHOPS);
+  const shops = useAnswer(SHOPS);
+  const { readAt } = shops;
   const [kept, setKept] = useState(() => ({ readAt, left: readLeftToDo() }));
   if (kept.readAt !== readAt) setKept({ readAt, left: readLeftToDo() });
-  if (kept.left.length === 0) return null;
+  const domains = useAnswer(kept.left.length > 0 ? DOMAINS : null);
+  // Not before it is known whether another shop has one of its domains now.
+  const isKnown = [shops, domains].every(({ data, problem }) => data !== undefined || problem !== null);
+  if (kept.left.length === 0 || !isKnown) return null;
+  const others = shops.data && domains.data ? { shops: shops.data, requests: domains.data } : null;
 
   function close(done: LeftToDo) {
     const left = readLeftToDo().filter((one) => one.shop !== done.shop || one.at !== done.at);
@@ -29,13 +34,13 @@ export function ShopsLeftToDo() {
   return (
     <ul className="stack" data-testid="left-to-do">
       {kept.left.map((left) => (
-        <Left key={`${left.shop} ${left.at}`} left={left} onDone={() => close(left)} />
+        <Left key={`${left.shop} ${left.at}`} left={left} lines={leftWords(left, others)} onDone={() => close(left)} />
       ))}
     </ul>
   );
 }
 
-function Left({ left, onDone }: { left: LeftToDo; onDone: () => void }) {
+function Left({ left, lines, onDone }: { left: LeftToDo; lines: string[]; onDone: () => void }) {
   const words = useRef<HTMLDivElement>(null);
   useFocusAfter(words, "li");
   return (
@@ -45,7 +50,7 @@ function Left({ left, onDone }: { left: LeftToDo; onDone: () => void }) {
         <h2>Left to do by hand for {left.shop}</h2>
         <p>You removed it for good on {shortDay(left.at)}.</p>
         <ul className="list-disc pl-5">
-          {leftWords(left).map((line) => (
+          {lines.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>

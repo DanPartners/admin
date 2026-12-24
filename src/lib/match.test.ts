@@ -38,6 +38,7 @@ describe("a shop", () => {
     expect(matchShop(SHOP, "kamfung")).toEqual({ rank: 2, because: "order.kamfung.example" });
     expect(matchShop(SHOP, "65f0a1b2")).toEqual({ rank: 2, because: "65f0a1b2" });
     expect(matchShop(SHOP, "cafe lotus.example")).toEqual({ rank: 2, because: "mei.lin@lotus.example" });
+    expect(matchShop(SHOP, "cafe kamfung")).toEqual({ rank: 2, because: "order.kamfung.example" });
     expect(matchShop(SHOP, "bakery")).toBeNull();
     expect(matchShop(SHOP, "")).toEqual({ rank: 0, because: null });
   });

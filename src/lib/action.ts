@@ -28,7 +28,7 @@ export type Done = {
   /** There is something left to do, so the line stays until it is closed. */
   stays?: boolean;
   show?: Shown;
-  /** The page to go to, if Dan is still where it was asked: what that page was about is gone. */
+  /** The page that takes the place of this one, if Dan is still where it was asked: what it was about is gone. */
   go?: string;
 };
 
@@ -45,6 +45,8 @@ export type Field = {
   start?: string;
   /** What is wrong with it, in words, or null. */
   check: (typed: string) => string | null;
+  /** Under this name what was typed is kept in this tab until it is sent: a press beside the question must not lose it. Never for what is typed to be sure. */
+  keep?: string;
   testId?: string;
 };
 
@@ -94,7 +96,8 @@ type Ways = {
   say: (text: string, more: { stays?: boolean }) => void;
   /** The address of the page that is open. */
   where: () => string;
-  go: (path: string) => void;
+  /** `inPlace`: Back does not lead to the page that is open now. */
+  go: (path: string, inPlace: boolean) => void;
 };
 
 export type Actions = ReturnType<typeof createActions>;
@@ -104,12 +107,16 @@ type Kept = Asked & {
   away: boolean;
   /** The page it was asked on. */
   from: string;
+  /** The page of what was made. It opens once what is shown has been closed. */
+  next: string | null;
 };
 
 export function createActions({ act, say, where, go }: Ways) {
   /** The first that is not away is on the screen. */
   let all: Kept[] = [];
   let last = 0;
+  /** What was typed and not sent, by `Field.keep`. */
+  const unsent = new Map<string, string>();
   const listeners = new Set<() => void>();
 
   const open = () => all.find((one) => !one.away) ?? null;
@@ -130,11 +137,16 @@ export function createActions({ act, say, where, go }: Ways) {
     set(found.away ? [...all.filter((one) => one !== found), next] : all.map((one) => (one === found ? next : one)));
   }
 
-  function add(testId: string, action: Action | null, shown: Shown | null) {
-    set([
-      ...all,
-      { id: ++last, testId, action, shown, typed: action?.field?.start ?? "", wrong: null, busy: false, problem: null, code: null, taken: false, leaves: false, away: false, from: where() },
-    ]);
+  function add(testId: string, action: Action | null, shown: Shown | null, next: string | null = null) {
+    const { keep = "", start = "" } = action?.field ?? {};
+    const typed = unsent.get(keep) ?? start;
+    set([...all, { id: ++last, testId, action, shown, typed, wrong: null, busy: false, problem: null, code: null, taken: false, leaves: false, away: false, from: where(), next }]);
+  }
+
+  /** It is over. What was made has a page, which opens now if Dan is still where he made it. */
+  function end({ id, from, next }: Kept) {
+    drop(id);
+    if (next && where() === from) go(next, false);
   }
 
   return {
@@ -146,15 +158,25 @@ export function createActions({ act, say, where, go }: Ways) {
       };
     },
 
-    /** Asks Dan before it does this. */
-    ask: (action: Action) => add(action.id, action, null),
+    /** Asks Dan before it does this. What he has said yes to and is still being done comes back instead, so that it is not done twice. */
+    ask(action: Action) {
+      const same = all.find((one) => one.busy && one.action?.id === action.id && one.action.title === action.title);
+      if (same) bring(same.id, {});
+      else add(action.id, action, null);
+    },
 
-    /** Shows something that a form has just made. */
-    show: (testId: string, shown: Shown) => add(testId, null, shown),
+    /**
+     * Shows something that a form has just made, and then opens the page `next`.
+     * Not the other way round: a page that cannot be fetched loads the whole app
+     * again, and what is shown only once would be gone.
+     */
+    show: (testId: string, shown: Shown, next: string | null = null) => add(testId, null, shown, next),
 
     type(typed: string) {
       const one = open();
-      if (one) change(one.id, { typed, wrong: null });
+      if (!one) return;
+      if (one.action?.field?.keep) unsent.set(one.action.field.keep, typed);
+      change(one.id, { typed, wrong: null });
     },
 
     /** Dan said yes. */
@@ -168,10 +190,11 @@ export function createActions({ act, say, where, go }: Ways) {
       change(id, { busy: true, problem: null, code: null, wrong: null });
       try {
         const done = await act((token) => action.run(token, typed));
+        unsent.delete(action.field?.keep ?? "");
         if (done.show) bring(id, { busy: false, shown: done.show });
         else drop(id);
         if (done.say) say(done.say, { stays: done.stays });
-        if (done.go && where() === from) go(done.go);
+        if (done.go && where() === from) go(done.go, true);
       } catch (error) {
         bring(id, { busy: false, ...problemOf(error) });
       }
@@ -191,13 +214,13 @@ export function createActions({ act, say, where, go }: Ways) {
       // Closing it once more while it asks means to stay.
       if (one.leaves) return change(one.id, { leaves: false });
       if (one.shown && !one.shown.open && !one.taken) return change(one.id, { leaves: true });
-      drop(one.id);
+      end(one);
     },
 
     /** Dan leaves what is shown, copied or not. */
     leave() {
       const one = open();
-      if (one) drop(one.id);
+      if (one) end(one);
     },
 
     /** Another page is open. A question that nobody has answered went with the old one; what is being done and what is shown stay. */

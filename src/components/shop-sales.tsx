@@ -19,11 +19,14 @@ export function ShopSales({
   period: chosen,
   onPeriod,
   now,
+  isDemo,
 }: {
   usage: Known<Usage> & { reload: () => void };
   period: PeriodKey;
   onPeriod: (period: PeriodKey) => void;
   now: number;
+  /** Its orders go after two hours, so there is no more to count. */
+  isDemo: boolean;
 }) {
   const period = periodOf(usage.data, chosen);
   const average = averagePence(period);
@@ -65,10 +68,14 @@ export function ShopSales({
               ))}
             </div>
           )}
-          <p className="card-note">
-            {usage.data.lastOrderAt ? `${counted(usage.data.ordersEver, "order")} ever, the last ${ago(usage.data.lastOrderAt, now)} (${when(usage.data.lastOrderAt)}). ` : ""}
-            Days are London days. Cancelled orders are left out of the sales, but not of the orders ever and the last order. Counter and phone orders count as paid in person.
-          </p>
+          {isDemo ? (
+            <p className="card-note">A demo&apos;s orders go after two hours, so only those are counted here. Cancelled orders are left out.</p>
+          ) : (
+            <p className="card-note">
+              {usage.data.lastOrderAt ? `${counted(usage.data.ordersEver, "order")} ever, the last ${ago(usage.data.lastOrderAt, now)} (${when(usage.data.lastOrderAt)}). ` : ""}
+              Days are London days. Cancelled orders are left out of the sales, but not of the orders ever and the last order. Counter and phone orders count as paid in person.
+            </p>
+          )}
         </div>
       ) : usage.problem ? null : (
         <Bones rows={6} />
