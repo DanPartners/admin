@@ -1,25 +1,80 @@
-import type { Deal, DomainRequest, NewTestShop, Shop } from "./api";
+import type { Activity, Deal, DomainRequest, NewTestShop, Shop } from "./api";
 
+/** A state's colour, always beside a word: green is on, amber to keep an eye on, red to act on, and none for the rest. */
+export type Tone = "ok" | "warn" | "bad" | "none";
+/** A state in a word or two, with its colour. */
+export type Mark = { text: string; tone: Tone };
+
+/** Every time and day is London's: the shops' own day, wherever Dan is. */
 const LONDON = "Europe/London";
+const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: LONDON });
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: LONDON });
+const DAY_AND_YEAR = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: LONDON });
+const CLOCK = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: LONDON });
+/** Sweden writes a day as 2026-12-24. */
+const ISO_DAY = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: LONDON });
 
-/** "27 Nov 2026, 14:02", in London time. */
-export function when(iso: string | null | undefined): string {
-  if (!iso) return "-";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: LONDON }).format(date);
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+export const DAY_MS = 24 * HOUR;
+
+type Moment = string | number | null | undefined;
+
+function said(at: Moment, words: (date: Date) => string): string {
+  const date = new Date(at ?? NaN);
+  return Number.isNaN(date.getTime()) ? "-" : words(date);
 }
 
-/** "just now", "5 min ago", "3 h ago", "2 days ago". */
-export function ago(iso: string | null | undefined, now: number = Date.now()): string {
-  if (!iso) return "never";
-  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
-  if (Number.isNaN(seconds)) return "never";
-  if (seconds < 60) return "just now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)} h ago`;
-  const days = Math.floor(seconds / 86_400);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+/** "27 Nov 2026, 14:02". */
+export const when = (at: Moment): string => said(at, (date) => WHEN.format(date));
+
+/** "14:02". */
+export const clock = (at: Moment): string => said(at, (date) => CLOCK.format(date));
+
+/** "2026-12-24", the day it is in London then. */
+export const londonDay = (at: Moment): string => said(at, (date) => ISO_DAY.format(date));
+
+/** "27 Nov", with its year when that is another one. */
+export function shortDay(at: Moment, now: number = Date.now()): string {
+  return said(at, (date) => (londonDay(date.getTime()).slice(0, 4) === londonDay(now).slice(0, 4) ? DAY : DAY_AND_YEAR).format(date));
+}
+
+/** "14:02" today, else "27 Nov". */
+export function dayOrClock(at: Moment, now: number = Date.now()): string {
+  return said(at, (date) => (londonDay(date.getTime()) === londonDay(now) ? CLOCK.format(date) : shortDay(date.getTime(), now)));
+}
+
+/** "at 14:20" today, else "on 23 Dec". */
+export function atOrOn(at: string, now: number = Date.now()): string {
+  return londonDay(at) === londonDay(now) ? `at ${dayOrClock(at, now)}` : `on ${shortDay(at, now)}`;
+}
+
+/** "3 shops", "1 shop", "1,204 orders". */
+export function counted(count: number, one: string, many: string = `${one}s`): string {
+  return `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;
+}
+
+/** How long something has lasted: "5 min", "3 hours", "1 day". Under a minute it is "a moment". */
+export function lasting(since: Moment, now: number = Date.now()): string {
+  return said(since, (date) => {
+    const ms = Math.max(0, now - date.getTime());
+    if (ms < MINUTE) return "a moment";
+    if (ms < HOUR) return `${Math.floor(ms / MINUTE)} min`;
+    if (ms < DAY_MS) return counted(Math.floor(ms / HOUR), "hour");
+    return counted(Math.floor(ms / DAY_MS), "day");
+  });
+}
+
+/** "just now", "5 min ago", "3 hours ago", "2 days ago", and "never" for no time at all. */
+export function ago(at: Moment, now: number = Date.now()): string {
+  const long = lasting(at, now);
+  return long === "-" ? "never" : long === "a moment" ? "just now" : `${long} ago`;
+}
+
+/** "a, b and c", or "a, b and 3 more" when there are more than `most`. */
+export function listed(names: string[], most: number = names.length): string {
+  const shown = names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names;
+  return shown.length < 2 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
 }
 
 /** An order's number as the shop and its customers see it: #0001, #0023, then #10000 past 9999 (DAN-149). */
@@ -32,9 +87,14 @@ export function money(pence: number): string {
   return pence < 100 && pence > 0 ? `${pence}p` : `£${(pence / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** "0.5% + 10p on each order paid online, at most £1.00; 100 free orders a month for 6 months" (DAN-247). */
+/**
+ * "0.5% + 10p on each order paid online, at most £1.00; 100 free orders a month
+ * for 6 months" (DAN-247). Dan takes the smaller of the two, so "at most £0.00"
+ * is no fee at all, and is said so: it can be typed to mean that there is no limit.
+ */
 export function dealText(deal: Deal | null | undefined): string {
   if (!deal) return "-";
+  if (deal.capPence === 0 || (deal.percentBp === 0 && deal.fixedPence === 0)) return "No fee on any order";
   const percent = (deal.percentBp / 100).toFixed(2).replace(/\.?0+$/, "");
   const parts = [`${percent}%${deal.fixedPence > 0 ? ` + ${money(deal.fixedPence)}` : ""} on each order paid online, at most ${money(deal.capPence)}`];
   if (deal.freeCardOrders > 0) parts.push(`first ${deal.freeCardOrders} orders free`);
@@ -93,10 +153,70 @@ export const ACTION_WORDS: Record<string, string> = {
   cleared_domain: "Took a removed domain out of Vercel",
   // A menu draft Dan saved in a shop (DAN-144), from the admin app or an AI key: the detail says how many items.
   menu_draft: "Saved a menu draft",
+  // Names an AI key translated (DAN-137): the detail says how many, and into which language.
+  menu_names_draft: "Saved a draft of translated names",
   // Test shops and removing a shop for good (DAN-160): the detail names the shop and its address.
   made_test_shop: "Made a test shop",
   removed_shop: "Removed a shop for good",
+  // Somebody Dan took off the waiting list (DAN-227): never who, because their address has just been deleted (DAN-250).
+  removed_from_waitlist: "Took somebody off the waiting list",
 };
+
+/** What was done, in words. An action the app does not know yet still reads as words. */
+export function actionWords(action: string): string {
+  return ACTION_WORDS[action] ?? action.replace(/_/g, " ").replace(/^./, (first) => first.toUpperCase());
+}
+
+/** The languages a menu can be translated into, by the cloud's codes (DAN-137). */
+const LANGUAGES: Record<string, string> = {
+  zh_hans: "Simplified Chinese",
+  ja: "Japanese",
+  ko: "Korean",
+  es: "Spanish",
+  fr: "French",
+  de: "German",
+  it: "Italian",
+  pt: "Portuguese",
+  pl: "Polish",
+  ro: "Romanian",
+};
+
+const onPlan = (word: string) => planWords(word === "pro" ? "PRO" : "BASIC");
+
+/**
+ * What the cloud noted on a line of the log, in words. Most notes are a name, an address or an email and stay as they
+ * are. A plan, a deal and a saved draft are written there in the cloud's own shorthand. A note that has another form
+ * than the one known here stays as it was written.
+ */
+export function detailWords({ action, detail }: Pick<Activity, "action" | "detail">): string {
+  const reads = (form: RegExp) => form.exec(detail)?.slice(1);
+  switch (action) {
+    case "set_plan":
+      return /^(basic|pro)$/.test(detail) ? onPlan(detail) : detail;
+    case "set_deal": {
+      const deal = reads(/^(\d+)bp \+ (\d+)p, cap (\d+)p, (\d+) free, offer (\d+) a month for (\d+) months$/);
+      if (!deal) return detail;
+      const [percentBp, fixedPence, capPence, freeCardOrders, offerOrdersPerMonth, offerMonths] = deal.map(Number);
+      return dealText({ percentBp, fixedPence, capPence, freeCardOrders, offerOrdersPerMonth, offerMonths });
+    }
+    case "made_test_shop":
+      return detail.replace(/, (basic|pro)$/, (_, plan) => `, ${onPlan(plan)}`);
+    case "demo_subdomain":
+      return detail.replace(/^https?:\/\//, "");
+    case "menu_draft": {
+      const draft = reads(/^Saved a menu draft with (\d+) items \((.+)\)\. Nothing was published\.$/);
+      return draft ? `${counted(Number(draft[0]), "item")}, ${draft[1]}` : detail;
+    }
+    case "menu_names_draft": {
+      const names = reads(/^Saved (\d+) (\w+) names as drafts \((.+)\)\. Nothing was published\.$/);
+      return names ? `${counted(Number(names[0]), "name")} in ${LANGUAGES[names[1]] ?? names[1]}, ${names[2]}` : detail;
+    }
+    case "signed_out_everywhere":
+      return detail.replace(/^1 sign-ins /, "1 sign-in ");
+    default:
+      return detail;
+  }
+}
 
 export type EmailDeliveryWords = {
   text: string;
@@ -119,28 +239,6 @@ export function emailDeliveryWords(delivery: { status?: string | null; message?:
     };
   }
   return { code: "unknown", tone: "quiet", text: "This cloud did not say whether it emailed the link." };
-}
-
-/** A tag's colour (Pill in src/components/ui.tsx): green is on, amber to keep an eye on, red to act on, grey the rest. */
-type Tone = "ok" | "warn" | "accent" | "quiet";
-
-export function statusTone(shop: Pick<Shop, "status">): Tone {
-  return shop.status === "open" ? "ok" : shop.status === "closed" ? "accent" : "quiet";
-}
-
-/**
- * Dan's status for a shop, in words that do not clash with the owner's own
- * open and closed (DAN-88): the API's `open` is "Active", `closed` (Dan's
- * suspension) is "Suspended".
- */
-export function statusWords(shop: Pick<Shop, "status">): string {
-  return shop.status === "open" ? "Active" : shop.status === "closed" ? "Suspended" : shop.status === "demo" ? "Demo" : shop.status;
-}
-
-/** Whether a shop takes cards, in a word or two: through Stripe, or on its own Square account (DAN-98). */
-export function cardsWords(cards: Shop["cards"]): string {
-  if (cards.till === "square") return cards.squareReady ? "On, Square" : cards.squareConnected ? "Square not finished" : "Square not connected";
-  return cards.stripeReady ? (cards.termsAccepted ? "On" : "Waiting for terms") : cards.stripeConnected ? "Stripe not finished" : "No Stripe";
 }
 
 /** The plan's name as Dan says it (DAN-109). */
@@ -176,27 +274,19 @@ export function countsAsReal(shop: Pick<Shop, "status" | "test">): boolean {
   return shop.status !== "demo" && !shop.test;
 }
 
-/** The order Dan works through own domains: ready to connect, removed (take out of Vercel), waiting for DNS, refused. */
-const DOMAIN_ORDER: Record<string, number> = { ready: 0, removed: 1, waiting: 2, refused: 3 };
-
-/** Own domains in the order Dan works through them, oldest first within each (DAN-123). The cloud sorts them so too. */
-export function sortDomainRequests(requests: DomainRequest[]): DomainRequest[] {
-  return [...requests].sort((a, b) => (DOMAIN_ORDER[a.status] ?? 9) - (DOMAIN_ORDER[b.status] ?? 9) || a.requestedAt.localeCompare(b.requestedAt));
-}
-
-/** The status of an own domain in a word, with its tag's colour. */
-export function domainStatusWords(status: string): { text: string; tone: Tone } {
+/** The status of an own domain in a word or two. */
+export function domainStatusWords(status: string): Mark {
   switch (status) {
     case "ready":
       return { text: "Ready to connect", tone: "ok" };
     case "removed":
-      return { text: "Removed", tone: "warn" };
+      return { text: "Removed by its owner", tone: "warn" };
     case "waiting":
-      return { text: "Waiting for DNS", tone: "quiet" };
+      return { text: "Waiting for its record", tone: "none" };
     case "refused":
-      return { text: "Refused", tone: "accent" };
+      return { text: "Refused", tone: "bad" };
     default:
-      return { text: status, tone: "quiet" };
+      return { text: status, tone: "none" };
   }
 }
 

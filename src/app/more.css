@@ -1,0 +1,319 @@
+/*
+ * Activity, Terms and AI keys: the pages behind More on a phone. The log
+ * changes its shape at the two widths of every other list (src/app/lists.css).
+ */
+
+/* A day of the log is a heading, and stays in view over its lines: under the head of the page on a phone, where that stays too. */
+.log {
+  --log-top: 0px;
+}
+
+@media (width < 40em) and (height >= 30em) {
+  .log {
+    --log-top: max(3.75rem, calc(max(8px, env(safe-area-inset-top)) + var(--h) + 8px));
+  }
+}
+
+.log-day > h2 {
+  position: sticky;
+  top: var(--log-top);
+  z-index: 2;
+  padding: 5px 16px;
+  border-block: 1px solid var(--color-rule-faint);
+  background: var(--color-paper-raised-tint);
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  line-height: 1.125rem;
+}
+
+.log.is-old > .log-day {
+  opacity: 0.45;
+  transition: opacity 200ms var(--ease-arrive) 150ms;
+}
+
+/* What was done and to which shop, and under it when and by whom. */
+.log-line {
+  position: relative;
+  display: grid;
+  grid-template-areas:
+    "what what"
+    "time who";
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: 11px 16px;
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.log-line + .log-line {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.log-time {
+  grid-area: time;
+  font-variant-numeric: tabular-nums;
+}
+
+.log-who {
+  grid-area: who;
+}
+
+.log-what {
+  grid-area: what;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: baseline;
+  font-size: 0.875rem;
+}
+
+.log-what > strong,
+.log-name {
+  color: var(--color-ink);
+}
+
+.log-about {
+  display: contents;
+}
+
+/* The name of a shop leads to it, and so does the rest of its line: a finger needs more than one word to press. */
+.log-line .row-name {
+  color: var(--color-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--color-edge-strong);
+  text-underline-offset: 3px;
+}
+
+.log-line:has(.row-name:focus-visible) {
+  outline: 2px solid var(--color-accent-ink);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .log-line:has(.row-name):hover {
+    background: var(--color-tint-1);
+  }
+}
+
+/* The one that was opened last, to find the place again. */
+.log-line[data-opened] {
+  background: var(--color-tint-1);
+  box-shadow: inset 3px 0 0 var(--color-edge-strong);
+}
+
+@media (forced-colors: active) {
+  .log-line[data-opened] {
+    border-left: 3px solid Highlight;
+  }
+}
+
+/* The line over the first day is there already, under the number of lines. */
+@container list (width < 43rem) {
+  .list-top + .log-day > h2 {
+    border-top: 0;
+  }
+}
+
+/* One line each: when, what and about whom, and who did it. */
+@container list (width >= 43rem) {
+  .log-line {
+    grid-template-areas: "time what who";
+    grid-template-columns: 3rem minmax(0, 1fr) 13rem;
+    gap: 0 12px;
+    align-items: baseline;
+    padding-block: 10px;
+  }
+
+  .log-what {
+    font-size: inherit;
+  }
+
+  /* 44 for a finger, on one line too. */
+  @media (any-pointer: coarse) {
+    .log-line:has(.row-name) {
+      padding-block: 13px;
+    }
+  }
+}
+
+/* What and about whom in a column each. */
+@container list (width >= 59.5rem) {
+  .log-line {
+    grid-template-areas: "time what about who";
+    grid-template-columns: 3rem 15rem minmax(0, 1fr) 15rem;
+  }
+
+  .log-what {
+    display: contents;
+  }
+
+  .log-what > strong {
+    grid-area: what;
+  }
+
+  .log-about {
+    grid-area: about;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    align-items: baseline;
+  }
+}
+
+/*
+ * The terms. Which version it is and who has not accepted it come first, and on
+ * a wide page they stand beside the text.
+ */
+@container main (width >= 63.5rem) {
+  .is-terms > .record-beside {
+    order: 1;
+  }
+}
+
+.terms-text {
+  max-width: 44rem;
+  padding: 0 16px 20px;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  outline: none;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* On a phone its first lines, until all of it is asked for. */
+@media (width < 40em) {
+  .terms-text:not(.is-all) {
+    display: -webkit-box;
+    overflow: hidden;
+    padding-bottom: 0;
+    margin-bottom: 14px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 10;
+  }
+}
+
+/* AI keys: what each is called, when it was last used, and Revoke at the end of its row. */
+.key-list {
+  container: keys / inline-size;
+  font-size: 0.8125rem;
+}
+
+.key-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: center;
+  padding: 12px 16px;
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.key-list > li + li {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.key-name strong {
+  color: var(--color-ink);
+  font-size: 0.875rem;
+}
+
+.key-name .font-mono {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.key-used {
+  grid-column: 1;
+}
+
+/* It asks first. Over both lines, so that a finger finds it. */
+.key-revoke {
+  grid-area: 1 / 2 / span 2;
+  min-height: var(--h);
+  margin-right: -8px;
+  padding-inline: 8px;
+}
+
+@container keys (width >= 36rem) {
+  .key-list > li {
+    grid-template-columns: minmax(0, 1fr) 11rem 3.75rem;
+  }
+
+  .key-used {
+    grid-area: 1 / 2;
+  }
+
+  /* When it was revoked and by whom is more to say than when it was used. */
+  .card-fold .key-list > li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .key-revoke {
+    grid-area: 1 / 3;
+    justify-self: end;
+  }
+}
+
+/* The fold has that space already. */
+.card-fold .key-list {
+  margin-inline: -16px;
+}
+
+/* What a key can do, and what it cannot. */
+.ticks {
+  display: grid;
+  gap: 10px;
+  padding: 0 16px 16px;
+  font-size: 0.8125rem;
+  text-wrap: pretty;
+}
+
+.ticks > li {
+  display: flex;
+  gap: 10px;
+}
+
+.ticks svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-ok);
+}
+
+.ticks > .is-not {
+  color: var(--color-ink-soft);
+}
+
+.ticks > .is-not svg {
+  color: var(--color-bad);
+}
+
+/* One under the other on a tablet too: beside a card that is all fold there would be a hole. */
+.is-keys > .record-beside {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A card that is all fold: nothing to know until an assistant is set up. */
+.key-use > .disclosure > summary {
+  min-height: max(2.75rem, var(--h));
+  margin-bottom: 0;
+  padding-inline: 16px;
+  border-radius: var(--radius-panel);
+  outline-offset: -4px;
+}
+
+.key-how {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--color-rule-faint);
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.key-how strong {
+  color: var(--color-ink);
+}

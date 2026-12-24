@@ -1,0 +1,64 @@
+/*
+ * The page outside the frame: Dan's sign-in. One card, in the middle of a
+ * computer's window and within reach of the thumb on a phone.
+ */
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 20px;
+  width: min(100%, 28rem);
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+@media (width >= 40em) {
+  .sign-in {
+    justify-content: center;
+  }
+}
+
+.sign-in-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sign-in-name {
+  font-family: var(--font-wordmark);
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.sign-in-tag {
+  align-self: center;
+  padding: 1px 8px;
+  border: 1px solid var(--color-edge-strong);
+  border-radius: 999px;
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+}
+
+.sign-in-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+
+.sign-in-card h1 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Google draws its own button in here. Its room is kept, so nothing moves when it comes. */
+.sign-in-google {
+  min-height: 44px;
+  overflow: hidden;
+}
+
+.sign-in-card :is(.notice, .notice-warn, .notice-bad) {
+  margin: 0;
+}

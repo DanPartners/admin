@@ -1,94 +1,221 @@
 "use client";
 
-import { useState } from "react";
-import { getTerms, publishTerms, withdrawTerms } from "@/lib/api";
-import { when } from "@/lib/format";
-import { ActionButton } from "./action";
-import { Empty, Loading, PageTitle, Problem, Section, TextArea, TextField } from "./ui";
-import { useLoad } from "./use-load";
+import { FileX2, TriangleAlert } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { Shop, Terms } from "@/lib/api";
+import { counted, when } from "@/lib/format";
+import { SHOPS, TERMS } from "@/lib/questions";
+import { shopPath } from "@/lib/shop";
+import { acceptanceOf, draftWords } from "@/lib/terms";
+import { useAdmin } from "./admin-context";
+import { withdrawTheTerms } from "./asks";
+import { Bones, Card } from "./card";
+import { Head } from "./head";
+import { LoadError } from "./load-error";
+import { MoreMenu } from "./more-menu";
+import { PublishTerms } from "./publish-terms";
+import { ReadAt } from "./read-at";
+import { RowLink } from "./row-link";
+import { Button } from "./ui";
+import { useAnswer } from "./use-answer";
+import { useFocusAfter } from "./use-focus-after";
+import { useIsCut } from "./use-is-cut";
 
+/**
+ * Dan's terms for shops (DAN-73): the version in force, and which real shops
+ * have not accepted it yet. A new version asks every owner again, so it is
+ * written in a form at the side and then asked once more.
+ */
 export function TermsView() {
-  // Wrapped, so that "no terms in force" (null) can be told from "not loaded yet".
-  const { data: loaded, problem, reload, admin } = useLoad(async (token: string) => ({ terms: await getTerms(token) }));
-  const data = loaded?.terms ?? null;
-  const [version, setVersion] = useState("");
-  const [text, setText] = useState("");
-  const ready = /^\d{4}-\d{2}-\d{2}$/.test(version.trim()) && text.trim().length > 100;
+  const terms = useAnswer(TERMS);
+  const shops = useAnswer(SHOPS);
+  // Each opening of the form is a new one, so it starts empty. The one before it may still be at work.
+  const [form, setForm] = useState({ open: false, times: 0 });
+  const publish = () => setForm(({ times }) => ({ open: true, times: times + 1 }));
+  const inForce = terms.data;
+
   return (
-    <>
-      <PageTitle title="Terms" lede="Dan's terms for shops. The version in force is shown to anyone joining, who accepts it as they join, and to every owner who has not accepted it, before they carry on in the dashboard." />
-      <Problem>{problem}</Problem>
-      <div className="space-y-section">
-        {data ? (
-          <Section title={`In force: ${data.version}`} action={<span className="type-hint text-ink-soft">Published {when(data.publishedAt)}</span>} testId="terms-in-force">
-            {data.text.includes("[") || /\bdraft\b/i.test(data.text.slice(0, 400)) ? (
-              <p className="mb-4 notice-bad" data-testid="terms-looks-draft">
-                This version looks like a draft: it says so near the top, or still has [brackets]. Owners are being asked to accept it. Withdraw it, then publish the finished text.
-              </p>
-            ) : null}
-            {/* It scrolls, so the keyboard can reach it. */}
-            <pre className="tile max-h-96 overflow-y-auto p-4 font-body wrap-anywhere whitespace-pre-wrap" tabIndex={0} aria-label={`The terms, version ${data.version}`}>
-              {data.text}
-            </pre>
-            <div className="mt-4">
-              <ActionButton
-                label={`Withdraw ${data.version}`}
-                danger
-                title={`Withdraw terms ${data.version}?`}
-                body={
-                  <p>
-                    Owners stop being asked to accept this version. The latest earlier version, if there is one, is in force again; with none left, nobody is asked anything until you publish. What owners already accepted stays on record.
-                  </p>
-                }
-                confirm={`Yes, withdraw ${data.version}`}
-                run={async () => {
-                  await withdrawTerms(admin.token, data.version);
-                }}
-                onDone={reload}
-                testId="withdraw-terms"
-              />
-            </div>
-          </Section>
-        ) : loaded ? (
-          <Empty testId="terms-none">No terms are in force. Nobody is asked to accept anything, and card payments cannot be switched on, until you publish a version.</Empty>
-        ) : problem ? null : (
-          <Loading />
-        )}
-        <Section title="Publish a new version">
-          <p className="text-ink-soft">Only a version reviewed by your solicitor, with every [bracket] filled in. Paste the text, or open the file.</p>
-          <div className="mt-4 space-y-stack">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="Version" hint="The date, such as 2026-11-30." value={version} onChange={(e) => setVersion(e.target.value)} autoComplete="off" data-testid="terms-version" />
-              <TextField
-                label="Open a file"
-                type="file"
-                accept=".md,.txt,text/plain,text/markdown"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void file.text().then(setText);
-                }}
-              />
-            </div>
-            <TextArea label="The terms" mono rows={12} value={text} onChange={(e) => setText(e.target.value)} data-testid="terms-text" />
-            {text.includes("[") ? <p className="notice-warn">The text still has [brackets] to fill in.</p> : null}
-            <ActionButton
-              label="Publish"
-              variant="ink"
-              disabled={!ready}
-              title={`Publish terms ${version}?`}
-              body={<p>Anyone joining accepts them as they join, and every owner who has not accepted them is stopped in the dashboard until they do. You can withdraw a version published by mistake.</p>}
-              confirm={`Yes, publish ${version}`}
-              run={async () => {
-                await publishTerms(admin.token, version.trim(), text);
-                setVersion("");
-                setText("");
+    <div className="stack">
+      <Head
+        title="Terms"
+        actions={
+          <>
+            <Button variant="accent" className="not-on-phone" onClick={publish} data-testid="publish-terms">
+              Publish a new version
+            </Button>
+            {inForce ? <MoreForTerms version={inForce.version} /> : null}
+          </>
+        }
+      >
+        <p>What every shop agrees to. Whoever joins accepts the version in force, and an owner who has not accepted it is asked before they carry on in the dashboard.</p>
+      </Head>
+      <Button variant="accent" className="on-phone w-full" onClick={publish}>
+        Publish a new version
+      </Button>
+      {terms.problem ? (
+        <LoadError busy={terms.busy} onRetry={terms.reload}>
+          The terms could not be read{inForce === undefined ? "" : " again"}. {terms.problem}
+        </LoadError>
+      ) : null}
+      {inForce === null ? (
+        <section className="page-note" data-testid="terms-none">
+          <TriangleAlert size={18} aria-hidden />
+          <div>
+            <h2>No terms are in force</h2>
+            <p>Nobody is asked to accept anything, and no shop can start taking cards, until you publish a version.</p>
+          </div>
+        </section>
+      ) : inForce ? (
+        <div className="record is-terms">
+          <div className="record-beside">
+            <InForce terms={inForce} />
+            <Accepted
+              version={inForce.version}
+              shops={shops}
+              onAgain={() => {
+                terms.reload();
+                shops.reload();
               }}
-              onDone={reload}
-              testId="publish-terms"
             />
           </div>
-        </Section>
+          <div>
+            <TermsText text={inForce.text} />
+          </div>
+        </div>
+      ) : terms.problem ? null : (
+        <div className="record is-terms">
+          <div className="record-beside">
+            <Card title="In force">
+              <Bones rows={2} />
+            </Card>
+          </div>
+          <div>
+            <Card title="What owners read">
+              <Bones rows={8} />
+            </Card>
+          </div>
+        </div>
+      )}
+      {form.times > 0 ? <PublishTerms key={form.times} open={form.open} onClose={() => setForm((now) => ({ ...now, open: false }))} /> : null}
+    </div>
+  );
+}
+
+/** It goes with the last version, and takes the focus along. The page has that then. */
+function MoreForTerms({ version }: { version: string }) {
+  const { actions } = useAdmin();
+  const here = useRef<HTMLDivElement>(null);
+  useFocusAfter(here, "[data-more]");
+  return (
+    <div ref={here} className="contents" data-more>
+      <MoreMenu
+        label="More for the terms"
+        actions={[{ label: "Withdraw this version", icon: FileX2, danger: true, onChoose: () => actions.ask(withdrawTheTerms(version)), testId: "withdraw-terms" }]}
+      />
+    </div>
+  );
+}
+
+function InForce({ terms: { version, publishedAt, text } }: { terms: Terms }) {
+  const unfinished = draftWords(text);
+  return (
+    <Card title="In force" testId="terms-in-force">
+      {unfinished ? (
+        <div className="problem-line" data-testid="terms-looks-draft">
+          <TriangleAlert size={18} aria-hidden />
+          <p>
+            <strong>This looks like a draft.</strong> {unfinished} Owners are being asked to accept it. Withdraw it, then publish the finished text.
+          </p>
+        </div>
+      ) : null}
+      <dl className="lines">
+        <div>
+          <dt>Version</dt>
+          <dd className="font-mono">{version}</dd>
+        </div>
+        <div>
+          <dt>Published</dt>
+          <dd>{when(publishedAt)}</dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
+const FIRST = 8;
+
+/** Which real shops have not accepted this version. Each name leads to the shop: that is where Dan sees how to reach its owner. */
+function Accepted({ version, shops, onAgain }: { version: string; shops: ReturnType<typeof useAnswer<Shop[]>>; onAgain: () => void }) {
+  const [all, setAll] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  const known = shops.data && acceptanceOf(shops.data, version);
+
+  // The button that asked for the rest goes, so the first of them gets its focus.
+  useLayoutEffect(() => {
+    if (all) list.current?.children[FIRST]?.querySelector("a")?.focus({ preventScroll: true });
+  }, [all]);
+
+  return (
+    <Card title={known?.real ? `Accepted by ${known.accepted} of ${counted(known.real, "real shop")}` : "Who has accepted it"} testId="terms-accepted">
+      {shops.problem ? (
+        <LoadError busy={shops.busy} onRetry={shops.reload}>
+          The shops could not be read{known ? " again" : ""}. {shops.problem}
+        </LoadError>
+      ) : null}
+      {!known ? (
+        shops.problem ? null : (
+          <Bones rows={3} />
+        )
+      ) : known.others.length === 0 ? (
+        <p className="card-say">{known.real ? "Every real shop has accepted it." : "There is no real shop yet."}</p>
+      ) : (
+        <>
+          <p className="card-say">Not accepted yet. Beside each shop is the version it accepted last.</p>
+          <ul ref={list} className="small-list border-t border-rule-faint">
+            {(all ? known.others : known.others.slice(0, FIRST)).map((shop) => (
+              <li key={shop.id} data-testid="terms-not-accepted" data-shop={shop.id}>
+                <RowLink href={shopPath(shop)} className="row-name">
+                  {shop.name}
+                </RowLink>
+                <span className="small-end text-ink-soft">{shop.status === "closed" ? "Suspended" : (shop.cards.termsAccepted ?? "None")}</span>
+              </li>
+            ))}
+          </ul>
+          {!all && known.others.length > FIRST ? (
+            <button type="button" className="card-more" onClick={() => setAll(true)}>
+              Show all {known.others.length.toLocaleString("en-GB")}
+            </button>
+          ) : null}
+        </>
+      )}
+      <ReadAt at={shops.readAt} busy={shops.busy} onAgain={onAgain} what="the terms and who has accepted them" />
+    </Card>
+  );
+}
+
+/** The text as owners read it: the dashboard shows it as plain text too. On a phone its first lines, until all of it is asked for. */
+function TermsText({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const { ref, isCut } = useIsCut<HTMLDivElement>(text);
+  return (
+    <Card title="What owners read">
+      <div ref={ref} tabIndex={-1} className={all ? "terms-text is-all" : "terms-text"} data-testid="terms-in-force-text">
+        {text}
       </div>
-    </>
+      {isCut ? (
+        <button
+          type="button"
+          className="card-more"
+          onClick={() => {
+            setAll(true);
+            // The button goes.
+            ref.current?.focus({ preventScroll: true });
+          }}
+          data-testid="show-all-terms"
+        >
+          Show all
+        </button>
+      ) : null}
+    </Card>
   );
 }

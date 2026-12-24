@@ -1,0 +1,496 @@
+/*
+ * What is pressed or typed in, where a shape needs more than a few utilities:
+ * links that act, ticks, tabs, and the search and filters of a list. Buttons are
+ * in src/components/button-style.ts, fields in src/components/ui.tsx.
+ */
+
+/* A link in a list or beside a fact. In a sentence it is a `text-link`. */
+.inline-link,
+.link-button {
+  color: var(--color-accent-deep);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .inline-link:hover,
+  .link-button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.link-button:disabled {
+  color: var(--color-ink-soft);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* A finger gets 44 on a link too, and the words around it stay where they are. */
+@media (any-pointer: coarse) {
+  .inline-link {
+    position: relative;
+    margin: -14px -4px;
+    padding: 14px 4px;
+  }
+}
+
+/* Copy as an icon alone, beside the value it copies. Its row stays as low as the words in it. */
+.copy-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-block: -0.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--color-ink-soft);
+}
+
+@media (hover: hover) {
+  .copy-icon:hover {
+    background: var(--color-tint-2);
+    color: var(--color-ink);
+  }
+}
+
+@media (any-pointer: coarse) {
+  .copy-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-block: -0.75rem;
+  }
+}
+
+/* A tick, or one of a few. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--h);
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--color-edge-strong);
+  border-radius: 6px;
+  appearance: none;
+  background: var(--color-paper-raised) center / 14px no-repeat;
+  cursor: inherit;
+  transition:
+    background-color 150ms var(--ease-arrive),
+    border-color 150ms var(--ease-arrive);
+}
+
+.check input:checked {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+.check input[type="radio"] {
+  border-radius: 50%;
+}
+
+.check input[type="radio"]:checked {
+  background-image: radial-gradient(circle, var(--color-on-accent) 4px, transparent 4.5px);
+}
+
+.check:has(input:disabled) {
+  color: var(--color-ink-soft);
+  cursor: not-allowed;
+}
+
+/* Two fields on a line where both have room. */
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 16px 24px;
+}
+
+/*
+ * The filters of a list (`FilterToolbar`). Where the page has room for them each
+ * is a button. Where it has not, one round button opens them all in a sheet, and
+ * tags under the search say which are on.
+ */
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: var(--h);
+  padding: 0 14px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-field);
+  background: var(--color-paper-raised);
+  color: var(--color-ink-soft);
+  transition: border-color 150ms var(--ease-arrive);
+}
+
+@media (hover: hover) {
+  .search-field:hover {
+    border-color: var(--color-edge-strong);
+  }
+}
+
+.search-field:focus-within {
+  border-color: var(--color-accent-ink);
+  box-shadow: 0 0 0 1px var(--color-accent-ink);
+}
+
+.search-field > svg {
+  flex: none;
+}
+
+/* What is pressed covers the line round it too, so it has the field's whole height. */
+.search-field input,
+.search-field button,
+.chip-main,
+.chip-off {
+  align-self: stretch;
+  margin-block: -1px;
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  /* The line round the field is red. This one is drawn only where the system picks the colours. */
+  outline-color: transparent;
+  appearance: none;
+  background: none;
+  color: var(--color-ink);
+  font-size: var(--field-text);
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+}
+
+.search-field input::placeholder {
+  color: var(--color-ink-soft);
+  opacity: 1;
+}
+
+.search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-field button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--h);
+  margin-right: -14px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: none;
+  color: var(--color-ink-soft);
+  outline-offset: -3px;
+}
+
+.chips,
+.filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.filters .chips {
+  display: none;
+}
+
+/* The search, the buttons and Clear, on one line or two. */
+@container main (width >= 49.5rem) {
+  .filter-bar {
+    flex-wrap: wrap;
+  }
+
+  .search-field {
+    flex: 1 1 15rem;
+    max-width: 26rem;
+  }
+
+  /* Each button goes to the next line by itself. */
+  .filters .chips {
+    display: contents;
+  }
+
+  .filters-open,
+  .filter-tags {
+    display: none;
+  }
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  max-width: 100%;
+  min-height: var(--h);
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-control);
+  background: var(--color-paper-raised);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: border-color 150ms var(--ease-arrive);
+}
+
+button.chip {
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+@media (hover: hover) {
+  .chip:hover {
+    border-color: var(--color-edge-strong);
+  }
+}
+
+/* What is on is drawn in ink, so it is found beside those that are not. */
+.chip.is-on,
+.filter-tag {
+  border-color: var(--color-ink);
+  background: var(--color-paper-raised);
+}
+
+.chip-main,
+.chip-off {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  outline-offset: -1px;
+}
+
+.chip-main {
+  gap: 6px;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.chip-main > svg,
+.filter-tag > svg {
+  flex: none;
+}
+
+.is-on > .chip-main {
+  padding-right: 4px;
+}
+
+.chip-off {
+  flex: none;
+  width: 30px;
+  padding-right: 4px;
+}
+
+@media (any-pointer: coarse) {
+  .chip-off {
+    width: 44px;
+  }
+}
+
+.chip-words {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-field);
+  color: var(--color-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.chips-clear {
+  position: relative;
+  min-height: 2rem;
+  padding: 0 8px;
+}
+
+/* Small to look at, and 44 for a finger: they are 12 apart. */
+@media (any-pointer: coarse) {
+  .filter-tags {
+    row-gap: 12px;
+  }
+
+  :is(.filter-tag, .chips-clear)::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  /* From inside its line, which is 1px. */
+  .filter-tag::after {
+    inset: -7px -1px;
+  }
+}
+
+/* One of a few (`Tabs`): the open one is raised on a soft track. */
+.tabs {
+  display: flex;
+  align-self: flex-start;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: var(--radius-control);
+  background: var(--color-tint-2);
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 2.75rem;
+  min-height: calc(var(--h) - 6px);
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  outline-offset: -2px;
+  white-space: nowrap;
+  transition: color 150ms var(--ease-arrive);
+}
+
+/* All of the track's height counts as the tab. */
+.tab::before {
+  content: "";
+  position: absolute;
+  inset: -3px -1px;
+}
+
+.tab[aria-pressed="true"] {
+  background: var(--color-paper-raised);
+  box-shadow: var(--shadow-knob);
+  color: var(--color-ink);
+}
+
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--color-ink);
+  }
+}
+
+/* As wide as the page: under the search on a phone. */
+.tabs.is-full {
+  align-self: stretch;
+}
+
+.is-full > .tab {
+  flex: 1 0 auto;
+}
+
+/* They share the width that is left, so this is only the least of it. */
+@container main (width < 49.5rem) {
+  .is-full > .tab {
+    padding-inline: 5px;
+  }
+}
+
+.tab-count {
+  color: var(--color-ink-soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Four of them with their numbers are wider than a small phone: the words stay. */
+@container main (width < 25.75rem) {
+  .is-many .tab-count {
+    display: none;
+  }
+}
+
+/*
+ * The tabs of a list stand in the page's head where that has room for them, and
+ * on a line of their own where it has not. Only one of the two is ever there.
+ * They have room from 37rem on, but a window of that width has no menu at its
+ * side, and one of 40em has: from 40rem they do not come and go.
+ */
+@container main (width < 40rem) {
+  .in-head.in-head {
+    display: none;
+  }
+}
+
+@container main (width >= 40rem) {
+  .under-head.under-head {
+    display: none;
+  }
+}
+
+/* Four of them, with the page's own button beside them, need 45rem. */
+@container main (40rem <= width < 46rem) {
+  .is-many.in-head {
+    display: none;
+  }
+
+  .is-many.under-head.under-head {
+    display: flex;
+  }
+}
+
+/* On a phone the choice has another place, or another shape. A `Button` has its `display` from a utility class, which only `!important` is stronger than. */
+@media (width < 40em) {
+  .not-on-phone.not-on-phone {
+    display: none !important;
+  }
+}
+
+@media (width >= 40em) {
+  .on-phone.on-phone {
+    display: none !important;
+  }
+}

@@ -10,17 +10,23 @@ import {
   getDemoShops,
   getDomainRequests,
   getMe,
+  getUsages,
+  getWaitlist,
+  gql,
   invite,
   makeAiKey,
   makeTestShop,
   refuseDomain,
   remakeBuiltInDemos,
   removeDemoShop,
+  removeFromWaitlist,
   removeShop,
   resetLink,
   revokeAiKey,
   setDemoSubdomain,
+  signOut,
   signOutEverywhere,
+  watchCalls,
   type DomainRequest,
 } from "./api";
 
@@ -67,6 +73,16 @@ describe("invite and reset links", () => {
     fetchMock.mockImplementation(async () => answer({ errors: [{ message: "That shop is closed.", extensions: { code: "closed" } }] }));
     await expect(resetLink("token", "shop-1")).rejects.toBeInstanceOf(AdminError);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("what strangers typed", () => {
+  it("comes without the marks that turn text round, but for an email, by which the cloud finds somebody", async () => {
+    const answers = [{ at: "", shopType: "", shopName: "Lotus \u202Eesuoh", pos: "", services: ["\u2066Cards\u2069"], heardFrom: "", message: "Hello, 你好" }];
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { waitlist: [{ email: "mei\u202E@lotus.example", answers }] } })));
+    const [entry] = await getWaitlist("token");
+    expect(entry.answers[0]).toMatchObject({ shopName: "Lotus esuoh", services: ["Cards"], message: "Hello, 你好" });
+    expect(entry.email).toBe("mei\u202E@lotus.example");
   });
 });
 
@@ -323,5 +339,91 @@ describe("test shops and removing a shop for good (DAN-160)", () => {
     expect(asked[0].query).toContain("removeShop(shop: $s, confirmAddressName: $c)");
     expect(asked[0].variables).toEqual({ s: "s3", c: "test-cafe" });
     await expect(removeShop("token", "s3", "test")).rejects.toMatchObject({ code: "confirm_address_name" });
+  });
+});
+
+describe("when no answer comes (DAN-227)", () => {
+  /** A cloud that says nothing until the call gives up. */
+  const silent = () => vi.fn((_url: string, init: RequestInit) => new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(init.signal!.reason))));
+
+  it("gives up after a while, and says that an action may have been done", async () => {
+    vi.stubGlobal("fetch", silent());
+    await expect(gql("{ me { email } }", {}, "token", 0.01)).rejects.toMatchObject({ code: "no_answer", message: "The Dan cloud did not answer in time." });
+    await expect(gql("mutation { closeShop }", {}, "token", 0.01)).rejects.toMatchObject({ code: "no_answer", message: "The Dan cloud did not answer in time. It may have done it all the same, so look before you try again." });
+  });
+
+  it("tells a connection that failed from an answer that nobody can read", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await expect(gql("{ me { email } }")).rejects.toMatchObject({ code: "unreachable" });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 502 })));
+    await expect(gql("{ me { email } }")).rejects.toMatchObject({ code: "bad_answer" });
+  });
+
+  it("tells the frame how each signed-in call ended, and nobody else's", async () => {
+    const heard: unknown[] = [];
+    const stop = watchCalls((end) => heard.push(end));
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { me: {} } })));
+    await gql("{ me { email } }", {}, "one");
+    await gql("{ me { email } }");
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ errors: [{ message: "Sign in with Google first.", extensions: { code: "unauthorized" } }] })));
+    await gql("{ me { email } }", {}, "two").catch(() => {});
+    stop();
+    await gql("{ me { email } }", {}, "three").catch(() => {});
+    expect(heard).toEqual([
+      { token: "one", code: null },
+      { token: "two", code: "unauthorized" },
+    ]);
+  });
+
+  it("knows whether the cloud heard a sign-out: also when that sign-in had ended already", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { signOut: true } })));
+    await expect(signOut("token")).resolves.toBe(true);
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ errors: [{ message: "Sign in with Google first.", extensions: { code: "unauthorized" } }] })));
+    await expect(signOut("token")).resolves.toBe(true);
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await expect(signOut("token")).resolves.toBe(false);
+  });
+});
+
+describe("the figures of every shop (DAN-227)", () => {
+  const usage = { ordersEver: 1 };
+
+  it("come in one answer", async () => {
+    const fetchMock = vi.fn(async () => answer({ data: { shops: [{ id: "s1", usage }] } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getUsages("token")).resolves.toEqual({ s1: usage });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("miss only the shop that cannot be read", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const { query, variables } = JSON.parse(String(init.body)) as { query: string; variables: { id?: string } };
+        const broken = answer({ data: null, errors: [{ message: "The Dan cloud could not do that. Try again later.", extensions: { code: "internal" } }] });
+        if (query === "{ shops { id } }") return answer({ data: { shops: [{ id: "s1" }, { id: "s2" }, { id: "s3" }] } });
+        if (!variables.id || variables.id === "s2") return broken;
+        return answer({ data: { shop: { usage } } });
+      }),
+    );
+    await expect(getUsages("token")).resolves.toEqual({ s1: usage, s2: null, s3: usage });
+  });
+
+  it("are not asked for shop by shop when nobody answers, or the sign-in has ended", async () => {
+    const fetchMock = vi.fn(async () => answer({ errors: [{ message: "Sign in with Google first.", extensions: { code: "unauthorized" } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getUsages("token")).rejects.toMatchObject({ code: "unauthorized" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("taking somebody off the waiting list (DAN-227)", () => {
+  it("names them by their email, and says whether they were on it", async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(JSON.parse(String(init.body))).toEqual({ query: "mutation($e: String!) { removeFromWaitlist(email: $e) }", variables: { e: "mei@pagoda.example" } });
+      return answer({ data: { removeFromWaitlist: true } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(removeFromWaitlist("token", "mei@pagoda.example")).resolves.toBe(true);
   });
 });

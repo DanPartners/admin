@@ -1,18 +1,34 @@
 @import "tailwindcss";
+/*
+ * The shapes, a file for each: the frame, what opens over a page, what is
+ * pressed, cards, lists, one shop or person, the inbox, Home, the pages behind
+ * More and the sign-in; the last one is for less motion, the system's own
+ * colours and paper. In this layer a utility class in a component still wins.
+ */
+@import "./frame.css" layer(components);
+@import "./layers.css" layer(components);
+@import "./controls.css" layer(components);
+@import "./cards.css" layer(components);
+@import "./lists.css" layer(components);
+@import "./record.css" layer(components);
+@import "./inbox.css" layer(components);
+@import "./home.css" layer(components);
+@import "./more.css" layer(components);
+@import "./sign-in.css" layer(components);
+@import "./modes.css" layer(components);
 
 /*
- * The dashboard's look (RK, 22 Dec 2026, DAN-191; here since DAN-227): warm
- * paper, ink and the red seal, one idea a card, soft corners, no lines round
- * things. The names and the values are the dashboard's own
- * (src/app/globals.css there): change them there first, then here. Left out
- * is what only a shop needs: the side menu's surface, tickets, Chinese type
- * of its own. Admin has no themes, so a colour is its value and not a role
- * that points at one.
+ * Two parents (RK, 24 Dec 2026, DAN-227). The colours, corners, shadows and
+ * type are the dashboard's (src/app/globals.css there, DAN-191): warm paper,
+ * ink and the red seal, one idea a card. Change those there first, then here.
+ * The layout and the sizes are those of Slashie's admin, so that Dan's two
+ * admins have one layout to learn: change them only together with a reason,
+ * and never one page alone. Admin has no themes, so a colour is its value and
+ * not a role that points at one.
  */
 @theme inline {
   --color-paper: #f4efe4;
   --color-paper-raised: #fffdf8;
-  --color-paper-deep: #e6e1d7;
   --color-ink: #1b1916;
   --color-ink-soft: #645f56;
   --color-accent: #b83a2e;
@@ -20,12 +36,17 @@
   --color-accent-ink: #b83a2e;
   --color-on-accent: #ffffff;
   --color-rule: #1b19161a;
-  /* The header: a shade darker than the page, as the dashboard's side menu. */
-  --color-chrome: #ede7da;
+
+  /* The menu is Dan's ink, with cream words and a red mark at the open page. */
+  --color-menu: #1b1916;
+  --color-menu-raised: #322e28;
+  --color-menu-line: #3d382f;
+  --color-menu-ink: #f4efe4;
+  --color-menu-soft: #bdb6a8;
+  --color-menu-mark: #d9584a;
 
   /* The seal is the brand mark. */
   --color-seal: #b83a2e;
-  --color-on-seal: #ffffff;
 
   --font-display: var(--font-dm-sans), "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Helvetica Neue", Arial, sans-serif;
   --font-body: var(--font-dm-sans), "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Helvetica Neue", Arial, sans-serif;
@@ -51,14 +72,9 @@
   --color-edge: color-mix(in srgb, transparent, #1b1916 16%);
   --color-edge-strong: color-mix(in srgb, transparent, #1b1916 32%);
 
-  /* Sizes. Anything tapped is at least 44px high and wide. */
-  --spacing-control: 2.75rem;
-  --spacing-section: 2rem;
-  --spacing-stack: 1rem;
-  --spacing-card: min(1.25rem, 5.6vw);
-  --container-form: 36rem;
-  --container-read: 42rem;
-  --text-label: 0.875rem;
+  /* Anything pressed is this high: 36px under a mouse, 44px under a finger (`--h`). */
+  --spacing-control: var(--h);
+  --text-label: 0.8125rem;
 
   /* Ink tints: 1 a hover and a tile inside a card, 2 a switch's track and a quiet tag, 4 an off switch, 5 the same under the pointer. */
   --color-rule-faint: color-mix(in srgb, #1b1916 6%, transparent);
@@ -72,7 +88,6 @@
 
   /* Corners: a card 16px, a button or a track 12px, a field, a tile or a row 10px, a tag or a segment 8px. */
   --radius-control: 0.75rem;
-  --radius-thumb: 0.5rem;
   --radius-field: 0.625rem;
   --radius-small: 0.5rem;
   --radius-row: 0.625rem;
@@ -88,9 +103,127 @@
   --ease-arrive: cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
+/*
+ * Sizes that follow the hand: a mouse gets 36px to press and a finger 44, and a
+ * row of a table 40 and 48. Text in a field is 16px under a finger, or an
+ * iPhone zooms in on the page.
+ */
+:root {
+  --h: 2.25rem;
+  --row: 2.5rem;
+  --field-text: 0.875rem;
+  /* The space at the sides of a page, from 16px on a phone to 40 on a wide screen. */
+  --gut: clamp(1rem, 0.413rem + 2.61cqi, 2.5rem);
+  --scrim: rgb(27 25 22 / 0.36);
+}
+
+@media (any-pointer: coarse) {
+  :root {
+    --h: max(44px, 2.75rem);
+    --row: max(48px, 3rem);
+    --field-text: max(16px, 1rem);
+  }
+}
+
 @layer base {
-  .font-display {
+  html {
+    color-scheme: light;
+    background: var(--color-paper);
+    /* A list that gets longer or shorter does not move the page to the side. */
+    scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+    transition: background-color 240ms var(--ease-arrive);
+  }
+
+  html,
+  body {
+    /* clip, not hidden: hidden makes body scroll by itself and breaks position: sticky. */
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  strong {
     font-weight: 600;
+  }
+
+  h1 {
+    font-size: clamp(1.375rem, 1.228rem + 0.652cqi, 1.75rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  h2 {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  h3 {
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent-ink);
+    outline-offset: 2px;
+  }
+
+  /* A part of the page that only the code can focus. The next Tab goes into it. A row of a menu is a button, and shows it. */
+  [tabindex="-1"]:not(button):focus-visible {
+    outline: none;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary {
+    touch-action: manipulation;
+    /* Buttons show their own press (active:), not the browser's grey flash. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  /* The browser's own Choose file button, in the neutral button's look (buttonClass). */
+  input[type="file"]::file-selector-button {
+    min-height: 1.75rem;
+    margin-right: 0.75rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-small);
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  input[type="file"]::file-selector-button:hover {
+    border-color: var(--color-edge-strong);
   }
 }
 
@@ -101,87 +234,12 @@
   font-size: var(--text-label);
   line-height: 1.45;
 }
-/* A page's title: one to a page. 28px, 32px from tablet width. */
-@utility type-page {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.75rem;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  @variant md {
-    font-size: 2rem;
-  }
-}
-/* A section's heading: 21px. */
-@utility type-section {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.3125rem;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-}
-/* A heading inside a section, or a row's name: 18px. */
-@utility type-sub {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.125rem;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-}
-/* The one big number of a tile: 26px, figures that line up. */
-@utility type-number {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.625rem;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-}
-/* The sentence under a title that says what the page is for. */
-@utility type-lede {
-  font-size: 1.0625rem;
-  line-height: 1.5;
-}
 /* A hint under a field, or a line of small print. */
 @utility type-hint {
   font-size: 0.875rem;
   line-height: 1.5;
 }
 
-/* A page's section on its own card: its heading is the card's first line. */
-@utility section-card {
-  border-radius: var(--radius-panel);
-  background-color: var(--color-paper-raised);
-  box-shadow: var(--shadow-card);
-  padding: 1.25rem var(--spacing-card);
-  @media (width >= 40rem) {
-    padding: 1.5rem;
-  }
-}
-/* A soft tile: what belongs together inside a card, or what is not there yet. A tint, no line. */
-@utility tile {
-  border-radius: var(--radius-tile);
-  background-color: var(--color-tint-1);
-}
-/* A list on one card: a faint line between two rows and none at the ends. */
-@utility list-card {
-  border-radius: var(--radius-panel);
-  background-color: var(--color-paper-raised);
-  box-shadow: var(--shadow-card);
-  padding: 0.5rem var(--spacing-card);
-  & > * + * {
-    border-top: 1px solid var(--color-rule-faint);
-  }
-}
-/* The same list inside a card or a dialog: on a soft tile. */
-@utility list-tile {
-  border-radius: var(--radius-tile);
-  background-color: var(--color-tint-1);
-  padding: 0.25rem 1rem;
-  & > * + * {
-    border-top: 1px solid var(--color-rule-faint);
-  }
-}
 /* Something to notice: a soft tile. Grey for news; notice-bad, notice-ok and notice-warn say more. */
 @utility notice {
   border-radius: var(--radius-field);
@@ -208,17 +266,24 @@
 }
 /* A text box, a select or a text area. */
 @utility field {
-  min-height: var(--spacing-control);
+  min-height: var(--h);
   width: 100%;
   border: 1px solid var(--color-edge);
   border-radius: var(--radius-field);
   background-color: var(--color-paper-raised);
-  padding-inline: 0.875rem;
-  font-size: 1rem;
+  padding-inline: 0.75rem;
+  font-size: var(--field-text);
   color: var(--color-ink);
   transition: border-color 150ms;
   &:hover:not(:disabled) {
     border-color: var(--color-edge-strong);
+  }
+  &[aria-invalid="true"]:not(:disabled) {
+    border-color: var(--color-bad);
+  }
+  &:disabled {
+    background-color: var(--color-tint-1);
+    color: var(--color-ink-soft);
   }
 }
 /* A link inside words: underlined, and darker red under the pointer. */
@@ -229,144 +294,5 @@
   &:hover {
     color: var(--color-accent-ink);
     text-decoration-color: currentColor;
-  }
-}
-
-html {
-  color-scheme: light;
-  background: var(--color-paper);
-}
-
-body {
-  min-height: 100dvh;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.4;
-  text-rendering: optimizeLegibility;
-}
-
-::selection {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-accent-ink);
-  outline-offset: 2px;
-}
-
-/* The browser's own Choose file button, in the neutral button's look (buttonClass). */
-input[type="file"]::file-selector-button {
-  min-height: 2.25rem;
-  margin-right: 0.75rem;
-  padding-inline: 1rem;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-small);
-  background: var(--color-paper-raised);
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-input[type="file"]::file-selector-button:hover {
-  border-color: var(--color-edge-strong);
-}
-
-button,
-a,
-input,
-select,
-textarea,
-summary {
-  touch-action: manipulation;
-  /* Buttons show their own press (active:), not the browser's grey flash. */
-  -webkit-tap-highlight-color: transparent;
-}
-
-/*
- * A dialog: a card that floats, rising into place over a dim layer and
- * sinking away when closed. On a phone it is a sheet from the bottom edge,
- * and closes back to it. It takes no taps while leaving.
- */
-dialog.sheet {
-  width: min(36rem, calc(100% - 2rem));
-  margin: auto;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-panel);
-  background: var(--color-paper-raised);
-  color: var(--color-ink);
-  box-shadow: var(--shadow-float);
-  transition:
-    opacity 0.16s ease-out,
-    transform 0.26s var(--ease-arrive),
-    overlay 0.26s allow-discrete,
-    display 0.26s allow-discrete;
-}
-
-dialog.sheet:not([open]) {
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(0.5rem);
-  transition-timing-function: ease-in, var(--ease-travel);
-}
-
-@starting-style {
-  dialog.sheet[open] {
-    opacity: 0;
-    transform: translateY(0.75rem);
-  }
-}
-
-@media (width < 48rem) {
-  dialog.sheet {
-    width: 100%;
-    max-width: 100%;
-    max-height: calc(100dvh - 2rem);
-    margin: auto 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
-  }
-
-  /* A sheet is solid: it moves, it does not fade. */
-  dialog.sheet:not([open]) {
-    opacity: 1;
-    transform: translateY(100%);
-  }
-
-  @starting-style {
-    dialog.sheet[open] {
-      opacity: 1;
-      transform: translateY(100%);
-    }
-  }
-}
-
-dialog.sheet::backdrop {
-  background: rgb(27 25 22 / 0.4);
-  transition:
-    background-color 0.26s ease-out,
-    overlay 0.26s allow-discrete,
-    display 0.26s allow-discrete;
-}
-
-dialog.sheet:not([open])::backdrop {
-  pointer-events: none;
-  background: rgb(27 25 22 / 0);
-}
-
-@starting-style {
-  dialog.sheet[open]::backdrop {
-    background: rgb(27 25 22 / 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  dialog.sheet,
-  dialog.sheet::backdrop {
-    transition: none;
   }
 }

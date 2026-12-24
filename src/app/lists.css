@@ -1,0 +1,578 @@
+/*
+ * Lists (`DataTable`). One table in three shapes, by the width of the list
+ * itself (measured with the longest words of each column, 24 Dec 2026):
+ *   under 43rem      rows of two lines
+ *   from 43rem       a table with the main columns: from a tablet of 820px, upright
+ *   from 59.5rem     a table with every column
+ * The same two widths for every list, so that they change shape together.
+ *
+ * A row is a grid in each of them. Its link covers all of it, and Safari takes no
+ * table row as the frame for that.
+ */
+.data-list {
+  container: list / inline-size;
+  min-width: 0;
+  overflow: clip;
+  border-radius: var(--radius-panel);
+  background: var(--color-paper-raised);
+  box-shadow: var(--shadow-card);
+}
+
+/* Over the rows: how many there are, and their order. It is the only way to an order that has no column, such as the newest first. */
+.list-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: max(2.5rem, var(--h));
+  padding: 0 12px 0 16px;
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.list-top > p {
+  align-self: center;
+}
+
+.list-top .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  outline-offset: -4px;
+}
+
+/* The old rows stay while new ones load. A quick answer never shows the dimming. */
+.list-top,
+.list-table,
+.list-empty {
+  transition: opacity 200ms var(--ease-arrive);
+}
+
+.is-old > :is(.list-top, .list-table, .list-empty) {
+  opacity: 0.45;
+  transition-delay: 150ms;
+}
+
+.list-table,
+.list-table :is(thead, tbody, tfoot, th, td) {
+  display: block;
+}
+
+.list-table {
+  font-size: 0.8125rem;
+}
+
+.list-table :is(th, td) {
+  min-width: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.list-table tr {
+  position: relative;
+  display: grid;
+}
+
+.list-table tbody > tr:has(.row-name) {
+  cursor: pointer;
+}
+
+.list-table :is(tbody > tr + tr, tfoot > tr) {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+@media (hover: hover) {
+  .list-table tbody > tr:has(.row-name):hover {
+    background: var(--color-tint-1);
+  }
+}
+
+/* The row that was opened last, to find the place again. */
+.list-table tr[data-opened] {
+  background: var(--color-tint-1);
+  box-shadow: inset 3px 0 0 var(--color-edge-strong);
+}
+
+@media (forced-colors: active) {
+  .list-table tr[data-opened]::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: Highlight;
+  }
+}
+
+/* The link in a row covers all of the row, so the focus goes round all of it. */
+.row-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  /* Clear of the headings, which stay in view. */
+  scroll-margin-block: calc(var(--h) + 12px);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.row-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.row-name:focus-visible {
+  outline: none;
+}
+
+.list-table tr:has(.row-name:focus-visible) {
+  outline: 2px solid var(--color-accent-ink);
+  outline-offset: -2px;
+}
+
+/* A button or a link of its own in a row lies over the link that covers the row. */
+.row-tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* A link among words is as high as a button to press, and takes no more room than they do. */
+.row-link,
+.list-joins > :is(a, button) {
+  margin-block: calc((1.25rem - var(--h)) / 2);
+  padding-block: calc((var(--h) - 1.25rem) / 2);
+}
+
+/* A link to somewhere else, in a row that is itself a link. */
+.row-link {
+  text-decoration: underline;
+  text-decoration-color: var(--color-edge-strong);
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .row-link:hover {
+    color: var(--color-accent-deep);
+    text-decoration-color: currentcolor;
+  }
+}
+
+.list-table .is-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.list-table tfoot {
+  color: var(--color-ink-soft);
+}
+
+/* A name with something beside it, which goes under it where the name is long. */
+:is(.is-shops, .is-people, .is-demos) td.col-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+:is(.is-shops, .is-people, .is-demos) .row-more {
+  min-width: 0;
+  color: var(--color-ink-soft);
+}
+
+.list-table .font-mono {
+  font-size: 0.75rem;
+}
+
+/* Two lines: the name and the state, and under them the rest in quieter words. */
+@container list (width < 43rem) {
+  .list-top {
+    border-bottom: 1px solid var(--color-rule-faint);
+  }
+
+  /* The names of the columns are still there for a screen reader. */
+  .list-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .list-table th > button,
+  .list-table .in-table {
+    display: none;
+  }
+
+  .list-table :is(tbody, tfoot) > tr {
+    grid-template-columns: minmax(0, 1fr) fit-content(55%);
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 11px 16px;
+  }
+
+  .row-name {
+    font-size: 0.875rem;
+  }
+
+  .list-table .is-end {
+    justify-self: end;
+    text-align: right;
+  }
+
+  .list-table .is-quiet {
+    color: var(--color-ink-soft);
+  }
+
+  :is(.is-shops, .is-people, .is-demos) .row-more {
+    flex-basis: 100%;
+  }
+
+  /* A shop: its name and the figure that the list goes by, then its state, its plan and its last order, and one more figure. */
+  .is-shops .is-first {
+    order: 1;
+  }
+
+  .is-shops .col-state {
+    order: 2;
+    color: var(--color-ink-soft);
+  }
+
+  .is-shops .is-next {
+    order: 3;
+    color: var(--color-ink-soft);
+  }
+
+  /* Somebody: their shop or email with their state, then the kind of shop and the till, as much of them as one line has room for. */
+  .is-people .col-kind {
+    grid-column: 1 / -1;
+  }
+
+  .is-people .col-kind .in-rows {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A demo: its name and how much it is used, and at the end of both lines its link to send and what else there is. */
+  .is-demos tbody > tr {
+    grid-template-areas: "name page more" "orders page more";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 6px;
+  }
+
+  .is-demos .col-name {
+    grid-area: name;
+  }
+
+  .is-demos .col-orders {
+    grid-area: orders;
+    color: var(--color-ink-soft);
+    text-align: left;
+  }
+
+  .is-demos .col-page {
+    grid-area: page;
+  }
+
+  .is-demos .col-more {
+    grid-area: more;
+  }
+}
+
+/*
+ * At 320px, with a number and a state beside it, a name has room for 13 letters.
+ * So the state goes to the line under it, and the name has the row to itself.
+ */
+@container list (width < 24rem) {
+  .list-table :is(tbody, tfoot) > tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .list-table tbody .col-name,
+  .list-table tbody .col-state {
+    grid-column: 1 / -1;
+  }
+
+  .list-table tbody .col-state {
+    order: 1;
+    justify-self: start;
+    text-align: left;
+  }
+
+  .list-table tbody .is-second {
+    order: 2;
+  }
+
+  .is-shops tbody .col-state {
+    grid-column: 1;
+  }
+
+  .is-shops tbody .is-first {
+    order: 3;
+  }
+
+  .is-shops :is(.is-next, tfoot .col-state) {
+    display: none;
+  }
+
+  .is-people tbody > tr {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .is-people tbody .col-state {
+    grid-column: 1;
+    color: var(--color-ink-soft);
+  }
+
+  .is-people tbody .col-kind {
+    grid-column: 2;
+    justify-self: end;
+    max-width: 100%;
+  }
+
+  .is-demos tbody > tr {
+    grid-template-areas: "name name name" "orders page more";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .is-demos tbody .col-name {
+    grid-column: name;
+  }
+
+  /* The name takes less of its line than a finger needs under it. */
+  .is-demos tbody .row-tools {
+    margin-block: -2px -4px;
+  }
+}
+
+/* A table. */
+@container list (width >= 43rem) {
+  .list-table .in-rows {
+    display: none;
+  }
+
+  .list-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    border-bottom: 1px solid var(--color-rule);
+    background: var(--color-paper-raised);
+  }
+
+  .list-table th {
+    color: var(--color-ink-soft);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .list-table th:not(:has(> button)) {
+    padding: 0 12px;
+  }
+
+  .list-table th[aria-sort] {
+    color: var(--color-ink);
+  }
+
+  /* As wide as its column, so there is enough of it to press. */
+  .list-table th > button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-height: var(--h);
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: 500;
+    outline-offset: -4px;
+  }
+
+  .list-table th.is-number > button {
+    justify-content: flex-end;
+  }
+
+  .list-table tr {
+    align-items: center;
+    padding: 0 4px;
+  }
+
+  .list-table :is(tbody, tfoot) > tr {
+    min-height: var(--row);
+  }
+
+  .list-table td {
+    padding: 6px 12px;
+  }
+
+  /* What it is called, in two lines at most: the first is the name. */
+  .row-more {
+    display: block;
+    overflow: hidden;
+    color: var(--color-ink-soft);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* What was looked for, all of it. */
+  .row-more.is-whole {
+    white-space: normal;
+  }
+
+  /* What they wrote has a line of its own under their email. */
+  .is-people .row-more + .row-more {
+    flex-basis: 100%;
+  }
+
+  /* What they answered, in two lines at most. All of it is on their page. */
+  .row-said {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .is-shops tr {
+    grid-template-columns: minmax(0, 1fr) 9.5rem 3.75rem 6.75rem 5.25rem 6.25rem;
+  }
+
+  .is-people tr {
+    grid-template-columns: minmax(0, 1fr) 12.5rem 7.5rem;
+  }
+
+  .is-demos :is(.col-page, .col-own) .row-tools {
+    justify-content: flex-start;
+  }
+
+  /* The round button says itself what it is. */
+  .is-demos th.col-more {
+    font-size: 0;
+  }
+
+  .is-demos tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 6.5rem 4.25rem;
+  }
+}
+
+/* A name with too little room for its address beside it has it on a second line, in every row alike. */
+@container list ((43rem <= width < 51.5rem) or (59.5rem <= width < 64rem)) {
+  :is(.is-shops, .is-people) td.col-name {
+    padding-block: 4px;
+  }
+
+  :is(.is-shops, .is-people) .row-more {
+    flex-basis: 100%;
+  }
+}
+
+/* What the other columns say is a second line under the name, or on its page. */
+@container list (43rem <= width < 59.5rem) {
+  .list-table .is-extra {
+    display: none;
+  }
+
+  /* How much a demo is used, under its name. */
+  .is-demos tbody > tr {
+    grid-template-areas: "name page own more" "orders page own more";
+  }
+
+  .is-demos tbody .col-name {
+    grid-area: name;
+    padding-bottom: 0;
+  }
+
+  .is-demos tbody .col-orders {
+    display: block;
+    grid-area: orders;
+    padding-top: 0;
+    color: var(--color-ink-soft);
+    text-align: left;
+  }
+
+  .is-demos .col-orders .in-rows {
+    display: inline;
+  }
+
+  .is-demos tbody .col-page {
+    grid-area: page;
+  }
+
+  .is-demos tbody .col-own {
+    grid-area: own;
+  }
+
+  .is-demos tbody .col-more {
+    grid-area: more;
+  }
+}
+
+@container list (width >= 59.5rem) {
+  .is-shops tr {
+    grid-template-columns: minmax(0, 1fr) 9.5rem 3.75rem 9rem 6.75rem 5.25rem 6.25rem 5rem;
+  }
+
+  .is-people tr {
+    grid-template-columns: minmax(0, 1.7fr) 12.5rem 7.5rem minmax(0, 0.8fr) minmax(0, 1fr);
+  }
+
+  .is-demos tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 6.5rem 8.75rem 5.75rem 4.25rem;
+  }
+}
+
+.list-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  color: var(--color-ink-soft);
+  text-align: center;
+}
+
+.list-empty > svg {
+  color: var(--color-edge-strong);
+}
+
+/* The ways on from there: another tab, or everything again. */
+.list-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* How one more gets into the list. */
+.list-joins {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+/* Where the rows will be, before the first answer. */
+.list-wait > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 1.375rem 16px;
+}
+
+.list-wait > div + div {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.list-wait span {
+  width: 45%;
+  height: 0.625rem;
+  border-radius: 999px;
+  background: var(--color-tint-2);
+}
+
+.list-wait span + span {
+  width: 18%;
+}
