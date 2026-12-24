@@ -90,6 +90,8 @@ export const test = base.extend<Dan>({
   page: async ({ page, session }, give) => {
     await signedInAs(page, session);
     await give(page);
+    // An answer that `change` was still reading when the test ended is no fault.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   },
   asDan: async ({ request, session }, give) => give(asker(request, APP, session.token)),
   join: async ({ request, asDan }, give) =>
@@ -137,6 +139,9 @@ export async function change(page: Page, changes: Record<string, (value: never) 
     await route.fulfill({ response, json: answer });
   });
 }
+
+/** A press right after something opened or closed is dropped (`src/lib/double-press.ts`), and a test is quicker than anybody's hand. */
+export const aMoment = (page: Page) => page.waitForTimeout(550);
 
 /** Nothing sticks out of the window sideways, so nothing scrolls that way. */
 export async function fits(page: Page) {

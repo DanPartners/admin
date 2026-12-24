@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { change, cloud, EMAIL, expect, fits, OFF, on, stampOf, test } from "./dan";
+import { aMoment, change, cloud, EMAIL, expect, fits, OFF, on, stampOf, test } from "./dan";
 
 /* The frame round every page: the menu, the bar on a phone, Search, the questions, and what it says when somebody is silent (DAN-227). */
 
@@ -162,7 +162,8 @@ test("a silent database or cloud keeps Dan signed in and says who is silent on e
     if (silent === "database") return route.fulfill({ json: { data: null, errors: [{ message: "Something went wrong. Try again.", extensions: { code: "internal" } }] } });
     return silent === "cloud" ? route.abort() : route.fallback();
   });
-  await menuLink(page, "People").click();
+  // A page that has read nothing yet: what was read a moment ago is not asked again.
+  await menuLink(page, "Terms").click();
   await expect(line).toContainText("Dan's cloud answers, but its database does not. Every shop may be affected.");
   await expect(menuLink(page, "Home")).toBeVisible();
   await menuLink(page, "Activity").click();
@@ -217,6 +218,7 @@ test("a question that stops a shop has the focus on the safe answer, and a secon
   await expect(page.getByTestId("close-shop-cancel")).toBeFocused();
   await page.getByTestId("close-shop-confirm").dispatchEvent("click", { detail: 2 });
   await expect(question).toBeVisible();
+  await aMoment(page);
   await page.keyboard.press("Enter");
   await expect(question).toBeHidden();
   expect((await asDan<{ shop: { status: string } }>("query($id: String!) { shop(id: $id) { status } }", { id: shop.id })).shop.status).not.toBe("closed");
@@ -236,15 +238,18 @@ test("a link that is shown once is not lost by a slip: Close, Escape, the menu a
   expect(link).toMatch(/\/join#[0-9a-f]{64}$/);
 
   for (const slip of [() => page.getByTestId("shown-close").click(), () => page.keyboard.press("Escape"), () => page.goBack()]) {
+    await aMoment(page);
     await slip();
     await expect(question).toContainText("Leave without copying it?");
+    await aMoment(page);
     await question.getByRole("button", { name: "Stay here" }).click();
     await expect(page.getByTestId("shown-value")).toHaveValue(link);
   }
   await expect(heading(page, "People")).toBeVisible();
 
+  await aMoment(page);
   await page.getByTestId("shown-copy").click();
-  await expect(page.getByTestId("shown-copy")).toHaveText("Copied");
+  await expect(page.getByTestId("shown-copy")).toContainText("Copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
   await page.getByTestId("shown-close").click();
   await expect(question).toBeHidden();

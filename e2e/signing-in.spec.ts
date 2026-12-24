@@ -96,19 +96,20 @@ test("a sign-in that has ended says so and leads back to the same page, and a si
   await signedIn(page);
   const { token } = (await stored(page))!;
 
-  // Ended from another device: the next thing the page asks tells it.
+  // Ended from another device: the next thing a page asks tells it. Activity has read nothing yet.
   await page.goto("/shops?show=demo");
   await expect(page.getByTestId("demo-row").first()).toBeVisible();
   await request.post(`${cloud}/graphql`, { headers: { origin: APP, authorization: `Bearer ${token}` }, data: { query: "mutation { signOut }" } });
-  await page.getByRole("link", { name: "People", exact: true }).click();
+  await page.getByRole("link", { name: "Activity", exact: true }).click();
   await expect(page.getByTestId("why-out")).toHaveText("Your sign-in has ended. Sign in again, and the page you were on opens.");
   await signIn(page);
-  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Activity" })).toBeVisible();
 
   // The cloud does not hear the sign-out: this browser is signed out all the same, and says what that leaves.
   await page.route(`${cloud}/graphql`, (route) => (route.request().postData()?.includes("signOut") ? route.abort() : route.fallback()));
   await page.getByTestId("account").click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByTestId("why-out")).toContainText("You are signed out here, but Dan's cloud did not hear it.");
-  expect(await stored(page)).toBeNull();
+  // Nothing of the sign-in is kept, only the reason, so that a reload and the other tabs say it too.
+  expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe("here_only");
 });

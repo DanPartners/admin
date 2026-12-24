@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { change, cloud, dashboard, EMAIL, expect, joinWith, OFF, on, putOnSale, sendTheForm, stampOf, test } from "./dan";
+import { aMoment, change, cloud, dashboard, EMAIL, expect, joinWith, OFF, on, putOnSale, sendTheForm, stampOf, test } from "./dan";
 
 /* What Dan does in the admin app, one job after the other, as a real cloud lets him (DAN-46). Each test makes the shops and people it needs. */
 
@@ -15,8 +15,6 @@ const SUPPORT_LINK = new RegExp(`^${dashboard}/support#[0-9a-f]+$`);
 
 /** The question that a button opened, by its id in `src/components/asks.tsx`. */
 const question = (page: Page, id: string) => page.getByTestId(`${id}-dialog`);
-/** A press right after something opened or closed is dropped (`src/lib/double-press.ts`), and a test is quicker than anybody's hand. */
-const aMoment = (page: Page) => page.waitForTimeout(550);
 async function sayYes(page: Page, id: string) {
   await expect(question(page, id)).toBeVisible();
   await aMoment(page);

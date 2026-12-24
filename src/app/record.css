@@ -421,6 +421,22 @@
   text-align: right;
 }
 
+/* With much larger text "Completed" would run into the sum. */
+@container orders (width < 16rem) {
+  .order-list > li {
+    grid-template-areas:
+      "number total"
+      "state state"
+      "way way"
+      "time time";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .order-time {
+    text-align: left;
+  }
+}
+
 /* It fits from 34.25rem on. That would be so in a window without a menu, and not in one a little wider that has it. */
 @container orders (width >= 37.25rem) {
   .order-list > li {

@@ -1,33 +1,96 @@
 # Dan admin
 
-Dan's own admin panel (DAN-46). Private: only Dan uses it, and only two Google accounts can sign in: `admin@slashie.app` and `slashie.ltd@gmail.com`. The list lives in the cloud's settings (`DAN_ADMIN_EMAILS`), and the cloud checks every sign-in itself. Nothing in this app decides who is let in.
+Dan's own admin panel (DAN-46). Private: only Dan uses it, and only the Google accounts named in the cloud's settings can sign in (`DAN_ADMIN_EMAILS`). The cloud checks every sign-in itself. Nothing in this app decides who is let in.
 
 It talks to the [Dan cloud](https://github.com/DanPartners/cloud)'s admin API (`POST /graphql` on the cloud's own address, `https://cloud.dan.partners`; see the cloud README, "The one API", and the wiki note Cloud-GraphQL-API).
 
 ## What it shows and does
 
+**Home | Inbox | Shops | People**, then **Activity | Terms | AI keys** (`src/lib/nav.ts`: a new page is one line there). **Search** (Ctrl K, or ⌘ K) finds a shop, a demo, a person, a domain or a page from anywhere, by name, address name, email or id.
+
 | Page | What is there |
 | --- | --- |
-| Overview | What is waiting for Dan, first (DAN-226): a service that is down, domains ready to connect, people who asked to join and have no invite yet, and domains an owner removed that can come out of Vercel, each with a button to where it is done, or that nothing is waiting. Then the platform's services (database, Stripe card payments, Dan's fee, Uber Direct, Google sign-in) in a line, each of them behind **See each service** (open when one is down), and the counts: shops, and active ones (not suspended by Dan). Demo and test shops are not counted. |
-| Shops | Every shop, newest first, with a search: Dan's status (Active, Suspended), its plan, card payments, the owner's email. Demo shops are on their own page. Test shops are listed, marked **Test**. For today, 7 days or 30 days (DAN-60): all real shops' orders, sales and online share of sales together (demo and test shops left out), and each shop's, which the list can be ordered by. **New test shop** (DAN-160) opens its form: a real shop for trying Dan as an owner would, copied from a demo (which gives it its kind of shop, its menu, photos and settings), on Dan Basic or Dan Pro, for an owner email no shop has; the cloud emails the owner a link to choose a password, shown once here too. Dan's use `mock+<address name>@dan.partners`. In the activity log. |
-| A shop | The same in full, its usage and sales (orders, sales, online share and average order, with the sales split by where the order came from, how it is received and how it is paid), its last 20 orders (read only), and whether the owner has it open, taking orders, or closed (DAN-88; the owner's own switch, which Dan only reads). Actions: open as owner (a support session, DAN-62), a reset link for the owner, suspend and restore (Dan's own, until DAN-88 called close and reopen), the shop's own deal, and resetting its Stripe connection, Uber Direct (DAN-61) or Square (DAN-243). For a shop whose POS is Square, the card payments say how its Square stands; **Reset Square connection** ends Dan's access to its Square account, so the owner connects again. A test shop is marked **Test**. What stops a shop or takes it away is in the small menu at the end of its title (DAN-226): **Suspend shop**, and **Remove for good** (DAN-160), for a real or test shop, not a demo: after Dan types its address name, its record, database, photos, unused links and AI sign-ins are deleted and its address name is free again; its terms acceptances stay, and it is in the activity log. It cannot be undone. Its Stripe account and any own domains in Vercel are not touched: the dialog says so when it has them. **Menu draft** (DAN-144): a CSV in Dan's menu columns, up to 1 MB, saved as a draft on the shop's Menu page, which its owner checks and publishes; nothing reaches customers until they do. Not for a suspended shop. |
-| Plans | Each shop's plan, Dan Basic or Dan Pro (DAN-109), in the shop list and on its page, where **Move to Dan Pro** or **Move to Dan Basic** changes it after a confirm, and the activity log keeps it. Pro unlocks every Pro feature at once; it has no price yet, so nothing is charged. |
-| Demo shops | Every demo shop (DAN-105), by address name, with its name, its own address and orders today: shops anyone can order from and open the dashboard of as a visitor, whose orders go after two hours. **New demo shop** opens the form that copies a demo to a new address (checked by the cloud like any shop's), with names in English and Chinese: its menu, options and extras, charges and discounts, allergens, colour, logo, ordering settings and photos, and no orders or activity. **Open as owner** as for any shop. **Remove**, in the small menu at the end of its row and after a confirm, deletes its database, photos and record. The built-in ones (Takoyaki Party at `demo`, Pearl Party at `pearl-party`, Mill Lane Café at `mill-lane`, The Oak Room at `the-oak-room`, Elm & Co at `elm-and-co`) come back, as they first were, when the cloud next starts; while one is missing, **Make the built-in demos again** makes it at once (DAN-116). Each action is in the activity log. **Own address** (DAN-121) switches a demo's own `<address name>.dan.partners` on or off, after a confirm and in the activity log: a demo keeps it whatever its plan (for a real shop it is part of Dan Pro), and its links and QR codes keep using its main address. |
-| Own domains | Domains owners on Dan Pro are connecting to their shops themselves (DAN-52 part B, DAN-123), from the dashboard's Settings, Domain: at most 3 a shop. Ready ones first (the owner's DNS record points at Dan), then removed, waiting for DNS and refused, each with its shop and plan, the record the owner was told to add, who runs their DNS, and what the cloud's last check found (it checks every five minutes). **Connect** (after adding the domain in the ordering site's Vercel project, Settings, Domains, and waiting for Vercel to show it valid; the page lists the steps) makes it work at once; it warns when the cloud has not seen the record yet, and the cloud refuses it for a shop on Basic. **Refuse** asks for a reason the owner reads. A domain the owner removed has already stopped working: take it out of Vercel, then **Done, out of Vercel** clears it. Each action is in the activity log. No email is sent: this page is where Dan sees what is waiting. |
-| Waiting list | Who asked to join, with what they said about their shop on the website's form: its name and type, their till or POS, what they would like, where they heard of Dan, and a message (DAN-238). The people waiting for an invite first, then the ones invited, then the ones who joined, newest first in each (DAN-226). Invite them, or **Invite someone** with any email. |
-| Terms | The terms in force; publish a new version (pasted or from a file); withdraw the version in force (DAN-73), which the page suggests when the text looks like a draft. |
-| Activity | Every sign-in and action, who did it and when. A change an AI assistant made is listed under its key: "AI key <name>, made by <email>". |
-| AI keys | Keys for Dan's admin MCP (DAN-116), which let an AI assistant such as Claude Code list, make and remove demo shops, switch a demo's own address on or off (`set_demo_subdomain`, DAN-119), make the built-in demos again, save a menu it has read from a shop's photo, PDF or web page as a draft in that shop (`draft_shop_menu`, DAN-144), save translations of a Dan Pro shop's menu names as drafts (`draft_shop_menu_names`, DAN-137), and read the overview counts, the shops and their recent orders; nothing else. **New key** asks for its name and shows the key once, with where it goes (the `X-Dan-Admin-Key` header for `<cloud>/mcp`). The list shows each key's name, last 4 characters, who made it, when, and when it was last used. **Revoke** stops a key at its next request; revoked keys stay listed. The cloud keeps only each key's hash and decides what a key may do. |
+| Home | What needs Dan, first (DAN-226): a service that is down, then what waits longest in the Inbox, each row leading to that very item, and whose turn the rest is. Then the last things done; how the real shops are doing over today, 7 days or 30 days; how many shops there are of each sort, each number leading to the list it counts; the platform's services, open when one is down; and the terms in force. Nothing is done on Home itself. |
+| Inbox | Everything that waits for Dan in one list (DAN-227), with a tab for join requests and one for own domains. **Show, Their turn** has what waits for somebody else. After something is done the next item opens. |
+| Shops | Three tabs. **Real:** each shop's state, plan, orders, sales and online share over the chosen days, with filters and an order. **Test** (DAN-160): real shops for trying Dan as an owner would, made with **New test shop**. **Demo** (DAN-105): shops anyone can order from, made with **New demo shop**. |
+| A shop | Whether customers can order, and when they cannot: why, since when, and what to tell the owner. Then its facts, its orders, its sales, what Dan did there, and its card payments. **Open as owner** and **Reset link** stand in the open; the rest is behind the round button with three dots. |
+| People | Everybody who asked to join Dan, was invited or owns a shop. Never customers. **Invite someone** takes any email. A person's page has what they wrote on the website's form (DAN-238), where they stand, and **Take off the list**. |
+| Activity | Every sign-in and action, who did it and when: the newest 500. A change an AI assistant made is listed under its key: "AI key <name>, made by <email>". |
+| Terms | The terms in force and who has accepted them; publish a new version, pasted or from a file; withdraw the version in force (DAN-73), which the page suggests when the text looks like a draft. |
+| AI keys | Keys for Dan's admin MCP (DAN-116), for an AI assistant such as Claude Code, and what one can do. |
 
-Every action says what will happen and asks to confirm. Nothing that stops or removes something is one press away: it is in a small menu, and the red button is the last one, in the dialog (DAN-226). A link is shown once, with a copy button. The page refreshes only after you close it, so the link cannot vanish before you copy it, and once closed it is gone from the page. Links are never recorded. Dan can read every shop but changes only Dan's own things, never a shop's menu or orders (decided 27 Nov 2026). A menu draft is not a change to the menu: the owner checks and publishes it (RK, 7 Dec 2026, DAN-144).
+The addresses from before the change of 24 December 2026 lead on: `/waitlist` to People, `/domains` to the Inbox and `/demos` to the Demo tab (`next.config.ts`).
 
-**Open as owner** (DAN-62) makes a one-time link, to be opened within 5 minutes, that opens the shop's dashboard in a new tab as a support session: the owner in everything but the owner's own money and legal acts (terms and deal, Stripe, cancelling an order paid by card), for 30 minutes, in that tab only. A band at the top of the dashboard says it is Dan support and ends it. It is recorded here, and everything changed shows in the shop's own Activity as Dan support. For every shop Dan has not suspended, the demo shops included.
+### What waits
+
+`src/lib/inbox.ts` decides what waits for Dan and in what order, and Home, the Inbox and the number in the menu all ask it. These wait for Dan:
+
+- a domain that is ready to connect, of a shop on Dan Pro (the cloud refuses to connect one on Dan Basic, so that one stands under Their turn with the reason),
+- somebody who asked to join and has no invite, or who sent the form again after their invite and has no shop,
+- a domain that its owner removed, until Dan has taken it out of Vercel.
+
+The number is empty until both lists are read. It counts nothing that is a guess.
+
+### Own domains (DAN-52 part B, DAN-123)
+
+Owners on Dan Pro connect their own domains from the dashboard's Settings, Domain. The Inbox shows each with its shop, the record the owner was told to add, who runs their DNS and what the cloud's last check found (it checks every five minutes). To connect one: **Copy the domain and open Vercel**, add it to the ordering site's project under Settings, Domains, wait until Vercel shows it valid, then **Connect**. It works at once. It warns when the cloud has not seen the record yet. **Refuse** asks for a reason the owner reads. A domain the owner removed has already stopped working: take it out of Vercel, then **Done, out of Vercel** clears it. No email is sent.
+
+### A shop's page
+
+- **Whether customers can order** (`src/lib/can-order.ts`). It says that a shop has nothing for sale or no way to order that works, why it is closed (the owner's own switch, DAN-88, or by itself when no dashboard was open for five minutes) and since when, and that a shop which sells food cannot open without a phone number (DAN-273). A suspended shop is never asked, because the question starts it.
+- **Open as owner** (DAN-62) makes a one-time link, to be opened within 5 minutes, that opens the shop's dashboard in a new tab as a support session: the owner in everything but the owner's own money and legal acts (terms and deal, Stripe, cancelling an order paid by card), for 30 minutes, in that tab only. A band at the top of the dashboard says it is Dan support and ends it. It is recorded here, and everything changed shows in the shop's own Activity as Dan support. For every shop Dan has not suspended, the demo shops included.
+- **Reset link**: for an owner who forgot the password. It works once, for 24 hours, and a new one stops the one before.
+- **Its plan** (DAN-109), Dan Basic or Dan Pro. Pro unlocks every Pro feature at once; it has no price yet, so nothing is charged.
+- **Its own deal**, said in words before it is saved. It counts once the owner accepts it.
+- **Save a menu draft** (DAN-144): a CSV in Dan's menu columns, up to 1 MB, saved as a draft on the shop's Menu page, which its owner checks and publishes; nothing reaches customers until they do. Not for a suspended shop.
+- **Its card payments**, with a reset of its Stripe, Uber Direct (DAN-61) or Square (DAN-243) connection. **Reset Square connection** ends Dan's access to its Square account, so the owner connects again.
+- **Suspend shop** and **Restore shop**: Dan's own, until DAN-88 called close and reopen.
+- **Remove for good** (DAN-160), for a real or test shop, not a demo: after Dan types its address name, its record, database, photos, unused links and AI sign-ins are deleted and its address name is free again; its terms acceptances stay, and it is in the activity log. It cannot be undone. Its Stripe account and any own domains in Vercel are not touched: the question says so when it has them, and the Shops page keeps what is left to do until Dan ticks it off.
+
+### Demo and test shops
+
+- **New demo shop** copies a demo to a new address: its menu, options and extras, charges and discounts, allergens, colour, logo, ordering settings and photos, and no orders or activity. A demo's orders go after two hours. **Own address** (DAN-121) switches its `<address name>.dan.partners` on or off: a demo keeps it whatever its plan, and its links and QR codes keep using its main address. **Remove this demo** deletes its database, photos and record.
+- The six built-in ones (Takoyaki Party at `demo`, Pearl Party at `pearl-party`, Mill Lane Café at `mill-lane`, The Oak Room at `the-oak-room`, Elm & Co at `elm-and-co`, Holly Craft at `holly-craft`) come back, as they first were, when the cloud next starts. While one is missing, the Demo tab says which, and **Make the built-in demos again** makes it at once (DAN-116).
+- **New test shop** copies a demo to a real shop, on Dan Basic or Dan Pro, for an owner email no shop has; the cloud emails the owner a link to choose a password. Dan's use `mock+<address name>@dan.partners`. Test shops are marked **Test** and left out of every figure on Home.
+
+### AI keys
+
+A key lets an AI assistant list, make and remove demo shops, switch a demo's own address on or off (`set_demo_subdomain`, DAN-119), make the built-in demos again, make and remove test shops (DAN-160), save a menu it has read from a shop's photo, PDF or web page as a draft in that shop (`draft_shop_menu`, DAN-144), save translations of a Dan Pro shop's menu names as drafts (`draft_shop_menu_names`, DAN-137), and read the overview counts, the shops and their recent orders. It is shown once, with where it goes (the `X-Dan-Admin-Key` header for `<cloud>/mcp`). **Revoke** stops a key at its next request; revoked keys stay listed. The cloud keeps only each key's hash and decides what a key may do.
+
+### How every action works
+
+- **It says what will happen, and asks.** Every question of the app is written in `src/components/asks.tsx`, so that the same act has the same words everywhere. The focus is on the safe answer, and the second press of a double click is never a yes. Nothing that stops or removes something is one press away: it is behind the round button with three dots, and red (DAN-226).
+- **A link that the cloud has emailed is not shown.** "Invite emailed at 18:42" stays beside that person or shop, with **Copy the link** for somebody who says that it has not come. It is in the memory of that tab only (`src/lib/sent-links.ts`).
+- **A link that was not emailed, and an AI key, are shown once**, with a copy button. Closing them before they are copied asks once more. They are never recorded.
+- **What was done stands in one line over the foot of the page** for 8 seconds. What went wrong stays in the question.
+- **Something that could not be read says so**, with Try again, and never as 0. Each card and each list fails by itself.
+
+Dan can read every shop but changes only Dan's own things, never a shop's menu or orders (decided 27 Nov 2026). A menu draft is not a change to the menu: the owner checks and publishes it (RK, 7 Dec 2026, DAN-144).
 
 ## How it looks
 
-As the dashboard does (DAN-227): warm paper, ink and the red seal, one typeface, a card for each idea, green for on and paid, red for the next step and what needs Dan. The colours, sizes and corners in `src/app/globals.css` and the button in `src/components/button-style.ts` have the dashboard's names and values: change them there first, then here. The building blocks are in `src/components/ui.tsx`; a page is made of those and draws nothing of its own.
+It has the layout of Slashie's admin, so that Dan has one layout to get used to (RK, 24 Dec 2026, DAN-227), in Dan's own colours: warm paper, ink and the red seal, green for on, paid and done, amber for waiting, red for the next step and what needs Dan. The colours and corners in `src/app/globals.css` have the dashboard's names and values: change them there first, then here.
 
-One header row at every width: from 1024px the pages side by side and the account behind a round button, under it both behind **Menu**. Each page is a small `page.tsx` that names its tab, and its view is in `src/components`. Lists are a grid of columns on a computer and stacked, with each value's name beside it, on a phone, so nothing is wider than the screen. Text is at least 4.5 to 1 on what it stands on, and anything pressed is at least 44px.
+- **The menu** has its words where the window is wide, icons where it is not (with the words under them for a finger), and on a phone it is a bar at the foot with the four daily pages and **More**. A wide menu can be folded; the browser remembers it.
+- **Finger or mouse:** under a mouse the text is 14px and a control 36px. Under a finger everything pressed is at least 44px, and a field's text is 16px, so that an iPhone does not zoom in.
+- **Only the frame asks how wide the window is** (`@media`: the menu and the bar). Everything in a page asks how wide the page or its list is (`@container`). The code needs a few of those widths; they are in `src/lib/frame.ts`.
+- **A new width is where the words stop fitting**, in rem or em, never the size of a device. Try a page from 320 to 1920 wide: nothing may stick out, and it may not go back to a smaller shape as the window widens.
+- **What lies over a page** is a `Layer` (`src/components/layer.tsx`): a question, a menu, a form or the search. Use it for anything new: it keeps the focus, gives it back, closes with Escape, a phone's Back or a press outside, and is a sheet from the foot on a phone. A question is an `Action` (`src/lib/action.ts`), and a form is a `SideSheet`, which asks before something typed is lost.
+- **The top of a page** is `Head`, a part of a page is a `Card`, and a list is a `DataTable`: one table in three shapes, by the width of the list. The whole row is the link.
+- **A status** is a dot and a word (`StateWord`). The word always says it.
+- **Text** is at least 4.5 to 1 on what it stands on. In high contrast (`forced-colors`), on paper and with reduced motion the rules are in `src/app/modes.css`.
+- **What a page asks the cloud** goes through `src/lib/answers.ts`: an answer is shown at once when it was read before, asked again when Dan comes back to the tab, and asked again after everything that Dan changes.
+
+Each page is a small `page.tsx` that names its tab, and its view is in `src/components`. The styles are in `src/app/*.css`, one file for each kind of part.
+
+## The installed app
+
+It can be installed on a phone or a computer (DAN-227): **Install** in Chrome or Edge, **File, Add to Dock** in Safari on a Mac. On an iPhone or iPad: **More, Put on this phone**.
+
+- **It keeps no page and no answer of the cloud on the device**: only what the browser keeps too, the sign-in, a few choices such as the folded menu, and what is left to do after a shop was removed for good. The worker (`public/sw.js`) runs in the installed app only and has no cache. With no connection it shows a page of its own, with Try again.
+- **The sign-in on an iPhone.** An app on the home screen has a storage of its own, and iOS copies only the cookies there. So while the page `/put-on-this-phone` is open in Safari, the sign-in is also in a cookie: for that one page, over HTTPS to this app's own host, for an hour at most, and it goes when the page is left (`src/lib/hand-over.ts`). The app's first start takes it from there into its own storage. Only Safari on an iPhone or iPad makes that cookie.
+- **A newer version** is offered as **Update** in the menu, and loads once it is pressed (`src/lib/new-version.ts` asks `/api/version`, which holds the time of the build). Nothing loads by itself, so nothing typed is lost.
+- **The icons** are drawn from the seal by `scripts/render-icons.mjs`. After a change of the seal run it again and commit what it writes.
 
 ## Run it
 
@@ -47,13 +110,14 @@ It runs on port 3010.
 | --- | --- |
 | `NEXT_PUBLIC_DAN_CLOUD_URL` | The Dan cloud (`https://cloud.dan.partners` in production). |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Dan's Google OAuth client id (web). Public, not a secret; the cloud must have the same one in `DAN_GOOGLE_CLIENT_ID`. |
+| `NEXT_PUBLIC_DAN_ORDER_URL`, `NEXT_PUBLIC_DAN_DASHBOARD_URL` | Optional: the ordering site and the dashboard that the links lead to. Without them the live ones. |
 | `NEXT_PUBLIC_DAN_STAND_IN_GOOGLE` | Local runs and tests only: the stand-in for Google (`e2e/stand-ins/google.mjs`). Ignored in a production build. |
 
-The sign-in is kept in the browser (localStorage) and shared by its tabs (DAN-124): it lasts until 30 days after Dan last used it, each visit renewing it in the cloud, and signing out in one tab signs out the others. A sign-in the earlier version kept for one tab is moved over once. **Sign out everywhere**, behind the account button (in **Menu** on a phone), ends every admin sign-in for Dan's email, on every device, after asking; it is in the activity log. On a shared computer, sign out when finished. No secret is ever set here.
+The sign-in is kept in the browser (localStorage) and shared by its tabs (DAN-124): it lasts until 30 days after Dan last used it, each visit renewing it in the cloud, and signing out in one tab signs out the others. When it has ended, the sign-in page says so and then opens the page Dan was on. **Sign out everywhere**, behind the account button (behind **More** on a phone), ends every admin sign-in for Dan's email, on every device, after asking; it is in the activity log. On a shared computer, sign out when finished, and keep a passcode on a phone that has the app. No secret is ever set here.
 
 ## Deploy
 
-A Vercel project from this repo, at `admin.dan.partners`, with the two `NEXT_PUBLIC_` settings above. The Google client and the cloud's settings are in the cloud's DEPLOY.md, step 5. The app sends `X-Frame-Options: DENY` and tells search engines to stay away.
+A Vercel project from this repo, at `admin.dan.partners`, with the first two `NEXT_PUBLIC_` settings above. The Google client and the cloud's settings are in the cloud's DEPLOY.md, step 5. The app sends `X-Frame-Options: DENY` and tells search engines to stay away.
 
 ## Testing
 
@@ -65,36 +129,29 @@ npm test
 npm run lint
 ```
 
-The browser test drives the real panel against a real Dan cloud and the stand-in for Google:
+The browser tests drive the real panel against a real Dan cloud and the stand-ins for Google and for DNS over HTTPS:
 
 ```bash
 node e2e/stand-ins/google.mjs
 ```
 
-Start the cloud with `DAN_STORAGE_DIR` set to an empty folder (the demo shops' photos are kept there; the cloud makes the five built-in demos at start, which takes about half a minute in a debug build), `DAN_DASHBOARD_ORIGINS=http://localhost:3000` first in its list (the support link goes to the first dashboard address; the test expects this one, or `DAN_E2E_DASHBOARD_ORIGIN`), `DAN_GOOGLE_CLIENT_ID=dan-admin-e2e.apps.googleusercontent.com DAN_ADMIN_EMAILS=admin@slashie.app,slashie.ltd@gmail.com DAN_ADMIN_ORIGINS=http://localhost:3010 DAN_GOOGLE_CERTS_URL=http://127.0.0.1:9140/certs`, then:
-
-```bash
-DAN_E2E_ADMIN=1 npx playwright test
-```
-
-It checks that another Google account is refused, and that Dan can sign in, read the overview, invite someone (who then joins), see someone who asked counted on Overview until they are invited (DAN-226), make the one-time link that opens that shop as its owner in the dashboard (the link is not followed: support sessions are the dashboard's to test), suspend the shop and restore it, move it to Dan Pro and back, set a deal, and see it all in the activity log. The shop it makes is the only shop it changes, though it also adds to the waiting list and Dan's activity log. It joins one shop a run, and the cloud lets one address join 20 times an hour; restarting the cloud clears the count. On 2 Dec 2026 (DAN-95) it passed against a local cloud.
-
-A second test (DAN-105, DAN-121) checks the demo shops: the five built-in ones are listed there and not in the shop list, with Pearl Party's own address on; Dan makes one from Takoyaki Party, switches its own address on and off again, an address already taken is refused with the cloud's words, its page leads back to the demo shops, Open as owner makes its one-time link, Remove takes it away, and the activity log has it all. It removes the demo it makes. On 4 Dec 2026 it passed against a local cloud.
-
-A third test (DAN-116) makes an AI key, reads it from the dialog once, and uses it as an assistant would (no browser, the key in `X-Dan-Admin-Key`) to remove The Oak Room through the admin MCP; then Make the built-in demos again brings it back, the key's last use shows, Revoke stops it (the next MCP request gets 401), and the activity log names the key for its change and Dan for his. On 4 Dec 2026 all three tests passed against a local cloud.
-
-A test for DAN-160 needs nothing more: Dan makes a test shop from Mill Lane Café on Dan Pro (the form's button stays off until the owner email is one), the password link is shown once, the shop is listed marked Test on Dan Pro and the platform figures say test shops are left out; on its page, Remove for good stays off until its address name is typed (in any case), then the shop is gone from the list; a demo's page has no Remove for good; the activity log has both. It removes the shop it makes. On 17 Dec 2026 it passed against a local cloud, with the DAN-105, DAN-116, DAN-124 and DAN-144 tests and the first.
-
-A fourth test (DAN-123) needs the stand-in for DNS over HTTPS too, so the cloud never asks real DNS:
-
 ```bash
 node e2e/stand-ins/dns.mjs
 ```
 
-Start the cloud with `DAN_DNS_URL=http://127.0.0.1:9150/resolve DAN_OWN_DOMAIN_CNAME=b9873fdfead3f38d.vercel-dns-017.com` as well, then run with `DAN_E2E_DNS=http://127.0.0.1:9150`. It makes a shop on Dan Pro whose owner adds three domains (the test sets their DNS at the stand-in: Cloudflare's nameservers, one CNAME pointing at Vercel); the ready one is listed first with its record and DNS company, Connect on a waiting one warns, Connect on the ready one connects it (the owner's addresses then have it), Refuse wants a reason and the owner then reads it, a connected domain the owner removes shows as Removed until Done clears it, and the activity log has it all. Without `DAN_E2E_DNS` it is skipped. 
+Start the cloud with `DAN_STORAGE_DIR` set to an empty folder (the demo shops' photos are kept there; the cloud makes the six built-in demos at start, which takes about half a minute in a debug build), `DAN_DASHBOARD_ORIGINS=http://localhost:3000` first in its list (the support link goes to the first dashboard address; the tests expect this one, or `DAN_E2E_DASHBOARD_ORIGIN`), `DAN_ADMIN_EMAILS` with the address in `e2e/dan.ts`, `DAN_GOOGLE_CLIENT_ID=dan-admin-e2e.apps.googleusercontent.com DAN_ADMIN_ORIGINS=http://localhost:3010 DAN_GOOGLE_CERTS_URL=http://127.0.0.1:9140/certs`, and `DAN_DNS_URL=http://127.0.0.1:9150/resolve DAN_OWN_DOMAIN_CNAME=b9873fdfead3f38d.vercel-dns-017.com`, so that it never asks real DNS. Then:
 
-A fifth test (DAN-124) needs nothing more: signed in, a second tab is signed in and stays so once the first closes; a sign-in kept by the earlier version for one tab is moved over; Sign out everywhere asks first, signs out every tab, and the old token no longer works; the activity log has it. The suite signs in 10 times, all the cloud takes in 5 minutes from one caller: run it again straight away and sign-in says "Too many tries" (restart the local cloud, or wait), and a new test shares the last ones' sign-in. On 4 Dec 2026 all five tests passed against a local cloud.
+```bash
+DAN_E2E_ADMIN=1 DAN_E2E_DNS=http://127.0.0.1:9150 npx playwright test
+```
 
-A sixth test (DAN-144) makes a shop, saves a menu draft in it from a CSV on its page, makes an AI key and saves a second draft through the admin MCP's `draft_shop_menu` (a price left blank, a line to check), then reads the owner's drafts as the dashboard does: both are there, made by Dan, and the menu is as it was. Revoke stops the key, and the activity log has both drafts, Dan's under his email and the key's under its name. On 8 Dec 2026 the five tests that need no stand-in for DNS passed against a local cloud.
+Without `DAN_E2E_DNS` the test of own domains is skipped.
 
-Two more (DAN-226, DAN-227) look at the pages themselves, with one sign-in between them. Overview, with the cloud's answer changed on the way (what is waiting cannot all be made on one cloud): nothing waiting says so; a service that is down comes before a domain ready to connect and someone who asked to join, and opens the list of services. On a phone: one header row and a Menu button, each page's tab is named after it, nothing is wider than the screen, Escape closes the menu and gives the button back to the keyboard, and Sign out everywhere is inside and still asks. On 23 Dec 2026 all nine tests passed against a local cloud.
+| File | What it checks |
+| --- | --- |
+| `e2e/admin.spec.ts` | Dan's jobs, one test each: invites; what somebody wrote, and the number of the Inbox; taking somebody off the list; one shop's doors, its plan and deal, its reset links; a demo; a test shop; an AI key with the admin MCP; menu drafts; own domains; what Home says; figures that cannot be read; the Inbox with the keyboard alone. |
+| `e2e/frame.spec.ts` | What is round every page: the menu, the bar on a phone, names of tabs and old addresses, Search, nothing wider than the window at 15 sizes, a silent cloud, and questions that no slip answers. |
+| `e2e/installed.spec.ts` | The installed app: its name and icons, the sign-in on an iPhone, a newer version, and the page for no connection. That last one needs a production build: `DAN_E2E_BUILT=1`. |
+| `e2e/signing-in.spec.ts` | Only the admin accounts, 30 days, all tabs together, Sign out everywhere, and a sign-in that has ended. |
+
+Every test makes the shops and people it needs (`e2e/dan.ts`), so they run in any order and on a database that is kept. All but the ones about signing in share one sign-in, because the cloud takes ten in five minutes from one caller, and it lets one address join 20 times an hour: "Too many tries" goes when the local cloud is started again.
