@@ -19,7 +19,8 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          // This site's address and never which page. Google shows its sign-in button only to a site it is told of, so it cannot be "no-referrer" (DAN-227).
+          { key: "Referrer-Policy", value: "strict-origin" },
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },
