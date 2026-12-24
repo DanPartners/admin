@@ -316,6 +316,89 @@ test("Dan moves a shop up to Dan Pro and back, and gives it a deal of its own, w
   await expect(loggedOf(page, "set_deal", shop.id)).toContainText(EMAIL);
 });
 
+test("before a shop moves to Dan Basic, the box says when its cards are printed with its own address (DAN-258)", async ({ page, join, asDan, asked }) => {
+  const stamp = stampOf();
+  const shop = await join(`Cards ${stamp}`, `cards-${stamp}`);
+  await asDan("mutation($s: String!) { setPlan(shop: $s, plan: PRO) { plan } }", { s: shop.id });
+  const own = `https://${shop.address}.dan.partners`;
+  const box = question(page, "change-plan");
+  const sentence = `Cards printed with ${own} stop working. Tell the owner to print new ones.`;
+  // As a word of its own: "subdomainAddress", which the shop's page asks for, ends the same way.
+  const asksFor = (text: string) => /\bmainAddress\b/.test(text);
+  const questions = () => asked.filter(asksFor);
+  const answered = () => page.waitForResponse((response) => response.url() === `${cloud}/graphql` && asksFor(response.request().postData() ?? ""));
+  const openBox = async () => {
+    await page.goto(`/shops/${shop.address}`);
+    await expect(page.getByTestId("shop-plan")).toHaveText("Dan Pro");
+    const response = answered();
+    await fromMore(page, shop.name, "change-plan");
+    await expect(box).toContainText(`Move ${shop.name} to Dan Basic?`);
+    await response;
+  };
+
+  // Its main address is the one that always works, as the cloud says: nothing more than before.
+  await page.goto(`/shops/${shop.address}`);
+  await expect(page.getByTestId("shop-plan")).toHaveText("Dan Pro");
+  expect(questions()).toHaveLength(0);
+  await openBox();
+  await expect(box).not.toContainText("Cards printed with");
+
+  // Its own, which no test cloud can be made to open: the answer is changed on its way.
+  await change(page, { shop: (value: { mainAddress?: string }) => (value.mainAddress ? { ...value, mainAddress: own } : value) });
+  await openBox();
+  await expect(box).toContainText(sentence);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(box.getByTestId("cards-stop")).toBeVisible();
+  expect(await box.evaluate((dialog) => [...dialog.querySelectorAll("*")].filter((one) => one.getBoundingClientRect().right > window.innerWidth).length)).toBe(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // A cloud from before does not know the field: the shop's page and the box work as they did.
+  await page.unrouteAll({ behavior: "wait" });
+  await page.route(`${cloud}/graphql`, async (route) => {
+    if (!asksFor(route.request().postData() ?? "")) return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { errors: [{ message: 'Unknown field "mainAddress" on type "AdminShop".' }] } });
+  });
+  await openBox();
+  await expect(box).not.toContainText("Cards printed with");
+  await expect(box).not.toContainText("mainAddress");
+  await sayYes(page, "change-plan");
+  await expect(said(page)).toContainText(`${shop.name} is on Dan Basic now.`);
+});
+
+test("a demo's own address that the cloud will not switch on is said in this app's words (DAN-258)", async ({ page, asDan }) => {
+  const stamp = stampOf();
+  const address = `demo-own-${stamp}`;
+  await asDan("mutation($i: NewDemoShopInput!) { createDemoShop(input: $i) { id } }", { i: { addressName: address, name: `Own ${stamp}`, nameZh: "", from: "demo" } });
+  // The cloud looks an address up only for a demo that had it as its main one, which no test can set up: the refusal is given as the cloud words it.
+  const refusals = [
+    ["address_not_ready", "這個網址暫時未能使用。你的二維碼會繼續使用一定能用的網址。", "This address does not work yet. Your QR codes stay on the address that always works."],
+    ["address_not_checked", "Dan 暫時未能檢查，請幾分鐘後再試。", "Dan could not check just now. Try again in a few minutes."],
+  ];
+  let next = 0;
+  await page.route(`${cloud}/graphql`, async (route) => {
+    if (!(route.request().postData() ?? "").includes("setDemoSubdomain")) return route.fallback();
+    const [code, chinese, english] = refusals[next];
+    const response = await route.fetch({ postData: JSON.stringify({ query: "{ me { email } }" }) });
+    await route.fulfill({ response, json: { errors: [{ message: `${english} ${chinese}`, extensions: { code } }] } });
+  });
+  await page.goto(`/shops/${address}`);
+  const own = page.getByTestId("demo-own-address-switch");
+  const box = question(page, "demo-own-address");
+  for (const [at, [, chinese, english]] of refusals.entries()) {
+    next = at;
+    await own.click();
+    await sayYes(page, "demo-own-address");
+    await expect(box).toContainText(english);
+    await expect(box).not.toContainText(chinese);
+    await page.keyboard.press("Escape");
+    await expect(box).toHaveCount(0);
+    await aMoment(page);
+  }
+  await expect(own).toHaveAttribute("aria-checked", "false");
+  await asDan("mutation($s: String!) { removeDemoShop(shop: $s) }", { s: address });
+});
+
 test("Dan makes a reset link, and another one that stops the first, which are recorded", async ({ page, request, join }) => {
   const stamp = stampOf();
   const shop = await join(`Reset ${stamp}`, `reset-${stamp}`);

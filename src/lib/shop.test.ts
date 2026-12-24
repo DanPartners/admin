@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Deal, Shop } from "./api";
-import { addressNameOf, askNow, bare, BUILT_IN_DEMOS, cardsOf, kindOf, missingDemos, orderingPage, ownAddressWorks, shopMark, shopPath, shopsAreBusy, visitorDashboard } from "./shop";
+import { addressNameOf, askNow, bare, BUILT_IN_DEMOS, cardsOf, kindOf, missingDemos, orderingPage, ownAddressWorks, ownMainAddress, shopMark, shopPath, shopsAreBusy, visitorDashboard } from "./shop";
 
 const DEAL: Deal = { percentBp: 50, fixedPence: 10, capPence: 100, freeCardOrders: 0, offerOrdersPerMonth: 100, offerMonths: 6 };
 const NO_CARDS: Shop["cards"] = { till: "none", stripeConnected: false, stripeReady: false, squareConnected: false, squareReady: false, termsAccepted: null, acceptedDeal: null, ownDeal: null };
@@ -69,6 +69,17 @@ describe("a shop's addresses", () => {
     expect(ownAddressWorks({ subdomain: true, plan: "BASIC", status: "open" })).toBe(false);
     expect(ownAddressWorks({ subdomain: true, plan: "BASIC", status: "demo" })).toBe(true);
     expect(ownAddressWorks({ subdomain: false, plan: "PRO", status: "open" })).toBe(false);
+  });
+
+  it("say which one the cards are printed with, when it is the shop's own (DAN-258)", () => {
+    const shop = { subdomainAddress: "https://lotus-house.dan.partners", domains: ["order.lotus.co.uk", "lotus.co.uk"] };
+    expect(ownMainAddress("https://lotus-house.dan.partners", shop)).toBe("https://lotus-house.dan.partners");
+    expect(ownMainAddress("https://lotus.co.uk", shop)).toBe("https://lotus.co.uk");
+    // The address that always works, which is also what an own address that is stopped leaves behind.
+    expect(ownMainAddress("https://order.dan.partners/lotus-house", shop)).toBeNull();
+    expect(ownMainAddress("https://other.example", shop)).toBeNull();
+    // A cloud that did not say.
+    expect(ownMainAddress(undefined, shop)).toBeNull();
   });
 
   it("can be made of its name, and are left empty when nothing usable is left", () => {

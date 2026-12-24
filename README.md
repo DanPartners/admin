@@ -40,7 +40,7 @@ Owners on Dan Pro connect their own domains from the dashboard's Settings, Domai
 - **Whether customers can order** (`src/lib/can-order.ts`). It says that a shop has nothing for sale or no way to order that works, why it is closed (the owner's own switch, DAN-88, or by itself when no dashboard was open for five minutes) and since when, and that a shop which sells food cannot open without a phone number (DAN-273). A suspended shop is never asked, because the question starts it.
 - **Open as owner** (DAN-62) makes a one-time link, to be opened within 5 minutes, that opens the shop's dashboard in a new tab as a support session: the owner in everything but the owner's own money and legal acts (terms and deal, Stripe, cancelling an order paid by card), for 30 minutes, in that tab only. A band at the top of the dashboard says it is Dan support and ends it. It is recorded here, and everything changed shows in the shop's own Activity as Dan support. For every shop Dan has not suspended, the demo shops included.
 - **Reset link**: for an owner who forgot the password. It works once, for 24 hours, and a new one stops the one before.
-- **Its plan** (DAN-109), Dan Basic or Dan Pro. Pro unlocks every Pro feature at once; it has no price yet, so nothing is charged.
+- **Its plan** (DAN-109), Dan Basic or Dan Pro. Pro unlocks every Pro feature at once; it has no price yet, so nothing is charged. Before a move to Dan Basic, when the shop's QR codes carry its own dan.partners address or domain, the question says that the printed cards stop working, so that Dan can tell the owner to print new ones (DAN-258).
 - **Its own deal**, said in words before it is saved. It counts once the owner accepts it.
 - **Save a menu draft** (DAN-144): a CSV in Dan's menu columns, up to 1 MB, saved as a draft on the shop's Menu page, which its owner checks and publishes; nothing reaches customers until they do. Not for a suspended shop.
 - **Its card payments**, with a reset of its Stripe, Uber Direct (DAN-61) or Square (DAN-243) connection. **Reset Square connection** ends Dan's access to its Square account, so the owner connects again.
@@ -149,7 +149,7 @@ Without `DAN_E2E_DNS` the test of own domains is skipped.
 
 | File | What it checks |
 | --- | --- |
-| `e2e/admin.spec.ts` | Dan's jobs, one test each: invites; what somebody wrote, and the number of the Inbox; taking somebody off the list; one shop's doors, its plan and deal, its reset links; a demo; a test shop; an AI key with the admin MCP; menu drafts; own domains; what Home says; figures that cannot be read; the Inbox with the keyboard alone. |
+| `e2e/admin.spec.ts` | Dan's jobs, one test each: invites; what somebody wrote, and the number of the Inbox; taking somebody off the list; one shop's doors, its plan and deal, what a move to Dan Basic says about printed cards, its reset links; a demo; a test shop; an AI key with the admin MCP; menu drafts; own domains; what Home says; figures that cannot be read; the Inbox with the keyboard alone. |
 | `e2e/frame.spec.ts` | What is round every page: the menu, the bar on a phone, names of tabs and old addresses, Search, nothing wider than the window at 15 sizes, a silent cloud, and questions that no slip answers. |
 | `e2e/installed.spec.ts` | The installed app: its name and icons, the sign-in on an iPhone, a newer version, and the page for no connection. That last one needs a production build: `DAN_E2E_BUILT=1`. |
 | `e2e/signing-in.spec.ts` | Only the admin accounts, 30 days, all tabs together, Sign out everywhere, and a sign-in that has ended. |

@@ -38,10 +38,11 @@ import { domainFoundWords, emailDeliveryWords, listed, refuseReason, removeConfi
 import { neverConnected, staysFor, type DomainItem } from "@/lib/inbox";
 import { readLeftToDo, saveLeftToDo } from "@/lib/left-to-do";
 import { INVITE_DAYS } from "@/lib/person";
-import { SHOPS } from "@/lib/questions";
+import { mainAddressOf, SHOPS } from "@/lib/questions";
 import { inviteKey, resetKey, RESET_HOURS, sentLinks } from "@/lib/sent-links";
 import { endSession, isSignedInWith } from "@/lib/session";
-import { bare, BUILT_IN_DEMOS, shopPath } from "@/lib/shop";
+import { bare, BUILT_IN_DEMOS, ownMainAddress, shopPath } from "@/lib/shop";
+import { Breaks } from "./breaks";
 import { useAnswer } from "./use-answer";
 
 /*
@@ -258,6 +259,21 @@ function proAddresses(shop: Pick<OneShop, "status" | "domains" | "subdomain" | "
   return [...(shop.subdomain ? [bare(shop.subdomainAddress)] : []), ...shop.domains];
 }
 
+/**
+ * For a move to Dan Basic: printed cards are not changed by it (DAN-258). The
+ * address is asked for as the question opens. A cloud that does not say it
+ * leaves the question as it was.
+ */
+function CardsStop({ shop }: { shop: Pick<OneShop, "id" | "domains" | "subdomainAddress"> }) {
+  const { data } = useAnswer(mainAddressOf(shop.id));
+  const address = ownMainAddress(data, shop);
+  return address ? (
+    <p data-testid="cards-stop">
+      Cards printed with <Breaks text={address} /> stop working. Tell the owner to print new ones.
+    </p>
+  ) : null;
+}
+
 export function changePlan(shop: Pick<OneShop, "id" | "name" | "plan" | "status" | "domains" | "subdomain" | "subdomainAddress">): Action {
   const toBasic = shop.plan === "PRO";
   const plan = toBasic ? "Dan Basic" : "Dan Pro";
@@ -286,6 +302,8 @@ export function changePlan(shop: Pick<OneShop, "id" | "name" | "plan" | "status"
             )}
           </p>
         ) : null}
+        {/* A demo keeps its own addresses on any plan. */}
+        {toBasic && shop.status !== "demo" ? <CardsStop shop={shop} /> : null}
       </>
     ),
     confirm: `Move to ${plan}`,

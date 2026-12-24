@@ -64,6 +64,16 @@ export function ownAddressWorks(shop: Pick<OneShop, "subdomain" | "plan" | "stat
   return shop.subdomain && (shop.plan === "PRO" || shop.status === "demo");
 }
 
+/**
+ * The main address the cloud gives, when it is the shop's own dan.partners
+ * address or one of its domains: the cards printed with it stop working on Dan
+ * Basic. Null for the address that always works (DAN-258).
+ */
+export function ownMainAddress(mainAddress: string | undefined, shop: Pick<OneShop, "subdomainAddress" | "domains">): string | null {
+  const own = [shop.subdomainAddress, ...shop.domains.map((domain) => `https://${domain}`)];
+  return mainAddress !== undefined && own.includes(mainAddress) ? mainAddress : null;
+}
+
 /** Whether a shop can take cards, and what is missing. `none`: its owner never started, which is no fault. */
 export type CardsState = {
   state: "on" | "unfinished" | "none";

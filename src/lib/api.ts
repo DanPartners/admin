@@ -280,6 +280,14 @@ export const getShops = (token: string) => gql<{ shops: Shop[] }>(`{ shops { ${S
 export const getShop = (token: string, id: string) =>
   gql<{ shop: OneShop }>(`query($id: String!) { shop(id: $id) { ${SHOP} subdomain subdomainAddress } }`, { id }, token).then((d) => d.shop);
 
+/**
+ * The address a shop's QR codes and links carry now, in full (DAN-258). Asked
+ * apart, only for the question that says it: a cloud from before does not know
+ * the field, and would refuse the whole shop with it.
+ */
+export const getMainAddress = (token: string, id: string) =>
+  gql<{ shop: { mainAddress: string } }>("query($id: String!) { shop(id: $id) { mainAddress } }", { id }, token).then((d) => d.shop.mainAddress);
+
 /** What only the running shop can say. Never for a suspended shop: see `ShopNow`. */
 export const getShopNow = (token: string, id: string) =>
   gql<{ shop: ShopNow }>("query($id: String!) { shop(id: $id) { opening { open reason since } dashboardOpen uberConnected waysReady { table collection delivery phoneNeeded } itemsForSale } }", { id }, token).then((d) => d.shop);
@@ -438,7 +446,18 @@ export const removeShop = (token: string, shop: string, confirmAddressName: stri
   gql<{ removeShop: boolean }>("mutation($s: String!, $c: String!) { removeShop(shop: $s, confirmAddressName: $c) }", { s: shop, c: confirmAddressName }, token).then((d) => d.removeShop);
 /** Switches a demo's own <address>.dan.partners on or off (DAN-121). Its main address stays; switched off while main, links go back to order.dan.partners. The cloud refuses a shop that is not a demo. */
 export const setDemoSubdomain = (token: string, shop: string, on: boolean) =>
-  gql<{ setDemoSubdomain: DemoShop }>(`mutation($s: String!, $on: Boolean!) { setDemoSubdomain(shop: $s, on: $on) { ${DEMO_SHOP} } }`, { s: shop, on }, token).then((d) => d.setDemoSubdomain);
+  gql<{ setDemoSubdomain: DemoShop }>(`mutation($s: String!, $on: Boolean!) { setDemoSubdomain(shop: $s, on: $on) { ${DEMO_SHOP} } }`, { s: shop, on }, token).then(
+    (d) => d.setDemoSubdomain,
+    (error: unknown) => {
+      const words = error instanceof AdminError ? ADDRESS_REFUSED[error.code] : undefined;
+      throw words ? new AdminError((error as AdminError).code, words) : error;
+    },
+  );
+/** The cloud words these two in both languages, for a shop's owner. This app is in English (DAN-258). */
+const ADDRESS_REFUSED: Record<string, string> = {
+  address_not_ready: "This address does not work yet. Your QR codes stay on the address that always works.",
+  address_not_checked: "Dan could not check just now. Try again in a few minutes.",
+};
 /** Makes the built-in demos (`BUILT_IN_DEMOS` in src/lib/shop.ts) again where they are missing (DAN-116). Answers the ones it made. */
 export const remakeBuiltInDemos = (token: string) =>
   gql<{ remakeBuiltInDemos: DemoShop[] }>(`mutation { remakeBuiltInDemos { ${DEMO_SHOP} } }`, {}, token).then((d) => d.remakeBuiltInDemos);

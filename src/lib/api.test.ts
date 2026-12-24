@@ -9,7 +9,9 @@ import {
   getAiKeys,
   getDemoShops,
   getDomainRequests,
+  getMainAddress,
   getMe,
+  getShop,
   getUsages,
   getWaitlist,
   gql,
@@ -139,6 +141,40 @@ describe("demo shops (DAN-105)", () => {
     expect(asked[0].variables).toEqual({ s: "s1", on: false });
     const refused = await setDemoSubdomain("token", "lotus", true).catch((error: unknown) => error);
     expect((refused as AdminError).code).toBe("not_a_demo");
+  });
+
+  it("says in this app's English why an own address is not switched on, where the cloud says it in two languages (DAN-258)", async () => {
+    const both = {
+      address_not_ready: "This address does not work yet. Your QR codes stay on the address that always works. 這個網址暫時未能使用。你的二維碼會繼續使用一定能用的網址。",
+      address_not_checked: "Dan could not check just now. Try again in a few minutes. Dan 暫時未能檢查，請幾分鐘後再試。",
+    };
+    const words = {
+      address_not_ready: "This address does not work yet. Your QR codes stay on the address that always works.",
+      address_not_checked: "Dan could not check just now. Try again in a few minutes.",
+    };
+    for (const code of ["address_not_ready", "address_not_checked"] as const) {
+      vi.stubGlobal("fetch", vi.fn(async () => answer({ errors: [{ message: both[code], extensions: { code } }] })));
+      const refused = await setDemoSubdomain("token", "s1", true).catch((error: unknown) => error);
+      expect(refused).toBeInstanceOf(AdminError);
+      expect(refused).toMatchObject({ code, message: words[code] });
+    }
+  });
+
+  it("asks for a shop's main address only when it is wanted, so that a cloud without it still shows the shop (DAN-258)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const { query } = JSON.parse(String(init.body)) as { query: string };
+        asked.push(query);
+        return answer({ data: { shop: { mainAddress: "https://lotus.dan.partners" } } });
+      }),
+    );
+    await expect(getMainAddress("token", "s1")).resolves.toBe("https://lotus.dan.partners");
+    await getShop("token", "s1");
+    // As a word of its own: "subdomainAddress" ends the same way.
+    expect(asked[0]).toMatch(/\bmainAddress\b/);
+    expect(asked[1]).not.toMatch(/\bmainAddress\b/);
   });
 
   it("passes on the cloud's refusal of a taken address", async () => {
