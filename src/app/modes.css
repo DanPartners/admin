@@ -1,0 +1,118 @@
+/* What someone asked their device for, and paper. Last, so that it counts over the shapes. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Colours that the system picks: what is only a fill here has to be a line there. */
+@media (forced-colors: active) {
+  .check input {
+    appearance: auto;
+  }
+
+  .menu-row[aria-current],
+  .bar-item[aria-current],
+  .tab[aria-pressed="true"],
+  .layer-row:is([aria-current], [aria-selected="true"]),
+  .find-row[aria-selected="true"],
+  .inbox-row[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* The line round the open page says it, and this would cut into that. */
+  .menu-row[aria-current]::before {
+    content: none;
+  }
+
+  /* A switch: a line round it, and the knob says which side it is on. */
+  [role="switch"] > span {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  [role="switch"] > span > span {
+    background-color: ButtonText !important;
+  }
+
+  .state::before,
+  .update-dot,
+  .in-the-way > li::before,
+  .time-line > li::before,
+  .inbox-group li[data-tone]::before {
+    forced-color-adjust: none;
+  }
+
+  .card,
+  .data-list,
+  .inbox-rows,
+  .layer-panel,
+  .toast,
+  .menu-count,
+  .bar-count,
+  .round-count {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* On paper there is only the page. */
+@media print {
+  .shell {
+    display: block;
+  }
+
+  .main {
+    padding: 0;
+  }
+
+  /* The space at its foot could take a sheet of its own. */
+  .page {
+    --foot: 0px;
+  }
+
+  /* What lies over the page and dims it would leave every sheet blank. */
+  .layer[open],
+  .skip-link,
+  .menu,
+  .bar,
+  .head .round,
+  .head-tools,
+  .toast-region,
+  .filters,
+  .inbox-choose,
+  .inbox-foot,
+  .inbox-keys,
+  .head-wide,
+  .head-narrow,
+  .card-foot,
+  .card-actions,
+  .card-more,
+  .read-at > .link-button,
+  .row-tools,
+  .whole-title {
+    display: none;
+  }
+
+  /* All of the title, so it is not said again under it. */
+  .head.is-record h1 {
+    display: block;
+    overflow: visible;
+  }
+
+  .page:has(> .inbox-page) {
+    height: auto;
+  }
+
+  .inbox,
+  .inbox-rows,
+  .inbox-item {
+    overflow: visible;
+  }
+}

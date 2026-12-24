@@ -4,6 +4,14 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
   allowedDevOrigins: ["127.0.0.1"],
+  // What a page was called before DAN-227: a bookmark, and the cloud's own words before that day. Not for good, so that a name can be used again.
+  async redirects() {
+    return [
+      { source: "/waitlist", destination: "/people", permanent: false },
+      { source: "/domains", destination: "/inbox?tab=domains", permanent: false },
+      { source: "/demos", destination: "/shops?show=demo", permanent: false },
+    ];
+  },
   // Dan's admin is never shown inside another site.
   async headers() {
     return [
@@ -13,6 +21,15 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+      // The installed app's worker: always the newest, and with no rights beyond this site.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
         ],
       },
     ];

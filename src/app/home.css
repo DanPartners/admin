@@ -1,0 +1,469 @@
+/*
+ * Home: what needs Dan, then how the shops are doing. On the page the parts are
+ * in the order of one column. From 59rem there are two: what was done last comes
+ * under what needs Dan, and the numbers have the wider side.
+ */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.home-needs {
+  container: needs / inline-size;
+}
+
+.home-numbers {
+  container: numbers / inline-size;
+}
+
+@container main (width >= 59rem) {
+  .home {
+    grid-template-areas:
+      "needs numbers"
+      "did numbers";
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+
+  .home-needs {
+    grid-area: needs;
+  }
+
+  .home-numbers {
+    grid-area: numbers;
+  }
+
+  .home-did {
+    grid-area: did;
+  }
+}
+
+/* The two kinds of work, each with how many wait. */
+.home-kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border-block: 1px solid var(--color-rule-faint);
+  background: var(--color-rule-faint);
+}
+
+.home-kinds a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--color-paper-raised);
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+  outline-offset: -2px;
+}
+
+.home-kinds svg {
+  flex: none;
+}
+
+.home-kinds strong {
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@container needs (width < 20rem) {
+  .home-kinds svg {
+    display: none;
+  }
+}
+
+/* As high as the rows that come in their place. */
+.home-needs .bones {
+  gap: 49px;
+  padding-block: 24px 25px;
+}
+
+.home-needs .list-empty {
+  padding-block: 32px;
+}
+
+/*
+ * On a phone a state beside it would leave a name 20 letters, and two branches
+ * of one shop begin with the same 20. So the name has the first line alone, and
+ * the state takes the place of the kind, as in the Inbox: the icon shows that,
+ * and a screen reader hears it.
+ */
+@container needs (16rem <= width < 24rem) {
+  .home-needs .inbox-text:has(.inbox-due) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 10px;
+  }
+
+  .home-needs .inbox-text:has(.inbox-due) > .inbox-line {
+    display: contents;
+  }
+
+  .home-needs .inbox-text:has(.inbox-due) .inbox-title {
+    grid-column: 1 / -1;
+  }
+
+  .home-needs .inbox-text:has(.inbox-due) .inbox-ago {
+    grid-area: 2 / 3;
+  }
+
+  .home-needs .inbox-text:has(.inbox-due) .inbox-tag {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .home-needs .inbox-reason {
+    -webkit-line-clamp: 1;
+  }
+}
+
+/* On the smallest, the kind of shop has no room between the two, and has a third line. Without a state it stands alone. */
+@container needs (16rem <= width < 20rem) {
+  .home-needs .inbox-text:has(.inbox-due) .inbox-reason {
+    grid-column: 1 / -1;
+  }
+
+  .home-needs .inbox-tag:not(:last-child) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .home-needs .bones {
+    gap: 57px;
+    padding-block: 28px 29px;
+  }
+}
+
+/*
+ * Hardly a phone is this narrow, but text set half as large again makes one so.
+ * Two things have no line together then: each has its own, and the same words
+ * need twice the lines.
+ */
+@container needs (width < 16rem) {
+  .home-kinds,
+  .home-needs .inbox-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-needs .inbox-line {
+    display: contents;
+  }
+
+  .home-needs :is(.inbox-title, .inbox-reason) {
+    -webkit-line-clamp: 4;
+  }
+}
+
+/* A row of the card that leads somewhere: the rest of the list, and what is not a list. */
+.home-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--color-rule-faint);
+  color: var(--color-accent-deep);
+  font-weight: 600;
+  outline-offset: -2px;
+}
+
+.home-more > svg {
+  flex: none;
+}
+
+/* Whose move it is when it is not Dan's. */
+.home-theirs {
+  color: var(--color-ink-soft);
+  font-weight: 500;
+}
+
+.home-theirs > span {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+
+.home-theirs .is-late {
+  color: var(--color-warn-ink);
+  font-weight: 600;
+}
+
+/* A phone shows one row less, so the way on is in view with them. */
+@container main (width >= 40rem) {
+  .home-more .is-phone {
+    display: none;
+  }
+}
+
+/* The first of the grey bars is the word that is read out. */
+@container main (width < 40rem) {
+  .home-needs .inbox-group li:nth-child(n + 6),
+  .home-needs .bones > span:nth-child(n + 7),
+  .home-more .is-wide {
+    display: none;
+  }
+}
+
+/* A row of this card, as its other faults. */
+.home-down > .problem-line {
+  border-radius: 0;
+}
+
+/* The button for the period is higher than words, and the head stays as it is. */
+.home-numbers .card-head:has(.chip) {
+  padding-block: 8px;
+}
+
+/* What is left out of the numbers has a line of its own under the name. */
+@container numbers (width < 39.75rem) {
+  .home-numbers .card-after {
+    flex: 1 0 100%;
+    order: 1;
+    margin-top: -4px;
+  }
+}
+
+/* The name alone fills the line here, so the button comes beside what is left out. */
+@container numbers (width < 20rem) {
+  .home-numbers .card-head:has(.chip) > h2 {
+    flex: 1 0 100%;
+    padding-top: 6px;
+  }
+
+  .home-numbers .card-after {
+    flex: 1 1 7.5rem;
+    margin-top: 0;
+  }
+
+  .home-numbers .card-after + .card-beside {
+    order: 1;
+  }
+}
+
+/* Numbers side by side, with a line between them. */
+.home-period,
+.home-now {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border-top: 1px solid var(--color-rule-faint);
+  background: var(--color-rule-faint);
+}
+
+.home-period > li,
+.home-now > li {
+  display: grid;
+}
+
+/* The numbers stand on one line, also where one of the names over them needs two. */
+.home-period a,
+.home-now a {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 10px 11px 16px;
+  background: var(--color-paper-raised);
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  outline-offset: -2px;
+}
+
+:is(.home-period, .home-now) a > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+:is(.home-period, .home-now) svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.home-now strong {
+  color: var(--color-ink);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5rem;
+}
+
+.home-period .home-value {
+  color: var(--color-ink);
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 2.25rem;
+  overflow-wrap: anywhere;
+}
+
+/* Sales of up to a million stay on one line. */
+@container numbers (width < 21rem) {
+  .home-period .home-value {
+    font-size: 1.5rem;
+  }
+}
+
+/* With much larger text one figure fills the line, and then one count does. */
+@container numbers (width < 16rem) {
+  .home-period {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container numbers (width < 12rem) {
+  .home-now {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container numbers (width >= 27.5rem) {
+  .home-now {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container numbers (width >= 39.75rem) {
+  .home-period {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The sentences here are short, and wrap in two halves and not with one word left over. */
+.home-numbers :is(summary, .home-more) .state,
+.home-numbers .card-note {
+  text-wrap: balance;
+}
+
+/* The sentence about the services opens every line of it. Its arrow stands where the other rows have theirs. */
+.home-numbers .disclosure {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.home-numbers .disclosure > summary {
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 16px;
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 400;
+  outline-offset: -2px;
+}
+
+.home-numbers .disclosure[open] > summary {
+  margin-bottom: 0;
+}
+
+.home-numbers .disclosure > summary > svg {
+  order: 1;
+  margin-left: auto;
+  color: var(--color-ink-soft);
+}
+
+.home-numbers .small-list {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.home-numbers .small-about {
+  grid-column: 1 / -1;
+}
+
+.home-numbers .bones {
+  gap: 6px;
+  padding-block: 13px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+/* The sentences need a line more here. */
+@container numbers (width < 24rem) {
+  .home-numbers .bones {
+    padding-block: 22px;
+  }
+}
+
+.home-terms {
+  color: var(--color-ink);
+  font-weight: 400;
+}
+
+.home-terms > svg {
+  color: var(--color-ink-soft);
+}
+
+.home-terms:has([data-tone="warn"]) {
+  color: var(--color-warn-ink);
+  font-weight: 600;
+}
+
+/* What was done last: quiet, and one line each where it fits. */
+.home-did .small-list {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.home-did .small-list > li {
+  align-content: center;
+  min-height: var(--row);
+  padding-block: 9px;
+}
+
+.home-did .bones {
+  gap: calc(var(--row) - 13px);
+  padding-block: calc(var(--row) / 2 - 7px);
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.home-did .row-name {
+  font-weight: 400;
+  text-wrap: pretty;
+}
+
+.home-did .is-quiet {
+  color: var(--color-ink-soft);
+}
+
+@container rows (width < 16rem) {
+  .home-did .small-list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-did .row-name {
+    -webkit-line-clamp: 4;
+  }
+
+  .home-did .small-end {
+    justify-self: start;
+  }
+}
+
+@media (hover: hover) {
+  .home-kinds a:hover,
+  .home-more:hover,
+  .home-period a:hover,
+  .home-now a:hover,
+  .home-numbers .disclosure > summary:hover {
+    background: var(--color-paper-raised-tint);
+  }
+}
+
+/* The lines between numbers are the ground showing through, which has no colour of its own here. */
+@media (forced-colors: active) {
+  .home-kinds,
+  .home-period,
+  .home-now {
+    background: CanvasText;
+  }
+}

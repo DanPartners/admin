@@ -1,203 +1,187 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { MoreIcon } from "./icons";
-import { Button, buttonClass, CopyButton, Dialog, MENU_ROW, Problem, Switch, useReveal } from "./ui";
+import { ExternalLink, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent } from "react";
+import type { Actions, Asked, Field, Shown } from "@/lib/action";
+import { dropHastyPress } from "@/lib/double-press";
+import { BUSY_WORDS, shopsAreBusy } from "@/lib/shop";
+import { CopyButton } from "./copy-button";
+import { Layer, LEAVE_MS } from "./layer";
+import { Button, buttonClass, Problem, TextArea, TextField } from "./ui";
+import { useMediaQuery } from "./use-media-query";
+import { useNow } from "./use-now";
 
 /**
- * What an action gives back to show once: a link to copy. With
- * `open`, a link to follow in a new tab instead (its words are the button's):
- * it is for Dan alone and works once, so it is not offered for copying.
- * `delivery` is how the cloud's email of a link went.
+ * The one place that asks before something is done, and shows what is shown only
+ * once (src/lib/action.ts). It belongs to the frame.
  */
-export type Shown = {
-  label: string;
-  value: string;
-  note: string;
-  open?: string;
-  delivery?: { text: string; tone: "plain" | "bad" | "quiet"; code: string };
-} | null;
-
-/**
- * One of Dan's actions: a dialog that says what will happen and asks to
- * confirm, then what came back (a link, shown once). A button opens it
- * (ActionButton), or a line of a small menu (ActionMenu).
- */
-export type Action = {
-  /** The words on its button, or on its line in a menu. */
-  label: string;
-  title: string;
-  body: React.ReactNode;
-  confirm: string;
-  /** It takes something away, or stops it: its last press is the danger red. What opens the dialog never is (DAN-226). */
-  danger?: boolean;
-  run: () => Promise<Shown | void>;
-  onDone?: () => void;
-  testId?: string;
-  /** False keeps the dialog's confirm button off, e.g. until a form is filled in, or Dan types a shop's address name (DAN-160). */
-  ready?: boolean;
-};
-
-export function ActionDialog({ open, onClose, title, body, confirm, danger = false, run, onDone, testId, ready = true }: Omit<Action, "label"> & { open: boolean; onClose: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [shown, setShown] = useState<Shown>(null);
-  // Closed by Dan: what it showed stays in it while it sinks away (0.26s, globals.css), then goes, so a link or a key shown once is not left in the page.
-  const [left, setLeft] = useState(false);
-  const clear = () => {
-    setLeft(false);
-    setProblem(null);
-    setShown(null);
-  };
-  if (open && left) clear();
+export function Questions({ actions }: { actions: Actions }) {
+  const asked = useSyncExternalStore(actions.subscribe, actions.read, () => null);
+  // Its words stay while it leaves. Then they go, so that a link that was shown once is not left behind.
+  const [drawn, setDrawn] = useState<Asked | null>(null);
+  if (asked && asked !== drawn) setDrawn(asked);
+  const leaving = drawn !== null && asked === null;
   useEffect(() => {
-    if (!left) return;
-    const gone = setTimeout(clear, 300);
-    return () => clearTimeout(gone);
-  }, [left]);
-  const close = () => {
-    onClose();
-    setLeft(true);
-    // A link is shown first; the page refreshes once it is closed, so
-    // the refresh cannot take the dialog (and the link) away before it is copied.
-    if (shown) onDone?.();
-  };
-  const act = () => {
-    if (busy || !ready) return;
-    setBusy(true);
-    setProblem(null);
-    run()
-      .then((result) => {
-        if (result) {
-          setLeft(false);
-          setShown(result);
-          return;
-        }
-        onClose();
-        onDone?.();
-      })
-      .catch((error: unknown) => {
-        setLeft(false);
-        setProblem(error instanceof Error ? error.message : "That did not work.");
-      })
-      .finally(() => setBusy(false));
-  };
-  // Closed while it was still working, it comes back with what it made or what went wrong: a link is shown only once, and a failure is never silent.
-  const showing = open || (!left && (shown !== null || problem !== null));
+    if (!leaving) return;
+    const gone = window.setTimeout(() => setDrawn(null), LEAVE_MS);
+    return () => window.clearTimeout(gone);
+  }, [leaving]);
+  return drawn ? <Question key={drawn.id} asked={drawn} open={!leaving} actions={actions} /> : null;
+}
+
+function Question({ asked, open, actions }: { asked: Asked; open: boolean; actions: Actions }) {
+  const id = useId();
+  const { action, shown, busy, problem, code, leaves, testId } = asked;
+  const isDanger = !shown && action?.danger === true;
+  // A finger does not get the keyboard at once: it would cover half of the question.
+  const byFinger = useMediaQuery("(any-pointer: coarse)");
+  const now = useNow();
+
+  // It was closed while it was being done, or a form made what it shows.
+  const [byItself] = useState(shown !== null || problem !== null);
+
+  // Other buttons stand where the pressed one was.
+  const part = useRef<HTMLFormElement>(null);
+  const stage = leaves ? "leaves" : shown ? "shown" : "asks";
+  const stageBefore = useRef(stage);
+  useLayoutEffect(() => {
+    if (stageBefore.current === stage) return;
+    stageBefore.current = stage;
+    dropHastyPress();
+    part.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  }, [stage]);
+
   return (
-    <Dialog open={showing} title={shown ? shown.label : title} onClose={close} testId={testId ? `${testId}-dialog` : undefined}>
-      {shown ? (
-        <div className="space-y-4">
-          <p role="status">{shown.note}</p>
-          {shown.delivery ? (
-            <p className={shown.delivery.tone === "bad" ? "notice-bad" : shown.delivery.tone === "quiet" ? "notice text-ink-soft" : "notice-ok"} data-testid="email-status" data-email-status={shown.delivery.code}>
-              {shown.delivery.text}
-            </p>
-          ) : null}
-          {shown.open ? (
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button onClick={close}>Not now</Button>
-              <a href={shown.value} target="_blank" rel="noopener noreferrer" className={buttonClass("accent")} onClick={close} autoFocus data-testid="shown-open">
-                {shown.open}
-              </a>
-            </div>
-          ) : (
-            <>
-              <div className="flex gap-2">
-                <input readOnly aria-label={shown.label} className="min-w-0 flex-1 field font-mono text-sm" value={shown.value} data-testid="shown-value" onFocus={(e) => e.target.select()} />
-                <CopyButton value={shown.value} autoFocus />
-              </div>
-              <div className="flex justify-end">
-                <Button variant="accent" onClick={close}>
-                  Done
-                </Button>
-              </div>
-            </>
-          )}
+    <Layer open={open} onClose={actions.close} kind="question" role="alertdialog" labelledBy={`${id}-title`} describedBy={`${id}-body`} byItself={byItself} testId={`${testId}-dialog`}>
+      <form
+        ref={part}
+        noValidate
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          if (!shown) void actions.confirm();
+        }}
+      >
+        <div className={isDanger ? "question-head is-danger" : "question-head"}>
+          {isDanger ? <TriangleAlert size={20} aria-hidden /> : null}
+          <h2 id={`${id}-title`} tabIndex={-1} data-autofocus={(!shown && action?.field && byFinger) || undefined}>
+            {shown?.title ?? action?.title}
+          </h2>
         </div>
-      ) : (
-        <form
-          className="space-y-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            act();
-          }}
-        >
-          <div className="space-y-3">{body}</div>
-          <Problem>{problem}</Problem>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button onClick={close}>{danger ? "Keep as it is" : "Cancel"}</Button>
-            <Button type="submit" variant={danger ? "danger" : "accent"} disabled={busy || !ready} data-testid={testId ? `${testId}-confirm` : undefined}>
-              {busy ? "Working…" : confirm}
-            </Button>
-          </div>
-        </form>
-      )}
-    </Dialog>
+        {shown ? (
+          <ShownOnce id={id} shown={shown} asked={asked} actions={actions} />
+        ) : action ? (
+          <>
+            <div className="question-body" id={`${id}-body`}>
+              {action.stopsShop && shopsAreBusy(now) ? (
+                <p>
+                  <strong>{BUSY_WORDS}</strong>
+                </p>
+              ) : null}
+              {action.body}
+            </div>
+            {action.field ? <Typed field={action.field} asked={asked} actions={actions} focus={!byFinger} /> : null}
+            {problem ? (
+              <div className="mt-4">
+                <Problem>
+                  {problem} {code ? action.refused?.(code, asked.typed.trim()) : null}
+                </Problem>
+              </div>
+            ) : null}
+            <div className="layer-actions">
+              <Button type="submit" variant={action.danger ? "danger" : "accent"} aria-disabled={busy || undefined} onClick={notTheSecondPress} data-testid={`${testId}-confirm`}>
+                {busy ? "Working…" : action.confirm}
+              </Button>
+              {/* What is under way cannot be called back, so then it only closes. */}
+              <Button onClick={actions.close} data-autofocus={!action.field || undefined} data-testid={`${testId}-cancel`}>
+                {busy ? "Close" : action.danger ? "Keep as it is" : "Cancel"}
+              </Button>
+            </div>
+          </>
+        ) : null}
+      </form>
+    </Layer>
   );
 }
 
-/** A button that asks first. */
-export function ActionButton({
-  label,
-  variant = "neutral",
-  icon,
-  disabled,
-  switchOn,
-  ...action
-}: Action & {
-  variant?: "accent" | "ink" | "neutral";
-  /** A small picture before the words. */
-  icon?: React.ReactNode;
-  disabled?: boolean;
-  /** Shown as an on and off switch instead of a button (`label` names it for a screen reader). It still asks first. */
-  switchOn?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
+/** The end of a double click on what opened the question is not a yes. */
+function notTheSecondPress(event: MouseEvent) {
+  if (event.detail > 1) event.preventDefault();
+}
+
+function Typed({ field, asked, actions, focus }: { field: Field; asked: Asked; actions: Actions; focus: boolean }) {
+  const shared = {
+    label: field.label,
+    hint: field.hint,
+    problem: asked.wrong,
+    mono: field.mono,
+    placeholder: field.placeholder,
+    maxLength: field.maxLength,
+    value: asked.typed,
+    readOnly: asked.busy,
+    className: "mt-4",
+    "data-autofocus": focus || undefined,
+    "data-testid": field.testId,
+  };
+  if (field.kind === "text") return <TextArea {...shared} onChange={(event) => actions.type(event.target.value)} />;
+  return (
+    <TextField
+      {...shared}
+      type={field.kind === "email" ? "email" : "text"}
+      autoComplete="off"
+      autoCapitalize="off"
+      autoCorrect="off"
+      spellCheck={false}
+      onChange={(event) => actions.type(event.target.value)}
+    />
+  );
+}
+
+/** A link or a key that the cloud shows once: to copy, or for Dan alone to open. */
+function ShownOnce({ id, shown, asked, actions }: { id: string; shown: Shown; asked: Asked; actions: Actions }) {
+  const { taken, leaves } = asked;
+  const { delivery } = shown;
   return (
     <>
-      {switchOn === undefined ? (
-        <Button variant={variant} onClick={() => setOpen(true)} data-testid={action.testId} disabled={disabled}>
-          {icon}
-          {label}
-        </Button>
-      ) : (
-        <Switch on={switchOn} label={label} onClick={() => setOpen(true)} testId={action.testId} disabled={disabled} />
+      <div className="question-body" id={`${id}-body`}>
+        <p>{shown.note}</p>
+        {delivery ? (
+          <p className={delivery.tone === "bad" ? "notice-bad" : delivery.tone === "quiet" ? "notice" : "notice-ok"} data-testid="email-status" data-email-status={delivery.code}>
+            {delivery.text}
+          </p>
+        ) : null}
+      </div>
+      {shown.open ? null : (
+        <input readOnly aria-label={shown.title} className="mt-4 field font-mono" value={shown.value} onFocus={(event) => event.target.select()} data-testid="shown-value" />
       )}
-      <ActionDialog {...action} open={open} onClose={() => setOpen(false)} />
+      {leaves ? (
+        <div key="leaves" className="layer-actions" role="group" aria-labelledby={`${id}-leave`}>
+          <p id={`${id}-leave`} className="basis-full">
+            <strong>Leave without copying it?</strong> It is not shown again.
+          </p>
+          <Button variant="danger" onClick={actions.leave} data-testid="shown-leave">
+            Leave
+          </Button>
+          <Button onClick={actions.close} data-autofocus>
+            Stay here
+          </Button>
+        </div>
+      ) : shown.open ? (
+        <div key="open" className="layer-actions">
+          {/* It opens once, so the question goes with the press. */}
+          <a href={shown.value} target="_blank" rel="noopener noreferrer" className={buttonClass("accent")} onClick={actions.leave} data-autofocus data-testid="shown-open">
+            {shown.open}
+            <ExternalLink size={16} aria-hidden />
+          </a>
+          <Button onClick={actions.close}>Not now</Button>
+        </div>
+      ) : (
+        <div key="copy" className="layer-actions">
+          <CopyButton value={shown.value} tone={taken ? "neutral" : "accent"} onCopied={actions.took} data-autofocus data-testid="shown-copy" />
+          <Button variant={taken ? "accent" : "neutral"} onClick={actions.close} data-testid="shown-close">
+            Close
+          </Button>
+        </div>
+      )}
     </>
-  );
-}
-
-/**
- * The small menu at the end of a row or a title, for what should not be one
- * press away: Remove, Suspend (DAN-226). Each still asks. The dialogs sit
- * beside the menu and not in it, so the menu closing cannot take away a
- * dialog, or a link shown once.
- */
-export function ActionMenu({ label, actions, testId = "more" }: { label: string; actions: Action[]; testId?: string }) {
-  const menu = useReveal();
-  const [chosen, setChosen] = useState<string | null>(null);
-  if (actions.length === 0) return null;
-  return (
-    <div className="relative" {...menu.box}>
-      <button type="button" className={buttonClass("neutral", "icon")} aria-label={label} title={label} data-testid={testId} {...menu.button}>
-        <MoreIcon />
-      </button>
-      {menu.open ? (
-        <ul id={menu.panelId} className="absolute top-full right-0 z-10 mt-1.5 min-w-56 rounded-panel bg-paper-raised p-1.5 shadow-float" data-testid={`${testId}-menu`}>
-          {actions.map((action) => (
-            <li key={action.label}>
-              <button type="button" className={MENU_ROW} onClick={() => menu.choose(() => setChosen(action.label))} data-testid={action.testId}>
-                {action.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {actions.map(({ label: name, ...action }) => (
-        <ActionDialog key={name} {...action} open={chosen === name} onClose={() => setChosen(null)} />
-      ))}
-    </div>
   );
 }

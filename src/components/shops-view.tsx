@@ -1,132 +1,175 @@
 "use client";
 
+import { Plus, Store } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { getShops, type Shop } from "@/lib/api";
-import { cardsWords, countsAsReal, money, planWords, statusTone, statusWords } from "@/lib/format";
-import { onlineShare, periodOf, SHOP_ORDERS, sortShops, totalOf, type PeriodKey, type ShopOrder } from "@/lib/usage";
+import { useSearchParams } from "next/navigation";
+import { useRef, useState, type MouseEvent } from "react";
+import type { Known } from "@/lib/answers";
+import { backStep } from "@/lib/back-step";
+import { DEMOS, SHOPS, USAGES } from "@/lib/questions";
+import { kindOf, type ShopKind } from "@/lib/shop";
+import { filtersOn, inOtherTabs, inTab, parseShopsView, shopsPath, withoutFilters, type ShopsView as View } from "@/lib/shops-list";
+import { DemosList, MissingDemos } from "./demos-list";
+import { Head } from "./head";
+import { NewDemo } from "./new-demo";
 import { NewTestShop } from "./new-test-shop";
-import { Cell, ColumnNames, Empty, Figure, Loading, PageTitle, Pill, Problem, Section, SelectField, TextField } from "./ui";
-import { PeriodPicker } from "./usage";
-import { useLoad } from "./use-load";
+import { SearchField } from "./search-field";
+import { ShopsLeftToDo } from "./shops-left-to-do";
+import { ShopsList, type Empty } from "./shops-list";
+import type { TabCount } from "./tabs";
+import { Button, buttonClass } from "./ui";
+import { useAnswer } from "./use-answer";
+import { useListPlace } from "./use-list-place";
 
-/** One row, and the names over the columns: a grid of the same columns from laptop width. */
-const COLUMNS = "lg:grid-cols-[minmax(0,1.2fr)_8.5rem_5rem_7rem_minmax(0,1.5fr)_3.5rem_5.5rem_3.75rem] lg:gap-x-3";
+const TABS: { value: ShopKind; label: string }[] = [
+  { value: "real", label: "Real" },
+  { value: "test", label: "Test" },
+  { value: "demo", label: "Demo" },
+];
 
+/**
+ * Every shop there is, in three tabs: the real ones, the test shops and the
+ * demos (DAN-227). The tab, the filters and the order are in the address, so
+ * Back undoes one and a number on Home opens the list behind it. What is typed
+ * is not: it can be an email.
+ */
 export function ShopsView() {
-  const { data, problem, reload } = useLoad(getShops);
-  const [search, setSearch] = useState("");
-  // The period the figures are for, and what the list is ordered by (newest shop first until another is picked).
-  const [period, setPeriod] = useState<PeriodKey>("month");
-  const [order, setOrder] = useState<ShopOrder>("newest");
-  const shown = useMemo(() => {
-    const words = search.trim().toLowerCase();
-    const found = (data ?? []).filter((shop) => !words || [shop.name, shop.addressName ?? "", shop.ownerEmail ?? "", shop.id].some((v) => v.toLowerCase().includes(words)));
-    return sortShops(found, order, period);
-  }, [data, search, order, period]);
-  // The platform's own figures: every real shop, whatever the search shows. The cloud leaves demo shops out of the list (DAN-105); test shops are listed but not counted (DAN-160).
-  const platform = useMemo(() => totalOf((data ?? []).filter(countsAsReal).map((shop) => shop.usage), period), [data, period]);
-  const online = onlineShare(platform.period);
+  const view = parseShopsView(useSearchParams());
+  const address = shopsPath(view);
+  const isDemo = view.show === "demo";
+  const shops = useAnswer(SHOPS);
+  const usages = useAnswer(isDemo ? null : USAGES);
+  const demos = useAnswer(DEMOS);
+  const place = useListPlace("/shops", address, (isDemo ? demos : shops).data !== undefined);
+  const { typed, setTyped } = place;
+  const page = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  // Each opening of a form is a new one, so it starts empty. The one before it may still be at work.
+  const [forms, setForms] = useState({ test: 0, demo: 0 });
+
+  function show(next: View) {
+    const path = shopsPath(next);
+    if (path !== address) backStep.show(path);
+  }
+
+  /** From the words of an empty list, which go as rows come. With keys the focus then needs a place. */
+  function look(event: MouseEvent, next: View, words: string) {
+    setTyped(words);
+    show(next);
+    if (event.detail > 0) return;
+    const to = next.show === view.show ? "input[type=search]" : `.tab[data-value="${next.show}"]`;
+    // The tabs are there twice, for two widths. The one that is not shown takes no focus.
+    page.current?.querySelectorAll<HTMLElement>(to).forEach((one) => one.focus());
+  }
+
+  const newTest = () => setForms({ ...forms, test: forms.test + 1 });
+  const newDemo = () => setForms({ ...forms, demo: forms.demo + 1 });
+
+  const tab = isDemo ? demos.data : shops.data?.filter((shop) => kindOf(shop) === view.show);
+  const others = inOtherTabs({ shops: shops.data, usages: usages.data ?? null, demos: demos.data }, view, typed);
+  const isNarrowed = typed.trim() !== "" || filtersOn(view) > 0;
+  const empty: Empty =
+    isNarrowed && (tab?.length || others.length > 0)
+      ? {
+          icon: Store,
+          words: <NothingFits typed={typed.trim()} hasFilters={filtersOn(view) > 0} />,
+          action: (
+            <div className="list-ways">
+              <Button onClick={(event) => look(event, withoutFilters(view), "")}>Clear</Button>
+              {others.map((other) => (
+                <Button key={other.show} onClick={(event) => look(event, inTab(view, other.show), typed)}>
+                  {other.count.toLocaleString("en-GB")} in {TABS.find(({ value }) => value === other.show)?.label}
+                </Button>
+              ))}
+            </div>
+          ),
+        }
+      : noneYet(view.show, newTest);
+
+  return (
+    <div ref={page} className="stack">
+      <Head
+        title="Shops"
+        tabs={{
+          label: "Which shops",
+          value: view.show,
+          options: TABS.map((one) => ({ ...one, count: one.value === "demo" ? numberIn(demos) : numberIn(shops, (shop) => kindOf(shop) === one.value) })),
+          onChoose: (next) => show(inTab(view, next)),
+          testId: "shop-tabs",
+        }}
+        actions={
+          view.show === "test" ? (
+            <NewButton words="New test shop" onPress={newTest} testId="make-test-shop" />
+          ) : isDemo ? (
+            <NewButton words="New demo shop" onPress={newDemo} testId="create-demo" />
+          ) : null
+        }
+      />
+      <ShopsLeftToDo />
+      {isDemo ? (
+        <>
+          <MissingDemos demos={demos.data} />
+          <div className="filters">
+            <div className="filter-bar">
+              <SearchField ref={field} label="Name or address" text={typed} onText={setTyped} testId="shop-search" />
+            </div>
+          </div>
+          <DemosList view={view} demos={demos} place={place} onOrder={(order) => show({ ...view, ...order })} empty={empty} />
+        </>
+      ) : (
+        <ShopsList view={view} shops={shops} usages={usages} place={place} onShow={show} onNewTest={newTest} empty={empty} />
+      )}
+      {forms.test > 0 ? <NewTestShop key={`test ${forms.test}`} /> : null}
+      {forms.demo > 0 ? <NewDemo key={`demo ${forms.demo}`} /> : null}
+    </div>
+  );
+}
+
+/** How many there are behind a tab, whatever is typed or chosen. */
+function numberIn<T>({ data, problem }: Known<T[]>, isIn: (one: T) => boolean = () => true): TabCount {
+  return data ? data.filter(isIn).length : problem ? "failed" : null;
+}
+
+/** The page's own button: in words, and round on a phone. */
+function NewButton({ words, onPress, testId }: { words: string; onPress: () => void; testId: string }) {
   return (
     <>
-      <PageTitle title="Shops" lede="Every shop, how it takes cards and how much it is used. Demo shops have a page of their own." action={data ? <NewTestShop onMade={reload} /> : null} />
-      <Problem>{problem}</Problem>
-      {data ? (
-        <>
-          <Section title="All shops" action={<PeriodPicker value={period} onChange={setPeriod} />} testId="platform-usage" className="mb-section">
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-              <Figure label="Orders" testId="platform-orders">
-                {platform.period.orders}
-              </Figure>
-              <Figure label="Sales" testId="platform-sales">
-                {money(platform.period.salesPence)}
-              </Figure>
-              <Figure label="Online, of sales" testId="platform-online">
-                {online === null ? "-" : `${online}%`}
-              </Figure>
-              <Figure label="Shops with an order" testId="platform-active">
-                {platform.active}
-              </Figure>
-            </dl>
-            <p className="mt-4 type-hint text-ink-soft">Demo and test shops are left out. Days are London days; cancelled orders are left out.</p>
-          </Section>
-
-          {data.length === 0 ? (
-            <Empty testId="no-shops">No shops yet. A shop is here once someone you invited has made it.</Empty>
-          ) : (
-            <>
-              <div className="mb-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_14rem]">
-                <TextField label="Find a shop" type="search" placeholder="Name, address name, owner email or id" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="shop-search" />
-                <SelectField label="Order by" value={order} onChange={(e) => setOrder(e.target.value as ShopOrder)} data-testid="shop-order">
-                  {SHOP_ORDERS.map(({ key, label }) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </SelectField>
-              </div>
-              <p className="sr-only" role="status">
-                {shown.length} of {data.length} shops
-              </p>
-              {shown.length === 0 ? (
-                <Empty testId="no-shop-matches">No shop matches “{search.trim()}”.</Empty>
-              ) : (
-                <>
-                  <ColumnNames
-                    className={COLUMNS}
-                    names={[{ name: "Shop" }, { name: "Status" }, { name: "Plan" }, { name: "Cards" }, { name: "Owner" }, { name: "Orders", end: true }, { name: "Sales", end: true }, { name: "Online", end: true }]}
-                  />
-                  <ul className="list-card" data-testid="shop-list">
-                    {shown.map((shop) => (
-                      <ShopRow key={shop.id} shop={shop} period={period} />
-                    ))}
-                  </ul>
-                </>
-              )}
-            </>
-          )}
-        </>
-      ) : problem ? null : (
-        <Loading />
-      )}
+      <Button variant="accent" className="not-on-phone" onClick={onPress} data-testid={testId}>
+        <Plus size={18} aria-hidden />
+        {words}
+      </Button>
+      <button type="button" className="round on-phone" aria-label={words} onClick={onPress}>
+        <Plus size={18} aria-hidden />
+      </button>
     </>
   );
 }
 
-function ShopRow({ shop, period }: { shop: Shop; period: PeriodKey }) {
-  const address = shop.addressName ?? shop.id;
-  const used = periodOf(shop.usage, period);
-  const online = onlineShare(used);
+function NothingFits({ typed, hasFilters }: { typed: string; hasFilters: boolean }) {
   return (
-    <li className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3 ${COLUMNS}`} data-testid="shop-row" data-shop={address}>
-      <Link href={`/shops/${encodeURIComponent(address)}`} className="group flex min-h-control min-w-0 flex-col justify-center">
-        <span className="font-semibold wrap-anywhere group-hover:underline group-hover:underline-offset-4">{shop.name}</span>
-        <span className="font-mono text-sm wrap-anywhere text-ink-soft">{address}</span>
-      </Link>
-      <div className="flex flex-wrap justify-end gap-1.5 lg:justify-start">
-        <Pill tone={statusTone(shop)}>{statusWords(shop)}</Pill>
-        {shop.test ? (
-          <Pill tone="warn" testId="shop-row-test">
-            Test
-          </Pill>
-        ) : null}
-      </div>
-      <dl className="col-span-full flex flex-wrap gap-x-5 gap-y-1 lg:contents">
-        <Cell label="Plan" testId="shop-row-plan">
-          {planWords(shop.plan)}
-        </Cell>
-        <Cell label="Cards">{cardsWords(shop.cards)}</Cell>
-        <Cell label="Owner">{shop.ownerEmail ?? "-"}</Cell>
-        <Cell label="Orders" testId="shop-orders" end>
-          {used.orders}
-        </Cell>
-        <Cell label="Sales" testId="shop-sales" end>
-          {used.orders > 0 ? money(used.salesPence) : "-"}
-        </Cell>
-        <Cell label="Online" testId="shop-online" end>
-          {online === null ? "-" : `${online}%`}
-        </Cell>
-      </dl>
-    </li>
+    <span data-testid="no-shop-matches">
+      {typed ? (
+        <>
+          Nothing here fits “{typed}”{hasFilters ? " and the filters" : ""}.
+        </>
+      ) : (
+        "No shop here fits the filters."
+      )}
+    </span>
   );
+}
+
+/** A tab with nothing in it at all: how the first one gets there. */
+function noneYet(show: ShopKind, onNewTest: () => void): Empty {
+  if (show === "demo") return { icon: Store, words: <span data-testid="no-demos">No demo yet. Make the built-in ones first: each new demo is a copy of one that is there.</span> };
+  if (show === "test") return { icon: Store, words: <span data-testid="no-shops">No test shop yet.</span>, action: <Button onClick={onNewTest}>New test shop</Button> };
+  return {
+    icon: Store,
+    words: <span data-testid="no-shops">No shop yet. A real shop joins with an invite.</span>,
+    action: (
+      <Link href="/people" className={buttonClass()}>
+        Go to People
+      </Link>
+    ),
+  };
 }

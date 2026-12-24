@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { ShopView } from "@/components/shop-view";
 
 type Props = { params: Promise<{ id: string }> };
@@ -8,6 +9,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: decodeURIComponent((await params).id) };
 }
 
+/**
+ * Which part of it is open is in its address, which only the browser knows: so
+ * it waits for it. With the key, a shop opened from another one by Search starts
+ * as a new page: its figures, its forms and its place are its own.
+ */
 export default async function Page({ params }: Props) {
-  return <ShopView shopId={decodeURIComponent((await params).id)} />;
+  const { id } = await params;
+  return (
+    <Suspense>
+      <ShopView key={id} shopId={decodeURIComponent(id)} />
+    </Suspense>
+  );
 }

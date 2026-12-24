@@ -3,9 +3,11 @@
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminError, signInAdmin } from "@/lib/api";
-import { saveSession } from "@/lib/session";
+import { isApple, isInstalled, putOnThis } from "@/lib/hand-over";
+import { saveSession, useWhyOut, type WhyOut } from "@/lib/session";
 import { DanMark } from "./mark";
 import { Button, Problem, TextField } from "./ui";
+import { useTitle } from "./use-title";
 
 const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
 /** A stand-in for Google, for local runs and tests only. Never in a production build. */
@@ -20,6 +22,13 @@ type GoogleId = {
   };
 };
 
+/** Why Dan is here again, when it was not Dan's own wish. The page that was open opens again after it. */
+const WHY: Record<WhyOut, { text: string; className: string } | null> = {
+  ended: { text: "Your sign-in has ended. Sign in again, and the page you were on opens.", className: "notice-warn" },
+  here_only: { text: "You are signed out here, but Dan's cloud did not hear it. To be sure, sign in again and press Sign out everywhere.", className: "notice-bad" },
+  chosen: null,
+};
+
 /**
  * Sign in with Google (RK, 27 Nov 2026, DAN-46). Google's own button gives
  * an ID token; the cloud checks it and accepts only the admin emails it
@@ -30,6 +39,11 @@ export function SignIn() {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [standInEmail, setStandInEmail] = useState("admin@slashie.app");
+  const out = useWhyOut();
+  const why = out ? WHY[out] : null;
+
+  // It stands in the place of any page, so the page's name would say something that is not so.
+  useTitle("Sign in");
 
   const withToken = useCallback(async (idToken: string) => {
     setBusy(true);
@@ -61,38 +75,44 @@ export function SignIn() {
   }, [showGoogle]);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-5 py-12">
-      <div className="flex items-end gap-4">
-        <DanMark size={76} title="Dan" />
-        <div className="min-w-0 pb-1">
-          <p className="text-sm tracking-[0.06em] text-accent-ink">admin.dan.partners</p>
-          <p className="font-wordmark text-6xl leading-none">Dan</p>
-        </div>
+    <main className="sign-in">
+      <div className="sign-in-brand">
+        <DanMark size={56} title="Dan" />
+        <p className="sign-in-name">Dan</p>
+        <p className="sign-in-tag">Admin</p>
       </div>
-      <section className="section-card mt-8">
-        <h1 className="type-section">Sign in to Dan&apos;s admin</h1>
-        <p className="mt-2">For Dan only. Sign in with the Google account Dan uses for admin.</p>
-        <div className="mt-5 min-h-11" ref={button} data-testid="google-button" />
-        {CLIENT_ID ? (
-          <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onLoad={showGoogle} />
-        ) : (
-          <p className="notice type-hint text-ink-soft" data-testid="no-google-client">
-            No Google client is set up for this admin app (NEXT_PUBLIC_GOOGLE_CLIENT_ID).
+      <section className="card">
+        <div className="sign-in-card">
+          <h1>Sign in to Dan&apos;s admin</h1>
+          {why ? (
+            <p className={why.className} data-testid="why-out">
+              {why.text}
+            </p>
+          ) : null}
+          <p>For Dan only. Sign in with the Google account Dan uses for admin.</p>
+          <div className="sign-in-google" ref={button} data-testid="google-button" />
+          {CLIENT_ID ? (
+            <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" onLoad={showGoogle} />
+          ) : (
+            <p className="notice" data-testid="no-google-client">
+              No Google client is set up for this admin app (NEXT_PUBLIC_GOOGLE_CLIENT_ID).
+            </p>
+          )}
+          {isApple() && isInstalled() ? (
+            <p className="notice" data-testid="sign-in-in-safari">
+              Google&apos;s button may do nothing in this app. Then open admin.dan.partners in Safari, sign in, and choose {putOnThis()} under More. That makes a new app that is signed in, and you can delete this one.
+            </p>
+          ) : null}
+          {busy ? <p role="status">Checking with the Dan cloud…</p> : null}
+          {problem ? <Problem>{problem}</Problem> : null}
+          <p className="meta" data-testid="stay-signed-in">
+            You stay signed in on this browser until 30 days after you last use it. On a shared computer, sign out when you finish.
           </p>
-        )}
-        {busy ? (
-          <p className="mt-4 text-ink-soft" role="status">
-            Checking with the Dan cloud…
-          </p>
-        ) : null}
-        <Problem>{problem}</Problem>
-        <p className="mt-5 type-hint text-ink-soft" data-testid="stay-signed-in">
-          You stay signed in on this browser until 30 days after you last use it. On a shared computer, sign out when you finish.
-        </p>
+        </div>
       </section>
       {STAND_IN ? (
         <form
-          className="tile mt-6 space-y-4 p-5"
+          className="card"
           onSubmit={(event) => {
             event.preventDefault();
             void fetch(`${STAND_IN}/token?email=${encodeURIComponent(standInEmail)}`)
@@ -102,11 +122,13 @@ export function SignIn() {
           }}
           data-testid="stand-in-sign-in"
         >
-          <p className="type-hint text-ink-soft">Local runs only: the stand-in for Google.</p>
-          <TextField label="Email" name="email" value={standInEmail} onChange={(e) => setStandInEmail(e.target.value)} />
-          <Button type="submit" variant="ink" disabled={busy}>
-            Sign in with the stand-in
-          </Button>
+          <div className="sign-in-card">
+            <p className="meta">Local runs only: the stand-in for Google.</p>
+            <TextField label="Email" name="email" value={standInEmail} onChange={(e) => setStandInEmail(e.target.value)} />
+            <Button type="submit" variant="ink" aria-disabled={busy || undefined}>
+              Sign in with the stand-in
+            </Button>
+          </div>
         </form>
       ) : null}
     </main>

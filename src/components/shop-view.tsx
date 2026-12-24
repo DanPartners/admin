@@ -1,424 +1,412 @@
 "use client";
 
+import { ArrowLeftRight, Copy, ExternalLink, FileSpreadsheet, Link2, OctagonPause, Percent, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { closeShop, draftShopMenuCsv, getShop, MAX_MENU_CSV_BYTES, MCP_URL, removeShop, reopenShop, resetLink, resetSquare, resetStripe, resetUber, setDeal, setPlan, type MenuDraft, type Order, type Shop } from "@/lib/api";
-import { basisPoints, dealText, emailDeliveryWords, money, orderLabel, pence, planWords, removeConfirmed, statusTone, statusWords, when } from "@/lib/format";
-import { ActionButton, ActionMenu, type Action } from "./action";
-import { BackIcon } from "./icons";
-import { OpenAsOwner } from "./open-as-owner";
-import { Button, Fact, Folded, Loading, PageTitle, Pill, Problem, Section, TextField } from "./ui";
-import { UsageSection } from "./usage";
-import { useLoad } from "./use-load";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
+import { FRESH_MS, type Answers, type Question } from "@/lib/answers";
+import { AdminError, type OneShop, type Shop, type ShopNow } from "@/lib/api";
+import { backStep } from "@/lib/back-step";
+import { canOrder, type CanOrder, type Part } from "@/lib/can-order";
+import { copyAndSay } from "@/lib/copy";
+import { planWords } from "@/lib/format";
+import { listMemory } from "@/lib/list-memory";
+import { ACTIVITY, DEMOS, DOMAINS, nowOf, SHOPS, shopOf, TERMS, usageOf, WAITLIST } from "@/lib/questions";
+import { demoHit, shopHit } from "@/lib/search";
+import { resetKey } from "@/lib/sent-links";
+import { askNow, bare, kindOf, orderingPage, visitorDashboard } from "@/lib/shop";
+import type { PeriodKey } from "@/lib/usage";
+import type { MenuAction } from "./action-menu";
+import { useAdmin } from "./admin-context";
+import { changePlan, openAsOwner, removeDemo, removeForGood, resetLinkFor, restoreShop, suspendShop, switchOwnAddress } from "./asks";
+import { Breaks } from "./breaks";
+import { Bones, Card } from "./card";
+import { Head } from "./head";
+import { LoadError } from "./load-error";
+import { MenuDraft } from "./menu-draft";
+import { MoreMenu } from "./more-menu";
+import { OwnDeal } from "./own-deal";
+import { useOpened } from "./quick-search";
+import { SentLinkLine } from "./sent-link";
+import { ShopAbout, WithCopy } from "./shop-about";
+import { ShopAnswer } from "./shop-answer";
+import { ShopCards } from "./shop-cards";
+import { ShopFacts, type ShopPlace } from "./shop-facts";
+import { ShopHistory } from "./shop-history";
+import { ShopOrders } from "./shop-orders";
+import { ShopSaid } from "./shop-said";
+import { ShopSales } from "./shop-sales";
+import { Tabs } from "./tabs";
+import { Button, Pill } from "./ui";
+import { useAnswer, useEvery } from "./use-answer";
+import { useIsCut } from "./use-is-cut";
+import { useNow } from "./use-now";
+import { useTitle } from "./use-title";
 
+/** While an owner is on the phone, what the page says about their shop is never further behind than this. */
+const FACTS_MS = 30_000;
+
+const TABS = [
+  { value: "orders", label: "Orders" },
+  { value: "sales", label: "Sales" },
+  { value: "history", label: "History" },
+] as const;
+type ShopTab = (typeof TABS)[number]["value"];
+
+/** What a list or Search knew of the shop already: enough for the top of its page. */
+type KnownShop = Pick<Shop, "id" | "name" | "addressName" | "status" | "test" | "ownerEmail">;
+
+/**
+ * One shop. It is open while its owner is on the phone, so the answer to why
+ * customers cannot order is on the first screen, and each part is asked for and
+ * can fail by itself.
+ */
 export function ShopView({ shopId }: { shopId: string }) {
-  const { data, problem, reload, admin } = useLoad((token) => getShop(token, shopId), shopId);
-  const shop = data?.shop;
-  // A demo shop (DAN-105) is listed on its own page, not in the shop list.
-  const back = shop?.status === "demo" ? { href: "/demos", label: "Demo shops" } : { href: "/shops", label: "Shops" };
-  return (
+  const { answers, actions } = useAdmin();
+  const clock = useNow();
+  const shop = useAnswer(shopOf(shopId));
+  const [nowQuestion] = useState(() => nowAsked(answers, shopId));
+  const asked = useAnswer(shop.data && askNow(shop.data) ? nowQuestion : null);
+  const usage = useAnswer(usageOf(shopId));
+  const terms = useAnswer(TERMS);
+  const domains = useAnswer(DOMAINS);
+  const activity = useAnswer(ACTIVITY);
+  const waitlist = useAnswer(WAITLIST);
+  const isGone = shop.code === "not_found";
+  useEvery(
+    FACTS_MS,
+    () => {
+      shop.reload();
+      asked.reload();
+    },
+    !isGone,
+  );
+
+  const known = isGone ? null : (shop.data ?? knownFromLists(answers, shopId));
+  const title = useIsCut<HTMLHeadingElement>(known?.name ?? "");
+  useTitle(known?.name);
+  useOpened(shop.data && !isGone ? (shop.data.status === "demo" ? demoHit(shop.data) : shopHit(shop.data)) : null);
+
+  const { tab, openTab } = useShopTab();
+  const [period, setPeriod] = useState<PeriodKey>("week");
+  const [sheet, setSheet] = useState<{ open: "deal" | "menu" | null; times: number }>({ open: null, times: 0 });
+  const openSheet = (open: "deal" | "menu") => setSheet(({ times }) => ({ open, times: times + 1 }));
+  const closeSheet = () => setSheet((now) => ({ ...now, open: null }));
+
+  const answerCard = useRef<HTMLElement>(null);
+  const work = useRef<HTMLDivElement>(null);
+  const cardsCard = useRef<HTMLElement>(null);
+  const aboutCard = useRef<HTMLElement>(null);
+
+  /** A fact leads to where the page says more about it. */
+  function go(place: ShopPlace) {
+    if (place === "orders" || place === "sales") openTab(place);
+    if (place === "sales") setPeriod("today");
+    const part = { answer: answerCard, orders: work, sales: work, cards: cardsCard, about: aboutCard }[place].current;
+    if (!part) return;
+    leadTo(part);
+    part.scrollIntoView({ block: "nearest" });
+  }
+
+  if (!known) return <NoShop shopId={shopId} back={backTo(null, shopId)} isGone={isGone} problem={shop.problem} busy={shop.busy} onAgain={shop.reload} />;
+
+  const now: Part<ShopNow> = { data: asked.data ?? undefined, problem: asked.problem };
+  const page = orderingPage(known);
+  const answer: CanOrder = shop.data
+    ? canOrder(
+        {
+          shop: shop.data,
+          now,
+          signedIn: usage.data && usage.data.lastSignInAt !== null,
+          lastOrderAt: usage.data?.lastOrderAt,
+          terms,
+          domains,
+          activity: activity.data,
+        },
+        clock,
+      )
+    : { answer: "reading", tone: "none", words: "Reading the shop…", tell: null, lines: [] };
+  const answerParts = [shop, asked, terms, domains, activity, usage];
+
+  const doors = (narrow: string) => (
     <>
-      <Link href={back.href} className="-ml-1.5 mb-2 inline-flex min-h-control items-center gap-1 rounded-control pr-3 font-medium text-ink-soft hover:text-ink">
-        <BackIcon />
-        {back.label}
-      </Link>
-      <Problem>{problem}</Problem>
-      {shop ? (
-        <>
-          <PageTitle
-            title={shop.name}
-            tags={
-              <>
-                <Pill tone={statusTone(shop)} testId="shop-status">
-                  {statusWords(shop)}
-                </Pill>
-                {/* A test shop (DAN-160): real, but left out of the counts. */}
-                {shop.test ? (
-                  <Pill tone="warn" testId="shop-test">
-                    Test
-                  </Pill>
-                ) : null}
-              </>
-            }
-            lede={<span className="font-mono text-base wrap-anywhere">{shop.addressName ?? shop.id}</span>}
-            action={<ShopActions shop={shop} token={admin.token} reload={reload} />}
-          />
-          <div className="grid items-start gap-5 lg:grid-cols-2">
-            <Section title="Shop" testId="shop-details">
-              <dl>
-                {/* The owner's own open and closed (DAN-88), apart from Dan's suspension above. */}
-                <Fact label="Orders">
-                  {shop.takingOrders === true || shop.takingOrders === false ? (
-                    <Pill tone={shop.takingOrders ? "ok" : "warn"} testId="shop-taking-orders">
-                      {shop.takingOrders ? "Taking orders" : "Closed by the owner"}
-                    </Pill>
-                  ) : (
-                    "-"
-                  )}
-                </Fact>
-                {/* Dan Basic or Dan Pro (DAN-109). Pro unlocks every Pro feature. */}
-                <Fact label="Plan">
-                  <Pill tone={shop.plan === "PRO" ? "ok" : "quiet"} testId="shop-plan">
-                    {planWords(shop.plan)}
-                  </Pill>
-                </Fact>
-                <Fact label="Owner">{shop.ownerEmail ?? "-"}</Fact>
-                <Fact label="Joined">{when(shop.createdAt)}</Fact>
-                <Fact label="Orders today">{shop.ordersToday}</Fact>
-                <Fact label="Own domains">{shop.domains.length ? shop.domains.join(", ") : "-"}</Fact>
-                <Fact label="Id">
-                  <span className="font-mono text-sm">{shop.id}</span>
-                </Fact>
-              </dl>
-            </Section>
-
-            <CardsSection shop={shop} token={admin.token} reload={reload} />
-            <UsageSection shop={shop} />
-            {shop.status !== "closed" ? <MenuDraftSection shop={shop} token={admin.token} /> : null}
-
-            <Section title="Recent orders" testId="recent-orders">
-              {data.recentOrders.length === 0 ? (
-                <p className="text-ink-soft">{shop.name} has no orders yet.</p>
-              ) : (
-                <ul className="list-tile">
-                  {data.recentOrders.map((order) => (
-                    <RecentOrder key={`${order.number}-${order.createdAt}`} order={order} />
-                  ))}
-                </ul>
-              )}
-            </Section>
-          </div>
-        </>
-      ) : problem ? null : (
-        <Loading />
-      )}
+      <Button variant="accent" onClick={() => actions.ask(openAsOwner(known))} data-testid={`open-support${narrow}`}>
+        <ExternalLink size={16} aria-hidden />
+        Open as owner
+      </Button>
+      {known.ownerEmail && known.status === "open" ? (
+        <Button onClick={() => actions.ask(resetLinkFor(known))} data-testid={`reset-link${narrow}`}>
+          Reset link
+        </Button>
+      ) : null}
     </>
   );
-}
+  // The cloud refuses both for a suspended shop.
+  const hasDoors = known.status !== "closed";
 
-function RecentOrder({ order }: { order: Order }) {
   return (
-    <li className="py-2.5">
-      <div className="flex items-baseline justify-between gap-3 font-semibold tabular-nums">
-        <span>{orderLabel(order.number)}</span>
-        <span>{money(order.totalPence)}</span>
-      </div>
-      <p className="type-hint text-ink-soft">
-        {when(order.createdAt)} · {order.status} · {order.source} · {order.fulfilment} · {order.payment}
-      </p>
-    </li>
-  );
-}
-
-/**
- * What Dan can do with a shop. What stops it or takes it away (Suspend,
- * Remove for good) is in the More menu, a press further away (DAN-226).
- */
-function ShopActions({ shop, token, reload }: { shop: Shop; token: string; reload: () => void }) {
-  const router = useRouter();
-  const [resetFor, setResetFor] = useState<string | null>(null);
-  const resetIssued = resetFor === shop.id;
-  // Remove for good (DAN-160): what Dan typed to confirm, the shop's address name.
-  const [typed, setTyped] = useState("");
-  const toBasic = shop.plan === "PRO";
-  const away: Action[] = [];
-  if (shop.status === "open") {
-    away.push({
-      label: "Suspend shop",
-      danger: true,
-      title: `Suspend ${shop.name}?`,
-      body: <p>Its ordering address and sign-in stop at once. Its data stays, and it can be restored. This is Dan&apos;s action, not the owner&apos;s open and closed.</p>,
-      confirm: `Yes, suspend ${shop.name}`,
-      run: async () => void (await closeShop(token, shop.id)),
-      onDone: reload,
-      testId: "close-shop",
-    });
-  }
-  // Remove for good (DAN-160): a real or test shop, once Dan types its address name. A demo is removed on the Demo shops page.
-  if (shop.status !== "demo") {
-    away.push({
-      label: "Remove for good",
-      danger: true,
-      title: `Remove ${shop.name} for good?`,
-      body: (
-        <>
-          <p>
-            Deletes the shop and everything in it: its menu, orders, settings and photos, its unused links and its AI sign-ins. Its owner can no longer sign in, and its address name is free again. Its terms acceptances stay, and the removal is in the
-            activity log. This cannot be undone.
-          </p>
-          {shop.cards.stripeConnected ? <p>Its Stripe account is not closed: remove it in Stripe if it should go too.</p> : null}
-          {shop.domains.length ? <p>Its own domains ({shop.domains.join(", ")}) stay in Vercel: take them out there.</p> : null}
-          <TextField label={`Type ${shop.addressName ?? shop.id} to confirm`} mono value={typed} onChange={(e) => setTyped(e.target.value)} name="confirmAddressName" autoComplete="off" autoCapitalize="none" spellCheck={false} data-testid="remove-shop-typed" />
-        </>
-      ),
-      confirm: `Remove ${shop.name}`,
-      ready: removeConfirmed(shop, typed),
-      run: async () => void (await removeShop(token, shop.id, typed)),
-      onDone: () => router.push("/shops"),
-      testId: "remove-shop",
-    });
-  }
-  return (
-    <>
-      {/* Support (DAN-62): for every shop Dan has not suspended. The cloud says if it refuses. */}
-      {shop.status !== "closed" ? <OpenAsOwner token={token} shop={shop} /> : null}
-      {shop.status === "closed" ? (
-        <ActionButton
-          label="Restore shop"
-          variant="accent"
-          title={`Restore ${shop.name}?`}
-          body={<p>Its address and sign-in work again.</p>}
-          confirm="Restore"
-          run={async () => void (await reopenShop(token, shop.id))}
-          onDone={reload}
-          testId="reopen-shop"
-        />
-      ) : null}
-      {shop.ownerEmail && shop.status === "open" ? (
-        <ActionButton
-          label={resetIssued ? "Send again" : "Reset link"}
-          title={resetIssued ? `Send another password-reset link for ${shop.name}` : `A password-reset link for ${shop.name}`}
-          body={
-            resetIssued ? (
-              <p>
-                Makes a new link that works once, for 24 hours, for {shop.ownerEmail} to choose a new password. The cloud emails it when email sending is set up. The earlier link stops working. Anyone with the new link can take over the shop: check it is
-                really them.
-              </p>
-            ) : (
-              <p>
-                Makes a link that works once, for 24 hours, for {shop.ownerEmail} to choose a new password. The cloud emails it when email sending is set up, and the link is shown here either way. Anyone with it can take over the shop: check it is really
-                them, and send it only to them. Any earlier reset link for them stops working.
-              </p>
-            )
-          }
-          confirm={resetIssued ? "Send again" : "Make the link"}
-          run={async () => {
-            const made = await resetLink(token, shop.id);
-            return { label: "Reset link", value: made.link, note: `For ${made.email}. Works once, for 24 hours.`, delivery: emailDeliveryWords(made.emailDelivery) };
-          }}
-          onDone={() => setResetFor(shop.id)}
-          testId="reset-link"
-        />
-      ) : null}
-      <ActionButton
-        label={toBasic ? "Move to Dan Basic" : "Move to Dan Pro"}
-        title={toBasic ? `Move ${shop.name} to Dan Basic?` : `Move ${shop.name} to Dan Pro?`}
-        body={
-          <p>
-            {toBasic
-              ? "Its Pro features lock again at once. Nothing is charged or refunded: Pro has no price yet."
-              : "Every Pro feature unlocks for it at once. Nothing is charged: Pro has no price yet, and its features say Coming soon until each is built."}
-          </p>
+    <div className="stack" ref={keepFocus} tabIndex={-1}>
+      <Head
+        title={known.name}
+        titleRef={title.ref}
+        back={backTo(known, shopId)}
+        actions={
+          <>
+            {hasDoors ? <div className="head-wide">{doors("")}</div> : null}
+            {shop.data ? <MoreMenu label={`More for ${known.name}`} actions={moreFor(shop.data, actions, openSheet)} /> : <span className="round invisible" aria-hidden />}
+          </>
         }
-        confirm={toBasic ? "Move to Dan Basic" : "Move to Dan Pro"}
-        run={async () => void (await setPlan(token, shop.id, toBasic ? "BASIC" : "PRO"))}
-        onDone={reload}
-        testId="change-plan"
       />
-      <ActionMenu label={`More for ${shop.name}`} actions={away} />
-    </>
-  );
-}
-
-function CardsSection({ shop, token, reload }: { shop: Shop; token: string; reload: () => void }) {
-  const cards = shop.cards;
-  const start = cards.ownDeal ?? cards.acceptedDeal;
-  // Resets (DAN-61): each shows only when there is something to reset. Uber Direct's, like support, for every shop Dan has not suspended.
-  const stripeReset = shop.status !== "demo" && cards.stripeConnected;
-  const onSquare = cards.till === "square";
-  const squareReset = shop.status !== "demo" && cards.squareConnected;
-  const uberReset = shop.status !== "closed" && shop.uberConnected === true;
-  const [form, setForm] = useState({
-    percent: start ? String(start.percentBp / 100) : "",
-    fixed: start ? (start.fixedPence / 100).toFixed(2) : "",
-    cap: start ? (start.capPence / 100).toFixed(2) : "",
-    free: start ? String(start.freeCardOrders) : "0",
-    offerOrders: start ? String(start.offerOrdersPerMonth) : "0",
-    offerMonths: start ? String(start.offerMonths) : "0",
-  });
-  const deal = (() => {
-    const percentBp = basisPoints(form.percent);
-    const fixedPence = pence(form.fixed);
-    const capPence = pence(form.cap);
-    const whole = (v: string) => (/^\d{1,6}$/.test(v.trim()) ? Number(v.trim()) : null);
-    const [freeCardOrders, offerOrdersPerMonth, offerMonths] = [whole(form.free), whole(form.offerOrders), whole(form.offerMonths)];
-    if (percentBp === null || fixedPence === null || capPence === null || freeCardOrders === null || offerOrdersPerMonth === null || offerMonths === null) return null;
-    return { percentBp, fixedPence, capPence, freeCardOrders, offerOrdersPerMonth, offerMonths };
-  })();
-  const field = (key: keyof typeof form, label: string, hint: string) => (
-    <TextField label={label} hint={hint} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} name={key} inputMode={key === "free" || key.startsWith("offer") ? "numeric" : "decimal"} autoComplete="off" />
-  );
-  return (
-    <Section title="Card payments and deal" testId="cards">
-      <dl>
-        <Fact label="Stripe">{cards.stripeReady ? "Connected and ready" : cards.stripeConnected ? "Onboarding not finished" : "Not connected"}</Fact>
-        {onSquare || cards.squareConnected ? (
-          <Fact label="Square">
-            <span data-testid="square-state">
-              {!onSquare
-                ? "Connected, but not its POS: cards go through Stripe"
-                : cards.squareReady
-                  ? "Connected and ready: cards go here, not to Stripe"
-                  : !cards.squareConnected
-                    ? "Chosen as its POS, not connected"
-                    : cards.termsAccepted
-                      ? "Connected, no location picked yet"
-                      : "Connected, waiting for the terms"}
-            </span>
-          </Fact>
-        ) : null}
-        <Fact label="Terms accepted">{cards.termsAccepted ?? "-"}</Fact>
-        <Fact label="Deal accepted">{dealText(cards.acceptedDeal)}</Fact>
-        <Fact label="Own deal">{cards.ownDeal ? dealText(cards.ownDeal) : "None: the standard deal from Stripe"}</Fact>
-        <Fact label="Uber Direct">
-          <span data-testid="uber-state">{shop.uberConnected ? "Connected" : "Not connected"}</span>
-        </Fact>
-      </dl>
-      {stripeReset || squareReset || uberReset ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {stripeReset ? (
-            <ActionButton
-              label="Reset Stripe connection"
-              danger
-              title={`Reset ${shop.name}'s Stripe connection?`}
-              body={
-                <p>
-                  Dan forgets this shop&apos;s Stripe account, so the owner connects again from the start under Settings, Integrations. Customers cannot pay by card at this shop until they do. Nothing is deleted at Stripe, and the terms and deal the
-                  owner accepted stay accepted.
-                </p>
-              }
-              confirm="Yes, reset Stripe"
-              run={async () => void (await resetStripe(token, shop.id))}
-              onDone={reload}
-              testId="reset-stripe"
-            />
-          ) : null}
-          {squareReset ? (
-            <ActionButton
-              label="Reset Square connection"
-              danger
-              title={`Reset ${shop.name}'s Square connection?`}
-              body={
-                <p>
-                  Ends Dan&apos;s access to this shop&apos;s Square account and forgets it, so the owner connects again under Settings, Integrations.{onSquare ? " Customers cannot pay by card at this shop until they do." : ""} Payments and orders already
-                  on Square stay there. A refund still to be made on Square then has to be made in Square by the shop.
-                </p>
-              }
-              confirm="Yes, reset Square"
-              run={async () => void (await resetSquare(token, shop.id))}
-              onDone={reload}
-              testId="reset-square"
-            />
-          ) : null}
-          {uberReset ? (
-            <ActionButton
-              label="Reset Uber Direct"
-              danger
-              title={`Reset ${shop.name}'s Uber Direct?`}
-              body={<p>Dan forgets this shop&apos;s Uber Direct keys and switches courier delivery off, so customers are no longer offered it. The owner enters the keys again under Settings, Integrations.</p>}
-              confirm="Yes, reset Uber Direct"
-              run={async () => void (await resetUber(token, shop.id))}
-              onDone={reload}
-              testId="reset-uber"
-            />
-          ) : null}
-        </div>
-      ) : null}
-      <div className="mt-2 -mb-2">
-        <Folded summary="Give this shop its own deal">
-          <div className="mt-2 grid grid-cols-2 gap-4">
-            {field("percent", "Percent", "Such as 0.5")}
-            {field("fixed", "Fixed, £", "Such as 0.10")}
-            {field("cap", "At most, £", "Such as 1.00")}
-            {field("free", "First orders free", "Paid online, ever. Usually 0")}
-            {field("offerOrders", "Free orders a month", "The launch offer. 0 for none")}
-            {field("offerMonths", "For how many months", "From joining. 0 for none")}
-          </div>
-          <div className="mt-4 mb-2">
-            <ActionButton
-              label="Set this deal"
-              disabled={!deal}
-              title={`Set ${shop.name}'s own deal?`}
-              body={<p>{deal ? dealText(deal) : ""}. The owner is asked to accept it under Settings, Account, Dan Plan; until then the deal they accepted applies.</p>}
-              confirm="Set the deal"
-              run={async () => {
-                if (!deal) throw new Error("Check the numbers.");
-                await setDeal(token, shop.id, deal);
-              }}
-              onDone={reload}
-              testId="set-deal"
-            />
-          </div>
-        </Folded>
-      </div>
-    </Section>
-  );
-}
-
-/**
- * A menu draft for the shop (RK, 7 Dec 2026, DAN-144): a CSV in Dan's menu
- * columns, saved as a draft. The owner checks it and publishes it on the
- * dashboard's Menu page. A photo or PDF is read with Dan's Claude Code and
- * the admin MCP's draft_shop_menu; nothing here calls an AI.
- */
-function MenuDraftSection({ shop, token }: { shop: Shop; token: string }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [saved, setSaved] = useState<MenuDraft | null>(null);
-  const [inputKey, setInputKey] = useState(0);
-  const pick = (chosen: File | null) => {
-    setProblem(null);
-    setSaved(null);
-    if (chosen && chosen.size > MAX_MENU_CSV_BYTES) {
-      setFile(null);
-      setProblem("That file is over 1 MB.");
-      return;
-    }
-    setFile(chosen);
-  };
-  const save = async () => {
-    if (!file || busy) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      setSaved(await draftShopMenuCsv(token, shop.id, await file.text(), file.name));
-      setFile(null);
-      setInputKey((key) => key + 1);
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : "The draft was not saved.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Section title="Menu draft" testId="menu-draft">
-      <p className="text-ink-soft">
-        A CSV in Dan&apos;s menu columns becomes a draft on the shop&apos;s Menu page, matched against its menu. The owner checks it and publishes it: nothing reaches customers until they do. For a photo, PDF or web page, read it with Claude Code and the
-        admin MCP&apos;s <span className="font-mono text-sm">draft_shop_menu</span> (<span className="font-mono text-sm wrap-anywhere">{MCP_URL}</span>).
-      </p>
-      <TextField
-        key={inputKey}
-        className="mt-4"
-        label="CSV file"
-        hint={<span className="wrap-anywhere">Columns: number, name_en, name_zh, price, category_en, category_zh, allergens, description_en, includes, sold_out. Up to 1 MB.</span>}
-        type="file"
-        accept=".csv,text/csv"
-        onChange={(event) => pick(event.target.files?.[0] ?? null)}
-        data-testid="menu-draft-csv"
-      />
-      <Problem>{problem}</Problem>
-      {saved ? (
-        <p className="mt-3 notice-ok" role="status" data-testid="menu-draft-saved">
-          {saved.summary} The owner publishes it on the Menu page.
+      {title.isCut ? (
+        <p className="whole-title" aria-hidden>
+          {known.name}
         </p>
       ) : null}
-      <div className="mt-4">
-        <Button disabled={!file || busy} onClick={() => void save()} data-testid="menu-draft-save">
-          {busy ? "Saving…" : "Save as a draft"}
-        </Button>
+      <div className="top-facts">
+        <Pill tone={known.status === "open" ? "ok" : known.status === "closed" ? "bad" : "none"} testId="shop-status">
+          {known.status === "open" ? "Active" : known.status === "closed" ? "Suspended" : "Demo"}
+        </Pill>
+        {known.test ? <Pill testId="shop-test">Test</Pill> : null}
+        {page ? (
+          <a href={page} target="_blank" rel="noopener noreferrer" data-testid="ordering-page">
+            <span>
+              <Breaks text={bare(page)} />
+              <span className="sr-only">, in a new tab</span>
+            </span>
+          </a>
+        ) : null}
+        {known.ownerEmail ? (
+          <span className="top-email">
+            <span>
+              <WithCopy value={known.ownerEmail} what="the owner's email">
+                <a href={mailTo(known.ownerEmail)}>
+                  <Breaks text={known.ownerEmail} />
+                </a>
+              </WithCopy>
+            </span>
+          </span>
+        ) : null}
       </div>
-    </Section>
+      {shop.problem ? (
+        <LoadError busy={shop.busy} onRetry={shop.reload}>
+          This shop could not be read{shop.data ? " again" : ""}. {shop.problem}
+        </LoadError>
+      ) : null}
+
+      <Card testId="shop-facts">
+        <ShopFacts shop={shop.data} now={now} usage={usage} clock={clock} onGo={go} />
+        {usage.problem ? (
+          <LoadError busy={usage.busy} onRetry={usage.reload}>
+            Its orders and sign-ins could not be read{usage.data ? " again" : ""}. {usage.problem}
+          </LoadError>
+        ) : null}
+        <SentLinkLine of={resetKey(known.id)} name="Reset link" />
+      </Card>
+      {hasDoors ? <div className="head-narrow">{doors("-narrow")}</div> : null}
+
+      <div className="record">
+        <div>
+          <ShopAnswer
+            ref={answerCard}
+            answer={answer}
+            page={page}
+            onRestore={() => actions.ask(restoreShop(known))}
+            at={hasDoors ? asked.readAt : shop.readAt}
+            busy={answerParts.some((one) => one.busy)}
+            onAgain={() => answerParts.forEach((one) => one.reload())}
+          />
+          <div ref={work} tabIndex={-1} className="record-work">
+            <Tabs label="About this shop" value={tab} options={TABS} onChoose={openTab} className="record-tabs" testId="shop-tabs" />
+            {tab === "orders" ? (
+              <ShopOrders shopId={shopId} name={known.name} />
+            ) : tab === "sales" ? (
+              <ShopSales usage={usage} period={period} onPeriod={setPeriod} now={clock} />
+            ) : (
+              <ShopHistory shopId={known.id} activity={activity} />
+            )}
+          </div>
+        </div>
+        <div className="record-beside">
+          {shop.data ? (
+            <>
+              {shop.data.status === "demo" ? null : <ShopCards ref={cardsCard} shop={shop.data} hasUber={now.data?.uberConnected ?? false} onOwnDeal={() => openSheet("deal")} />}
+              <ShopAbout ref={aboutCard} shop={shop.data} usage={usage} activity={activity} domains={domains} />
+              {shop.data.status === "demo" ? null : <ShopSaid shopId={shop.data.id} waitlist={waitlist} now={clock} />}
+            </>
+          ) : shop.problem ? null : (
+            <Card title="Shop">
+              <Bones rows={6} />
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {shop.data ? (
+        <>
+          {shop.data.status === "demo" ? null : <OwnDeal key={`deal ${sheet.times}`} shop={shop.data} open={sheet.open === "deal"} onClose={closeSheet} />}
+          <MenuDraft key={`menu ${sheet.times}`} shop={shop.data} open={sheet.open === "menu"} onClose={closeSheet} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Gives a part of the page the focus, with a ring round it: a press on the words in it does that too, and needs none. */
+function leadTo(part: HTMLElement) {
+  part.dataset.led = "true";
+  part.addEventListener("blur", () => delete part.dataset.led, { once: true });
+  part.focus({ preventScroll: true });
+}
+
+/**
+ * A button can go away once it was pressed: Restore shop, Try again, a reset.
+ * The part of the page that it was in gets its focus then, so that the next Tab
+ * starts there and not at the top of the page.
+ */
+function keepFocus(page: HTMLElement | null) {
+  if (!page) return;
+  let last: { button: Element; part: HTMLElement } | null = null;
+  const remember = ({ target }: FocusEvent) => {
+    if (target instanceof Element) last = { button: target, part: target.closest<HTMLElement>('[tabindex="-1"]') ?? page };
+  };
+  const gone = new MutationObserver(() => {
+    if (!last || last.button.isConnected) return;
+    const { part } = last;
+    last = null;
+    if (document.activeElement === document.body) (part.isConnected ? part : page).focus({ preventScroll: true });
+  });
+  page.addEventListener("focusin", remember);
+  gone.observe(page, { childList: true, subtree: true });
+  return () => {
+    page.removeEventListener("focusin", remember);
+    gone.disconnect();
+  };
+}
+
+/** Which tab is open is in the address, so that Back to this page and a link to it show the same one. Changing it is no step of its own. */
+function useShopTab(): { tab: ShopTab; openTab: (tab: ShopTab) => void } {
+  const pathname = usePathname();
+  const asked = useSearchParams().get("tab");
+  return {
+    tab: TABS.find(({ value }) => value === asked)?.value ?? "orders",
+    openTab: (tab) => backStep.show(tab === "orders" ? pathname : `${pathname}?tab=${tab}`, true),
+  };
+}
+
+/**
+ * What only the running shop can say. After every action all that is on the
+ * screen is asked again at once, so also after Suspend: whether this shop may be
+ * asked is therefore settled first, from its newest state. Null: it was not
+ * asked, so what it said before the suspension is never shown after it.
+ */
+function nowAsked(answers: Answers, shopId: string): Question<ShopNow | null> {
+  return {
+    key: `asked-now/${shopId}`,
+    ask: async (token) => {
+      await answers.ask(shopOf(shopId), FRESH_MS);
+      const { data, problem, code } = answers.read(shopOf(shopId));
+      if (!data || problem) throw new AdminError(code ?? "unread", problem ?? "The shop could not be read.");
+      return askNow(data) ? nowOf(shopId).ask(token) : null;
+    },
+  };
+}
+
+/** The shop as a list has it, so that its name and state are there at once. */
+function knownFromLists(answers: Answers, shopId: string): KnownShop | null {
+  const isIt = (one: Pick<Shop, "id" | "addressName">) => one.id === shopId || one.addressName === shopId;
+  const demo = answers.read(DEMOS).data?.find(isIt);
+  return answers.read(SHOPS).data?.find(isIt) ?? (demo ? { ...demo, status: "demo", test: false, ownerEmail: null } : null);
+}
+
+/** Back to the list it was opened from, as it was left. Without that, the tab it is on. */
+function backTo(shop: KnownShop | null, shopId: string) {
+  const opened = listMemory.openedIn("/shops");
+  const isFromList = opened !== null && [shopId, shop?.id, shop?.addressName].includes(opened);
+  const kind = shop && !isFromList ? kindOf(shop) : "real";
+  return { href: kind === "real" ? "/shops" : `/shops?show=${kind}`, label: "Shops" };
+}
+
+const mailTo = (email: string) => `mailto:${encodeURIComponent(email).replace("%40", "@")}`;
+
+type Ask = ReturnType<typeof useAdmin>["actions"];
+
+/** What is not needed on every call, with what stops the shop or takes it away last. */
+function moreFor(shop: OneShop, actions: Ask, openSheet: (open: "deal" | "menu") => void): MenuAction[] {
+  const isDemo = shop.status === "demo";
+  const isSuspended = shop.status === "closed";
+  const plan: MenuAction = {
+    label: `Move to ${planWords(shop.plan === "PRO" ? "BASIC" : "PRO")}`,
+    icon: ArrowLeftRight,
+    onChoose: () => actions.ask(changePlan(shop)),
+    testId: "change-plan",
+  };
+  const draft: MenuAction = { label: "Save a menu draft", icon: FileSpreadsheet, onChoose: () => openSheet("menu"), testId: "open-menu-draft" };
+  if (isDemo) {
+    return [
+      plan,
+      draft,
+      {
+        label: "Copy the dashboard link for a visitor",
+        icon: Copy,
+        onChoose: () => void copyAndSay(visitorDashboard(shop), "The link is copied. It opens the dashboard with no password."),
+        testId: "copy-visitor",
+      },
+      { label: `Switch ${shop.subdomain ? "off" : "on"} its own address`, icon: Link2, onChoose: () => actions.ask(switchOwnAddress(shop)), testId: "demo-own-address" },
+      { label: "Remove this demo", icon: Trash2, onChoose: () => actions.ask(removeDemo(shop, "/shops?show=demo")), apart: true, danger: true, testId: "remove-demo" },
+    ];
+  }
+  return [
+    plan,
+    { label: "Set its own deal", icon: Percent, onChoose: () => openSheet("deal"), testId: "set-deal" },
+    // The cloud refuses a draft for a suspended shop.
+    ...(isSuspended ? [] : [draft]),
+    { label: "Copy the id", icon: Copy, onChoose: () => void copyAndSay(shop.id, "The id is copied."), testId: "copy-id" },
+    ...(isSuspended ? [] : [{ label: "Suspend shop", icon: OctagonPause, onChoose: () => actions.ask(suspendShop(shop)), apart: true, danger: true, testId: "close-shop" }]),
+    { label: "Remove for good", icon: Trash2, onChoose: () => actions.ask(removeForGood(shop)), apart: isSuspended, danger: true, testId: "remove-shop" },
+  ];
+}
+
+/** Before its name is known, when it cannot be read, and when there is no such shop. */
+function NoShop({
+  shopId,
+  back,
+  isGone,
+  problem,
+  busy,
+  onAgain,
+}: {
+  shopId: string;
+  back: { href: string; label: string };
+  isGone: boolean;
+  problem: string | null;
+  busy: boolean;
+  onAgain: () => void;
+}) {
+  return (
+    <div className="stack">
+      <Head title={isGone ? "No such shop" : "Shop"} back={back} />
+      {isGone ? (
+        <Card testId="no-shop">
+          <div className="card-body">
+            <p>
+              There is no shop at <strong className="wrap-anywhere">{shopId}</strong>. It was removed, or the address is not quite right.
+            </p>
+            <p>
+              <Link className="inline-link" href="/shops">
+                See all shops
+              </Link>
+            </p>
+          </div>
+        </Card>
+      ) : problem ? (
+        <LoadError busy={busy} onRetry={onAgain}>
+          The shop could not be read. {problem}
+        </LoadError>
+      ) : (
+        <Card>
+          <Bones rows={6} />
+        </Card>
+      )}
+    </div>
   );
 }

@@ -1,5 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_WORDS, ago, basisPoints, cardsWords, countsAsReal, dealText, dnsCompany, domainFoundWords, domainStatusWords, emailDeliveryWords, money, newDemoInput, newTestShopInput, orderLabel, pence, refuseReason, removeConfirmed, sortDomainRequests, statusTone, statusWords } from "./format";
+import {
+  ACTION_WORDS,
+  actionWords,
+  ago,
+  basisPoints,
+  clock,
+  counted,
+  countsAsReal,
+  dayOrClock,
+  dealText,
+  detailWords,
+  dnsCompany,
+  domainFoundWords,
+  domainStatusWords,
+  emailDeliveryWords,
+  lasting,
+  listed,
+  londonDay,
+  money,
+  newDemoInput,
+  newTestShopInput,
+  orderLabel,
+  pence,
+  refuseReason,
+  removeConfirmed,
+  shortDay,
+  sortDomainRequests,
+  when,
+} from "./format";
 import type { DomainRequest, Shop } from "./api";
 import { AdminError, unwrap } from "./api";
 
@@ -25,6 +53,9 @@ describe("the admin's words and numbers", () => {
       "0.5% + 10p on each order paid online, at most £1.00; 100 free orders a month for 6 months",
     );
     expect(dealText({ percentBp: 300, fixedPence: 0, capPence: 100, freeCardOrders: 100, offerOrdersPerMonth: 0, offerMonths: 0 })).toBe("3% on each order paid online, at most £1.00; first 100 orders free");
+    expect(dealText({ percentBp: 50, fixedPence: 10, capPence: 0, freeCardOrders: 0, offerOrdersPerMonth: 100, offerMonths: 6 })).toBe("No fee on any order");
+    expect(dealText({ percentBp: 0, fixedPence: 0, capPence: 100, freeCardOrders: 0, offerOrdersPerMonth: 0, offerMonths: 0 })).toBe("No fee on any order");
+    expect(dealText({ percentBp: 0, fixedPence: 10, capPence: 100, freeCardOrders: 0, offerOrdersPerMonth: 0, offerMonths: 0 })).toBe("0% + 10p on each order paid online, at most £1.00");
     expect(dealText(null)).toBe("-");
     expect(money(5)).toBe("5p");
     expect(money(990)).toBe("£9.90");
@@ -36,7 +67,26 @@ describe("the admin's words and numbers", () => {
     expect(ago(null, now)).toBe("never");
     expect(ago("2026-11-27T11:59:40Z", now)).toBe("just now");
     expect(ago("2026-11-27T11:55:00Z", now)).toBe("5 min ago");
+    expect(ago("2026-11-27T10:59:00Z", now)).toBe("1 hour ago");
     expect(ago("2026-11-25T12:00:00Z", now)).toBe("2 days ago");
+    // A clock that is a little behind the cloud's.
+    expect(ago("2026-11-27T12:00:30Z", now)).toBe("just now");
+    expect(lasting("2026-11-26T11:59:00Z", now)).toBe("1 day");
+  });
+
+  it("says times and days as they are in London, wherever Dan is", () => {
+    const now = Date.parse("2026-07-03T23:30:00Z");
+    // Half past midnight on the 4th there.
+    expect([londonDay(now), clock(now), when(now)]).toEqual(["2026-07-04", "00:30", "4 Jul 2026, 00:30"]);
+    expect(dayOrClock("2026-07-03T23:10:00Z", now)).toBe("00:10");
+    expect(dayOrClock("2026-07-03T22:50:00Z", now)).toBe("3 Jul");
+    expect(shortDay("2025-12-31T12:00:00Z", now)).toBe("31 Dec 2025");
+    expect([when(null), shortDay("nothing"), clock(undefined)]).toEqual(["-", "-", "-"]);
+  });
+
+  it("counts and lists in words", () => {
+    expect([counted(1, "shop"), counted(1204, "order"), counted(0, "person", "people")]).toEqual(["1 shop", "1,204 orders", "0 people"]);
+    expect([listed([]), listed(["a"]), listed(["a", "b", "c"]), listed(["a", "b", "c", "d"], 2)]).toEqual(["", "a", "a, b and c", "a, b and 2 more"]);
   });
 
   it("still reads older activity entries in words", () => {
@@ -46,6 +96,37 @@ describe("the admin's words and numbers", () => {
     expect(ACTION_WORDS.rotated_key).toBe("Issued a new key");
     expect(ACTION_WORDS.made_test_shop).toBe("Made a test shop");
     expect(ACTION_WORDS.removed_shop).toBe("Removed a shop for good");
+  });
+
+  it("has words for every action, also for one it does not know yet", () => {
+    expect(actionWords("menu_names_draft")).toBe("Saved a draft of translated names");
+    expect(actionWords("removed_from_waitlist")).toBe("Took somebody off the waiting list");
+    expect(actionWords("sent_a_postcard")).toBe("Sent a postcard");
+  });
+
+  it("puts the cloud's shorthand on a line of the log into words, and leaves every other note as it is", () => {
+    const said = (action: string, detail: string) => detailWords({ action, detail });
+    expect(said("set_plan", "pro")).toBe("Dan Pro");
+    expect(said("set_plan", "basic")).toBe("Dan Basic");
+    expect(said("set_deal", "50bp + 10p, cap 100p, 0 free, offer 100 a month for 6 months")).toBe("0.5% + 10p on each order paid online, at most £1.00; 100 free orders a month for 6 months");
+    expect(said("made_test_shop", "Test Café at test-cafe, from mill-lane, basic")).toBe("Test Café at test-cafe, from mill-lane, Dan Basic");
+    expect(said("demo_subdomain", "https://pearl-party.dan.partners on")).toBe("pearl-party.dan.partners on");
+    expect(said("menu_draft", "Saved a menu draft with 42 items (3 still need a price, 2 to check). Nothing was published.")).toBe("42 items, 3 still need a price, 2 to check");
+    expect(said("menu_draft", "Saved a menu draft with 1 items (0 still need a price, 0 to check). Nothing was published.")).toBe("1 item, 0 still need a price, 0 to check");
+    expect(said("menu_names_draft", "Saved 12 ja names as drafts (3 the owner typed were kept, 1 not on the menu). Nothing was published.")).toBe(
+      "12 names in Japanese, 3 the owner typed were kept, 1 not on the menu",
+    );
+    expect(said("menu_names_draft", "Saved 1 cy names as drafts (0 the owner typed were kept, 0 not on the menu). Nothing was published.")).toBe(
+      "1 name in cy, 0 the owner typed were kept, 0 not on the menu",
+    );
+    expect(said("signed_out_everywhere", "1 sign-ins ended")).toBe("1 sign-in ended");
+    expect(said("signed_out_everywhere", "11 sign-ins ended")).toBe("11 sign-ins ended");
+    expect(said("refused_domain", "shop.example: The name has a typing mistake.")).toBe("shop.example: The name has a typing mistake.");
+    expect(said("removed_shop", "Old Mill at old-mill")).toBe("Old Mill at old-mill");
+  });
+
+  it("keeps a note whose form it does not know", () => {
+    for (const [action, detail] of [["set_plan", "gold"], ["set_deal", "50bp"], ["menu_draft", "42 items"], ["menu_names_draft", ""]]) expect(detailWords({ action, detail })).toBe(detail);
   });
 
   it("names the demo shop actions and plan changes in the activity log", () => {
@@ -90,20 +171,6 @@ describe("the admin's words and numbers", () => {
     expect(countsAsReal({ status: "demo" } as Shop)).toBe(false);
   });
 
-  it("says a shop's status and its cards in words, and only a suspended one is in red", () => {
-    expect((["open", "closed", "demo"] as const).map((status) => statusWords({ status }))).toEqual(["Active", "Suspended", "Demo"]);
-    expect((["open", "closed", "demo"] as const).map((status) => statusTone({ status }))).toEqual(["ok", "accent", "quiet"]);
-    const cards = { till: "none", stripeConnected: false, stripeReady: false, squareConnected: false, squareReady: false, termsAccepted: null, acceptedDeal: null, ownDeal: null };
-    expect(cardsWords(cards)).toBe("No Stripe");
-    expect(cardsWords({ ...cards, stripeConnected: true })).toBe("Stripe not finished");
-    expect(cardsWords({ ...cards, stripeConnected: true, stripeReady: true })).toBe("Waiting for terms");
-    expect(cardsWords({ ...cards, stripeConnected: true, stripeReady: true, termsAccepted: "2026-11-30" })).toBe("On");
-    // A shop on Square is never "No Stripe" (DAN-243).
-    expect(cardsWords({ ...cards, till: "square" })).toBe("Square not connected");
-    expect(cardsWords({ ...cards, till: "square", squareConnected: true })).toBe("Square not finished");
-    expect(cardsWords({ ...cards, till: "square", squareConnected: true, squareReady: true, stripeReady: true })).toBe("On, Square");
-  });
-
   it("says whether the cloud emailed a link, and stays quiet when it did not say", () => {
     expect(emailDeliveryWords({ status: "sent", message: null })).toEqual({ code: "sent", tone: "plain", text: "The cloud has emailed it." });
     expect(emailDeliveryWords({ status: "failed", message: "Resend refused it." }).text).toBe("The cloud could not email it. Resend refused it.");
@@ -130,7 +197,7 @@ describe("the admin's words and numbers", () => {
     const sorted = sortDomainRequests([at("refused", "a.example", "2026-12-01T00:00:00Z"), at("waiting", "b.example", "2026-12-01T00:00:00Z"), at("ready", "c.example", "2026-12-03T00:00:00Z"), at("ready", "d.example", "2026-12-02T00:00:00Z"), at("removed", "e.example", "2026-12-01T00:00:00Z")]);
     expect(sorted.map((r) => r.domain)).toEqual(["d.example", "c.example", "e.example", "b.example", "a.example"]);
     expect(domainStatusWords("ready")).toEqual({ text: "Ready to connect", tone: "ok" });
-    expect(domainStatusWords("refused").tone).toBe("accent");
+    expect(domainStatusWords("refused").tone).toBe("bad");
 
     const checked = "2026-12-04T10:00:00Z";
     expect(domainFoundWords({ found: null, foundValue: null, checkedAt: null })).toBe("Not checked yet.");

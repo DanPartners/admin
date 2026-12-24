@@ -1,3 +1,6 @@
+import type { Order } from "./api";
+import { actionWords, money, type Mark } from "./format";
+
 /**
  * How much a shop is used (DAN-60): what the cloud counts, and the words and
  * sums the admin app makes of it. The cloud gives, for today, the last 7 days
@@ -88,22 +91,91 @@ export function totalOf(usages: (Usage | null | undefined)[], key: PeriodKey): {
   return { period, active };
 }
 
-/** What the shop list can be ordered by. The cloud gives it newest shop first. */
-export type ShopOrder = "newest" | "orders" | "sales" | "online";
-export const SHOP_ORDERS: { key: ShopOrder; label: string }[] = [
-  { key: "newest", label: "Newest first" },
-  { key: "orders", label: "Most orders" },
-  { key: "sales", label: "Most sales" },
-  { key: "online", label: "Most online" },
-];
+/** A number to read at a glance: "49,816", and from a million "1.24m". */
+function shortNumber(count: number): string {
+  if (count < 1_000_000) return count.toLocaleString("en-GB");
+  return `${(count / 1_000_000).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}m`;
+}
 
-/** The shops in the order picked, by their figures for the period. Shops that are level stay newest first. */
-export function sortShops<T extends { usage: Usage }>(shops: T[], order: ShopOrder, key: PeriodKey): T[] {
-  if (order === "newest") return shops;
-  const figure = (shop: T) => {
-    const used = periodOf(shop.usage, key);
-    // A shop that sold nothing has no online share: it goes last, under the ones at 0%.
-    return order === "orders" ? used.orders : order === "sales" ? used.salesPence : (onlineShare(used) ?? -1);
+/** A sum to read at a glance: "£486.20", and from £1,000 without its pence, "£49,816". */
+export function shortMoney(pence: number): string {
+  return pence < 100_000 ? money(pence) : `£${shortNumber(Math.round(pence / 100))}`;
+}
+
+/** The figures Home gives of all the real shops together, ready to be read. */
+export type Figures = { orders: string; sales: string; online: string; active: string };
+
+export function figuresOf(usages: (Usage | null | undefined)[], key: PeriodKey): Figures {
+  const { period, active } = totalOf(usages, key);
+  const online = onlineShare(period);
+  return {
+    orders: shortNumber(period.orders),
+    sales: shortMoney(period.salesPence),
+    online: online === null ? "-" : `${online}%`,
+    active: active.toLocaleString("en-GB"),
   };
-  return [...shops].sort((a, b) => figure(b) - figure(a));
+}
+
+/** The days whose figure stands small under a figure: today's own, and under today's the last 7 days. */
+export function periodUnder(key: PeriodKey): PeriodKey {
+  return key === "today" ? "week" : "today";
+}
+
+/** What an order came to on average, in pence. Null when there was none. */
+export function averagePence(period: Pick<UsagePeriod, "orders" | "salesPence">): number | null {
+  return period.orders > 0 ? Math.round(period.salesPence / period.orders) : null;
+}
+
+const PERIOD_KEY = "dan.admin.period";
+
+/** The days Home counts. This browser remembers Dan's choice; to begin with it is 7 days. */
+export function readPeriod(): PeriodKey {
+  try {
+    return PERIODS.find(({ key }) => key === window.localStorage.getItem(PERIOD_KEY))?.key ?? "week";
+  } catch {
+    // Storage can be switched off.
+    return "week";
+  }
+}
+
+export function savePeriod(key: PeriodKey) {
+  try {
+    window.localStorage.setItem(PERIOD_KEY, key);
+  } catch {
+    // It stays as it is until the app is loaded again.
+  }
+}
+
+const ORDER_MARKS: Record<string, Mark> = {
+  new: { text: "New", tone: "bad" },
+  preparing: { text: "Preparing", tone: "warn" },
+  ready: { text: "Ready", tone: "ok" },
+  completed: { text: "Completed", tone: "ok" },
+  cancelled: { text: "Cancelled", tone: "none" },
+};
+
+/** How an order stands, in the dashboard's words and colours. A word the app does not know yet still reads as one. */
+export function orderMark(status: string): Mark {
+  return ORDER_MARKS[status] ?? { text: actionWords(status), tone: "none" };
+}
+
+/** Where an order came from and how it is received: "Online, collection". */
+export function orderWay(order: Pick<Order, "source" | "fulfilment">): string {
+  const [source, fulfilment] = [order.source, order.fulfilment].map((word) => PART_WORDS[word] ?? actionWords(word));
+  return `${source}, ${fulfilment.toLowerCase()}`;
+}
+
+const PAID_HOW: Record<string, string> = { card: "online", at_shop: "in person", bank_transfer: "by bank transfer" };
+
+/**
+ * How an order is paid, from the cloud's "card paid" or "at_shop due". A dash is
+ * an order with no payment record, from the counter or the phone: paid in person.
+ */
+export function paidWords(payment: string): string {
+  if (payment === "-") return "Paid in person";
+  const [method, status] = payment.split(" ");
+  const how = PAID_HOW[method];
+  if (how && status === "paid") return `Paid ${how}`;
+  if (how && status === "due") return `To pay ${how}`;
+  return actionWords(payment);
 }

@@ -1,0 +1,489 @@
+/*
+ * Cards, and what stands in them. A card is Dan's own: raised paper, a soft
+ * shadow and no line round it. Nothing in it has a box of its own, unless it
+ * asks for an answer: rows and facts are kept apart by a hairline or by space.
+ */
+
+/*
+ * A part of a page (`Card`): its name, and under it rows, facts or words. Each
+ * of those brings its own space, so a line between two of them has the full
+ * width of the card.
+ */
+.card {
+  min-width: 0;
+  overflow: clip;
+  border-radius: var(--radius-panel);
+  background: var(--color-paper-raised);
+  box-shadow: var(--shadow-card);
+}
+
+/* A link can open the page at this one. */
+@media (width >= 40em) {
+  .card[tabindex] {
+    scroll-margin-top: 16px;
+  }
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 14px 16px;
+}
+
+.card-head > svg {
+  flex: none;
+}
+
+.card-beside {
+  margin-left: auto;
+  font-size: 0.8125rem;
+}
+
+.card-after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+/* The name of a part of it. */
+.card-sub {
+  padding: 12px 16px 10px;
+  border-top: 1px solid var(--color-rule-faint);
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+/* It waits for Dan. */
+.card.is-warn > .card-head {
+  background: var(--color-warn-soft);
+  color: var(--color-warn-ink);
+}
+
+.card-body {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+/* The name has its own room under it already. A coloured one ends where the body begins. */
+.card:not(.is-warn) > .card-head + .card-body {
+  padding-top: 0;
+}
+
+/* What to do with it. */
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+@container main (width < 56.25rem) {
+  .card-foot > :is(button, a) {
+    flex: 1 1 auto;
+  }
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 16px 16px;
+}
+
+/* A sentence under the name of the card, and one that closes it. */
+.card-say,
+.card-note,
+.card-none {
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.card-say {
+  padding: 0 16px 14px;
+}
+
+.card-note {
+  padding: 10px 16px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+/* Nothing in it. */
+.card-none {
+  padding: 14px 16px;
+}
+
+.card-head + .card-none {
+  padding-top: 0;
+}
+
+.card-fold {
+  padding: 0 16px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.card-fold-in {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 16px;
+}
+
+/* The rest of a long list, or the way to it. */
+.card-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: max(var(--h), 2.5rem);
+  padding: 8px 16px;
+  border: 0;
+  border-top: 1px solid var(--color-rule-faint);
+  background: none;
+  color: var(--color-accent-deep);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  outline-offset: -2px;
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .card-more:hover {
+    background: var(--color-tint-1);
+  }
+}
+
+/* When it was read, and the way to read it again: at the foot of what was read (`ReadAt`). */
+.read-at {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: max(var(--h), 2.5rem);
+  padding: 0 16px;
+  border-top: 1px solid var(--color-rule-faint);
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.read-at > .link-button {
+  align-self: stretch;
+  padding-inline: 16px;
+  margin-right: -16px;
+  outline-offset: -4px;
+}
+
+/* Facts in a card: what it is on the left, and what it says on the right. */
+.lines {
+  font-size: 0.8125rem;
+}
+
+.lines > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 2.375rem;
+  padding: 8px 16px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.lines dt {
+  flex: none;
+  color: var(--color-ink-soft);
+}
+
+.lines dd {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-align: right;
+  text-wrap: balance;
+}
+
+/* Something to copy, with only the word to press. */
+.lines .link-button {
+  position: relative;
+  margin-left: 8px;
+}
+
+@media (any-pointer: coarse) {
+  /* 44 for a finger on Copy, also in the last row, where the card ends. */
+  .lines > div {
+    min-height: 2.75rem;
+  }
+
+  .lines .link-button::after {
+    content: "";
+    position: absolute;
+    inset: -13px -10px;
+  }
+}
+
+/* Rows that each open something: two lines, or columns where there is room. */
+.small-list,
+.said-list,
+.time-line {
+  font-size: 0.8125rem;
+}
+
+.small-list {
+  container: rows / inline-size;
+}
+
+.small-list > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(55%);
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 11px 16px;
+}
+
+:is(.small-list, .said-list) > li + li {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.small-list > li:has(.row-name:focus-visible) {
+  outline: 2px solid var(--color-accent-ink);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .small-list > li:has(.row-name):hover {
+    background: var(--color-tint-1);
+  }
+}
+
+.small-list .row-name {
+  overflow-wrap: anywhere;
+}
+
+.small-state,
+.small-end {
+  justify-self: end;
+}
+
+.small-about {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.small-end {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* What people wrote: always plain text, with its own lines. */
+.said-list > li {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+}
+
+.said-words {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+
+/* What happened, newest first. */
+.time-line {
+  padding: 4px 16px 16px;
+}
+
+.time-line > li {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 0 0 16px 22px;
+  overflow-wrap: anywhere;
+}
+
+.time-line > li:last-child {
+  padding-bottom: 0;
+}
+
+.time-line > li::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-edge-strong);
+}
+
+.time-line > li:first-child::before {
+  background: var(--color-accent);
+}
+
+.time-line > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: -2px;
+  left: 6.5px;
+  width: 1px;
+  background: var(--color-rule);
+}
+
+.time-line strong {
+  font-weight: 600;
+}
+
+/* Something about the whole page, before all of it. */
+.page-note {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-panel);
+  background: var(--color-warn-soft);
+  color: var(--color-warn-ink);
+}
+
+.page-note > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.page-note > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.page-note.is-bad {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
+
+/*
+ * What could not be read, with a way on (`Failed`), and the line under a page's
+ * head when Dan's cloud or this device is not connected.
+ */
+.problem-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-panel);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+  overflow-wrap: anywhere;
+}
+
+.problem-line.is-warn {
+  background: var(--color-warn-soft);
+  color: var(--color-warn-ink);
+}
+
+.problem-line > svg {
+  flex: none;
+}
+
+/* Beside the icon always, and beside the button where there is room for that too. */
+.problem-line > p {
+  flex: 1 1 min(14rem, 100% - 30px);
+  min-width: 0;
+}
+
+.problem-line > button {
+  margin-left: auto;
+}
+
+/* Over a page, above its head: who is silent (`ConnectionLine`). */
+.page > .problem-line {
+  margin-top: max(12px, env(safe-area-inset-top));
+}
+
+/* In a card it is a row of that card, and not one more card. */
+.card > .problem-line {
+  border-radius: 0;
+}
+
+/* A fold for something that is not needed every time (`Folded`). */
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--h);
+  padding: 8px 0;
+  color: var(--color-accent-deep);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary > svg {
+  flex: none;
+  transition: rotate 200ms var(--ease-arrive);
+}
+
+.disclosure[open] > summary > svg {
+  rotate: 90deg;
+}
+
+.disclosure[open] > summary {
+  margin-bottom: 4px;
+}
+
+/* Where a number or a word will be, before it is read. */
+.bone {
+  display: inline-block;
+  width: 1.25em;
+  height: 0.75em;
+  border-radius: 4px;
+  background: var(--color-tint-4);
+}
+
+.bones {
+  display: grid;
+  gap: 24px;
+  padding: 20px 16px;
+}
+
+.bones > span {
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--color-tint-2) 0%, var(--color-tint-1) 50%, var(--color-tint-2) 100%) 0 0 / 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+
+.bones > span:nth-child(3n) {
+  width: 86%;
+}
+
+.bones > span:nth-child(3n + 2) {
+  width: 72%;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: -100% 0;
+  }
+}

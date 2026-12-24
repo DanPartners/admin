@@ -1,0 +1,575 @@
+/*
+ * One shop or one person. What is worked on comes first, and beside it the
+ * facts, once the page has room for a column of 21rem and still 34.1rem for a
+ * line of recent orders. Where it has not, all of it is one column in the same
+ * order.
+ */
+.record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.record > div,
+.home > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+  outline: none;
+}
+
+/* The facts under it, two cards to a line. The only one, as on a demo, has the whole line. */
+@container main (42rem <= width < 56.25rem) {
+  .record > .record-beside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .record-beside > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container main (width >= 56.25rem) {
+  .record {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    align-items: start;
+  }
+}
+
+/* What can be done with it: in the head, or under the facts where the head has no room. */
+.head-wide {
+  display: none;
+  flex: none;
+  gap: 8px;
+}
+
+.head-narrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.head-narrow > * {
+  flex: 1 1 auto;
+}
+
+@container main (width >= 56.25rem) {
+  .head-wide {
+    display: flex;
+  }
+
+  .head-narrow {
+    display: none;
+  }
+}
+
+/* Under the name: what it is, and how to reach whoever owns it. */
+.top-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+@container main (width < 40rem) {
+  .top-facts {
+    column-gap: 10px;
+  }
+}
+
+.top-facts > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.top-facts a {
+  color: var(--color-ink);
+}
+
+@media (hover: hover) {
+  .top-facts a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (any-pointer: coarse) {
+  .top-facts {
+    row-gap: 0;
+  }
+
+  .top-facts > :is(a, .link-button, .top-email) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* All of its row, while Copy stays beside the last of its words. */
+  .top-email a {
+    padding-block: 14px;
+  }
+}
+
+/*
+ * Copy as an icon, 2px after the last word of what it copies. That word keeps
+ * the room for it, and the icon itself takes none: so it never stands alone on
+ * the next line. In a card its picture ends where the other values do.
+ */
+.top-email,
+.lines {
+  --copy: 2rem;
+  --beyond: 0px;
+}
+
+.lines {
+  --beyond: 8px;
+}
+
+@media (any-pointer: coarse) {
+  .top-email,
+  .lines {
+    --copy: 2.75rem;
+  }
+
+  .lines {
+    --beyond: 14px;
+  }
+}
+
+.with-copy {
+  padding-right: calc(2px + var(--copy) - var(--beyond));
+}
+
+.with-copy + .copy-icon {
+  margin-right: calc(-1 * var(--beyond));
+  margin-left: calc(var(--beyond) - var(--copy));
+  vertical-align: middle;
+}
+
+/* When a one-time link was emailed, and Copy: both in the middle of the line. */
+.sent-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* All of a name that the head cuts (`useIsCut`). */
+.whole-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The facts to know first, always in the same places: 2 in a row, 3 from
+ * 33.5rem, all six from 61.5rem.
+ */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: clip;
+  /* The lines between them. */
+  background: var(--color-rule-faint);
+}
+
+.strip > div {
+  position: relative;
+  min-width: 0;
+  padding: 11px 12px 12px 16px;
+  background: var(--color-paper-raised);
+}
+
+.strip dt {
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.strip dd {
+  margin-top: 2px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Since when, which is less than whether. It goes to the next line as a whole. */
+.strip-since {
+  display: inline-block;
+  font-weight: 400;
+}
+
+/* What leads somewhere can be pressed in all of its part. */
+.strip :is(a, button) {
+  outline: none;
+  text-align: left;
+}
+
+.strip :is(a, button)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.strip :is(a, button):focus-visible::after {
+  outline: 2px solid var(--color-accent-ink);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .strip > div:has(a, button):hover {
+    background: var(--color-paper-raised-tint);
+  }
+}
+
+/* On a short phone in two rows of three, so that what comes under them is still on the first screen. */
+@media (width < 40em) and (height < 45em) {
+  .strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+
+  .strip > div {
+    padding: 9px 6px 9px 12px;
+  }
+
+  /* A second line starts under the dot, or "suspended" would not fit in it. */
+  .strip .state {
+    display: inline;
+  }
+
+  .strip .state::before {
+    display: inline-block;
+    margin-right: 6px;
+  }
+}
+
+@media (width < 22.5em) and (height < 45em) {
+  .strip > div {
+    padding-inline: 10px 4px;
+  }
+}
+
+@container main (width >= 33.5rem) {
+  .strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container main (width >= 61.5rem) {
+  .strip {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/*
+ * What is worked on: the tabs of a shop, and under them the one that is open.
+ * The tabs have a row of their own on a narrow page, and are as wide as it is.
+ */
+.record-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  outline: none;
+}
+
+.record-tabs {
+  justify-self: start;
+}
+
+@container main (width < 37rem) {
+  .record-tabs {
+    justify-self: stretch;
+  }
+
+  .record-tabs > .tab {
+    flex: 1 0 auto;
+  }
+}
+
+/* The days have a row of their own too, where they do not fit beside the name of the card. */
+@container main (width < 23.5rem) {
+  .record-work :is(.card-beside:has(> .tabs), .card-beside > .tabs) {
+    width: 100%;
+  }
+
+  .record-work .card-beside > .tabs > .tab {
+    flex: 1 0 auto;
+  }
+}
+
+/* Something on the page led here, or a button in it went away: it shows where that is. */
+.record :is(.card[tabindex], .record-work):focus {
+  scroll-margin: 16px;
+}
+
+.record .card[tabindex]:focus:is([data-led], :focus-visible),
+.record-work:focus:is([data-led], :focus-visible) > .card {
+  outline: 2px solid var(--color-edge-strong);
+}
+
+/* On a phone the head stays over the page. */
+@media (width < 40em) {
+  .record :is(.card[tabindex], .record-work):focus {
+    scroll-margin-top: 5rem;
+  }
+}
+
+/* What is in the way of a shop's customers, and what to tell its owner. */
+.in-the-way > li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px 13px 19px;
+  border-top: 1px solid var(--color-rule-faint);
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.in-the-way > li::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--color-warn);
+}
+
+.in-the-way > li[data-tone="bad"]::before {
+  background: var(--color-accent);
+}
+
+.in-the-way > li[data-tone="ok"]::before {
+  background: var(--color-ok);
+}
+
+.in-the-way > li[data-tone="none"]::before {
+  background: var(--color-edge-strong);
+}
+
+.in-the-way strong {
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* What to tell the owner, in words that can be read out. */
+.in-the-way .is-said {
+  color: var(--color-ink);
+}
+
+/* The one thing to do about it. */
+.in-the-way-do {
+  margin-top: 8px;
+}
+
+/* Recent orders: a line each where the card has room for it, else two. */
+.order-list {
+  container: orders / inline-size;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-list > li {
+  display: grid;
+  grid-template-areas:
+    "number state total"
+    "way way time";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 1px 12px;
+  align-items: baseline;
+  padding: 10px 16px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.order-list strong {
+  font-weight: 600;
+}
+
+.order-number {
+  grid-area: number;
+}
+
+.order-state {
+  grid-area: state;
+}
+
+.order-way {
+  grid-area: way;
+  color: var(--color-ink-soft);
+}
+
+.order-time {
+  grid-area: time;
+  color: var(--color-ink-soft);
+  text-align: right;
+}
+
+.order-total {
+  grid-area: total;
+  text-align: right;
+}
+
+@container orders (width >= 39rem) {
+  .order-list > li {
+    grid-template-areas: "number way state time total";
+    grid-template-columns: 4rem minmax(0, 1fr) 6rem 6.25rem 4.75rem;
+  }
+}
+
+/* What a shop sells: four figures, and the ways the sales are split. */
+.sales {
+  container: sales / inline-size;
+}
+
+.sales-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border-block: 1px solid var(--color-rule-faint);
+  background: var(--color-rule-faint);
+}
+
+.sales-figures > div {
+  min-width: 0;
+  padding: 12px 8px 13px 16px;
+  background: var(--color-paper-raised);
+}
+
+.sales-figures dt {
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.sales-value {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 2rem;
+  overflow-wrap: anywhere;
+}
+
+.sales-under {
+  display: block;
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.sales-splits {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px 24px;
+  padding: 16px;
+}
+
+.sales-splits h3 {
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+.sales-splits li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  padding-top: 10px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sales-splits strong {
+  font-weight: 600;
+}
+
+.sales-splits li > :nth-child(2),
+.sales-splits li > :last-child {
+  text-align: right;
+}
+
+/* Under the bar: how many orders, and what they came to. */
+.sales-bar ~ span {
+  color: var(--color-ink-soft);
+}
+
+.sales-bar {
+  grid-column: 1 / -1;
+  overflow: clip;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-tint-2);
+}
+
+.sales-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-ink);
+}
+
+@container sales (width >= 39.75rem) {
+  .sales-figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .sales-splits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The second line of a fact in a card. */
+.line-under {
+  display: block;
+  color: var(--color-ink-soft);
+  font-weight: 400;
+}
+
+/* An address with the switch that turns it on, beside its last words. */
+.own-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- A person ---- */
+
+/* How far they are, and what to do about it: beside each other where the card has room for both. */
+.person-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.person-now > p {
+  flex: 1 1 18rem;
+}
+
+.person-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@container main (width < 37rem) {
+  .person-do {
+    flex: 1 0 100%;
+  }
+
+  .person-do > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* What people type can be one long word. */
+.person-said {
+  overflow-wrap: anywhere;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onlineShare, periodOf, share, shareText, sortShops, totalOf, type Usage, type UsagePeriod } from "./usage";
+import { averagePence, figuresOf, onlineShare, orderMark, orderWay, paidWords, periodOf, periodUnder, share, shareText, shortMoney, totalOf, type Usage, type UsagePeriod } from "./usage";
 
 function period(key: UsagePeriod["key"], online: [number, number], counter: [number, number]): UsagePeriod {
   return {
@@ -45,21 +45,44 @@ describe("a shop's usage", () => {
     expect(onlineShare(all)).toBe(38);
   });
 
-  it("puts the shops in the order picked, for the period, with level ones as they came and ones that sold nothing last (DAN-226)", () => {
-    const shop = (name: string, month: UsagePeriod) => ({ name, usage: usage(month) });
-    const shops = [
-      shop("Newest", period("month", [0, 0], [0, 0])),
-      shop("Counter", period("month", [0, 0], [9, 2500])),
-      shop("Online", period("month", [3, 7500], [1, 2500])),
-      shop("Oldest", period("month", [0, 0], [9, 2500])),
-    ];
-    const names = (order: Parameters<typeof sortShops>[1], key: Parameters<typeof sortShops>[2] = "month") => sortShops(shops, order, key).map((one) => one.name);
-    expect(names("newest")).toEqual(["Newest", "Counter", "Online", "Oldest"]);
-    expect(names("orders")).toEqual(["Counter", "Oldest", "Online", "Newest"]);
-    expect(names("sales")).toEqual(["Online", "Counter", "Oldest", "Newest"]);
-    expect(names("online")).toEqual(["Online", "Counter", "Oldest", "Newest"]);
-    // Another period, in which nobody sold a thing: as they came.
-    expect(names("sales", "today")).toEqual(["Newest", "Counter", "Online", "Oldest"]);
-    expect(shops[0].name).toBe("Newest");
+  it("says a sum with its pence, a large one without, and one of millions in millions", () => {
+    expect([0, 48_620, 99_999, 100_000, 4_981_649].map(shortMoney)).toEqual(["£0.00", "£486.20", "£999.99", "£1,000", "£49,816"]);
+    expect([99_999_949, 99_999_950, 123_654_321, 123_456_789_000].map(shortMoney)).toEqual(["£999,999", "£1.00m", "£1.24m", "£1,234.57m"]);
+  });
+
+  it("gives Home's figures ready to be read, and no online share where nothing was sold", () => {
+    const shops = [usage(period("month", [1200, 1_500_000], [300, 500_000])), usage(period("month", [0, 0], [4, 4000])), null];
+    expect(figuresOf(shops, "month")).toEqual({ orders: "1,504", sales: "£20,040", online: "75%", active: "2" });
+    expect(figuresOf(shops, "today")).toEqual({ orders: "0", sales: "£0.00", online: "-", active: "0" });
+    expect(figuresOf([usage(period("month", [2_400_000, 0], [56_000, 0]))], "month").orders).toBe("2.46m");
+  });
+
+  it("puts today's figure under the others, and the last 7 days under today's", () => {
+    expect((["today", "week", "month"] as const).map(periodUnder)).toEqual(["week", "today", "today"]);
+  });
+
+  it("gives what an order came to on average, and nothing where there was none", () => {
+    expect(averagePence(period("week", [2, 3000], [1, 1001]))).toBe(1334);
+    expect(averagePence(period("week", [0, 0], [0, 0]))).toBeNull();
+  });
+});
+
+describe("an order, in words", () => {
+  it("says how it stands, also in a word the app does not know yet", () => {
+    expect(["new", "preparing", "ready", "completed", "cancelled"].map((status) => orderMark(status).text)).toEqual(["New", "Preparing", "Ready", "Completed", "Cancelled"]);
+    expect(orderMark("new").tone).toBe("bad");
+    expect(orderMark("out_for_delivery")).toEqual({ text: "Out for delivery", tone: "none" });
+  });
+
+  it("says where it came from and how it is received", () => {
+    expect(orderWay({ source: "online", fulfilment: "collection" })).toBe("Online, collection");
+    expect(orderWay({ source: "counter", fulfilment: "eat_in" })).toBe("Counter, eat in");
+    expect(orderWay({ source: "a_kiosk", fulfilment: "by_drone" })).toBe("A kiosk, by drone");
+  });
+
+  it("says how it is paid, and that it still has to be", () => {
+    expect(["card paid", "at_shop paid", "bank_transfer paid"].map(paidWords)).toEqual(["Paid online", "Paid in person", "Paid by bank transfer"]);
+    expect(["card due", "at_shop due", "bank_transfer due"].map(paidWords)).toEqual(["To pay online", "To pay in person", "To pay by bank transfer"]);
+    expect(["-", "paid", "voucher used"].map(paidWords)).toEqual(["Paid in person", "Paid", "Voucher used"]);
   });
 });

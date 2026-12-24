@@ -1,13 +1,30 @@
 @import "tailwindcss";
+/*
+ * The shapes, a file for each: the frame, what opens over a page, what is
+ * pressed, cards, lists, one shop or person, the inbox, Home, the pages behind
+ * More and the sign-in; the last one is for less motion, the system's own
+ * colours and paper. In this layer a utility class in a component still wins.
+ */
+@import "./frame.css" layer(components);
+@import "./layers.css" layer(components);
+@import "./controls.css" layer(components);
+@import "./cards.css" layer(components);
+@import "./lists.css" layer(components);
+@import "./record.css" layer(components);
+@import "./inbox.css" layer(components);
+@import "./home.css" layer(components);
+@import "./more.css" layer(components);
+@import "./sign-in.css" layer(components);
+@import "./modes.css" layer(components);
 
 /*
- * The dashboard's look (RK, 22 Dec 2026, DAN-191; here since DAN-227): warm
- * paper, ink and the red seal, one idea a card, soft corners, no lines round
- * things. The names and the values are the dashboard's own
- * (src/app/globals.css there): change them there first, then here. Left out
- * is what only a shop needs: the side menu's surface, tickets, Chinese type
- * of its own. Admin has no themes, so a colour is its value and not a role
- * that points at one.
+ * Two parents (RK, 24 Dec 2026, DAN-227). The colours, corners, shadows and
+ * type are the dashboard's (src/app/globals.css there, DAN-191): warm paper,
+ * ink and the red seal, one idea a card. Change those there first, then here.
+ * The layout and the sizes are those of Slashie's admin, so that Dan's two
+ * admins have one layout to learn: change them only together with a reason,
+ * and never one page alone. Admin has no themes, so a colour is its value and
+ * not a role that points at one.
  */
 @theme inline {
   --color-paper: #f4efe4;
@@ -20,8 +37,14 @@
   --color-accent-ink: #b83a2e;
   --color-on-accent: #ffffff;
   --color-rule: #1b19161a;
-  /* The header: a shade darker than the page, as the dashboard's side menu. */
-  --color-chrome: #ede7da;
+
+  /* The menu is Dan's ink, with cream words and a red mark at the open page. */
+  --color-menu: #1b1916;
+  --color-menu-raised: #322e28;
+  --color-menu-line: #3d382f;
+  --color-menu-ink: #f4efe4;
+  --color-menu-soft: #bdb6a8;
+  --color-menu-mark: #d9584a;
 
   /* The seal is the brand mark. */
   --color-seal: #b83a2e;
@@ -51,14 +74,9 @@
   --color-edge: color-mix(in srgb, transparent, #1b1916 16%);
   --color-edge-strong: color-mix(in srgb, transparent, #1b1916 32%);
 
-  /* Sizes. Anything tapped is at least 44px high and wide. */
-  --spacing-control: 2.75rem;
-  --spacing-section: 2rem;
-  --spacing-stack: 1rem;
-  --spacing-card: min(1.25rem, 5.6vw);
-  --container-form: 36rem;
-  --container-read: 42rem;
-  --text-label: 0.875rem;
+  /* Anything pressed is this high: 36px under a mouse, 44px under a finger (`--h`). */
+  --spacing-control: var(--h);
+  --text-label: 0.8125rem;
 
   /* Ink tints: 1 a hover and a tile inside a card, 2 a switch's track and a quiet tag, 4 an off switch, 5 the same under the pointer. */
   --color-rule-faint: color-mix(in srgb, #1b1916 6%, transparent);
@@ -88,9 +106,128 @@
   --ease-arrive: cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
+/*
+ * Sizes that follow the hand: a mouse gets 36px to press and a finger 44, and a
+ * row of a table 40 and 48. Text in a field is 16px under a finger, or an
+ * iPhone zooms in on the page.
+ */
+:root {
+  --h: 2.25rem;
+  --row: 2.5rem;
+  --field-text: 0.875rem;
+  /* The space at the sides of a page, from 16px on a phone to 40 on a wide screen. */
+  --gut: clamp(1rem, 0.413rem + 2.61cqi, 2.5rem);
+  --scrim: rgb(27 25 22 / 0.36);
+}
+
+@media (any-pointer: coarse) {
+  :root {
+    --h: max(44px, 2.75rem);
+    --row: max(48px, 3rem);
+    --field-text: max(16px, 1rem);
+  }
+}
+
 @layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-paper);
+    /* A list that gets longer or shorter does not move the page to the side. */
+    scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+    transition: background-color 240ms var(--ease-arrive);
+  }
+
+  html,
+  body {
+    /* clip, not hidden: hidden makes body scroll by itself and breaks position: sticky. */
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  strong,
   .font-display {
     font-weight: 600;
+  }
+
+  h1 {
+    font-size: clamp(1.375rem, 1.228rem + 0.652cqi, 1.75rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  h2 {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  h3 {
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent-ink);
+    outline-offset: 2px;
+  }
+
+  /* A part of the page that only the code can focus. The next Tab goes into it. A row of a menu is a button, and shows it. */
+  [tabindex="-1"]:not(button):focus-visible {
+    outline: none;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary {
+    touch-action: manipulation;
+    /* Buttons show their own press (active:), not the browser's grey flash. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  /* The browser's own Choose file button, in the neutral button's look (buttonClass). */
+  input[type="file"]::file-selector-button {
+    min-height: 1.75rem;
+    margin-right: 0.75rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-small);
+    background: var(--color-paper-raised);
+    color: var(--color-ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  input[type="file"]::file-selector-button:hover {
+    border-color: var(--color-edge-strong);
   }
 }
 
@@ -208,17 +345,24 @@
 }
 /* A text box, a select or a text area. */
 @utility field {
-  min-height: var(--spacing-control);
+  min-height: var(--h);
   width: 100%;
   border: 1px solid var(--color-edge);
   border-radius: var(--radius-field);
   background-color: var(--color-paper-raised);
-  padding-inline: 0.875rem;
-  font-size: 1rem;
+  padding-inline: 0.75rem;
+  font-size: var(--field-text);
   color: var(--color-ink);
   transition: border-color 150ms;
   &:hover:not(:disabled) {
     border-color: var(--color-edge-strong);
+  }
+  &[aria-invalid="true"]:not(:disabled) {
+    border-color: var(--color-bad);
+  }
+  &:disabled {
+    background-color: var(--color-tint-1);
+    color: var(--color-ink-soft);
   }
 }
 /* A link inside words: underlined, and darker red under the pointer. */
@@ -230,60 +374,6 @@
     color: var(--color-accent-ink);
     text-decoration-color: currentColor;
   }
-}
-
-html {
-  color-scheme: light;
-  background: var(--color-paper);
-}
-
-body {
-  min-height: 100dvh;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.4;
-  text-rendering: optimizeLegibility;
-}
-
-::selection {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-accent-ink);
-  outline-offset: 2px;
-}
-
-/* The browser's own Choose file button, in the neutral button's look (buttonClass). */
-input[type="file"]::file-selector-button {
-  min-height: 2.25rem;
-  margin-right: 0.75rem;
-  padding-inline: 1rem;
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-small);
-  background: var(--color-paper-raised);
-  color: var(--color-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-input[type="file"]::file-selector-button:hover {
-  border-color: var(--color-edge-strong);
-}
-
-button,
-a,
-input,
-select,
-textarea,
-summary {
-  touch-action: manipulation;
-  /* Buttons show their own press (active:), not the browser's grey flash. */
-  -webkit-tap-highlight-color: transparent;
 }
 
 /*

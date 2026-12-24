@@ -1,0 +1,737 @@
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 50;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--color-paper-raised);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-float);
+  font-weight: 500;
+  transform: translateY(-300%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+/*
+ * The frame round every page: its places and widths are those of Slashie's
+ * admin (RK, 24 Dec 2026, DAN-227), its colours are Dan's.
+ *   under 40em   a bar at the foot of the screen, under the thumb
+ *   from 40em    a rail of icons down the side, with words under them for a finger
+ *   from 80em    the menu with its words beside the icons, unless it is folded
+ * `src/lib/frame.ts` has the one width that the code needs too.
+ *
+ * Only this file and the inbox ask how wide the window is. What is in a page
+ * asks how wide the page is (`@container main`), or the list or card it is in.
+ * A width is where the words stop fitting (measured, 24 Dec 2026), never a
+ * device, and it is in em or rem, so larger text in someone's browser counts.
+ *
+ * What lies over what: menu 2, page head 5, bar 20, results 30, the skip link
+ * 50, and dialogs in the browser's own top layer.
+ */
+.shell {
+  --menu: 0px;
+  --bar: calc(3.375rem + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* The keyboard takes the bar's place. */
+[data-keyboard] .shell {
+  --bar: 0px;
+}
+
+.main {
+  container: main / inline-size;
+  min-width: 0;
+  padding-bottom: var(--bar);
+}
+
+.page {
+  --left: var(--gut);
+  --right: max(var(--gut), env(safe-area-inset-right));
+  --foot: clamp(2rem, 0.826rem + 5.22cqi, 5rem);
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 0 var(--right) var(--foot) var(--left);
+}
+
+.menu,
+.menu-tip {
+  display: none;
+}
+
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  border-top: 1px solid var(--color-edge);
+  background: var(--color-paper-raised);
+}
+
+[data-keyboard] .bar {
+  display: none;
+}
+
+.bar-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 0 6px;
+  border: 0;
+  background: none;
+  color: var(--color-ink-soft);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 0.875rem;
+  outline-offset: -3px;
+}
+
+.bar-item[aria-current] {
+  color: var(--color-ink);
+}
+
+/* The open page has a small red mark, here and in the menu. */
+.bar-item[aria-current]::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  width: 28px;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--color-accent);
+}
+
+/* On the corner of an icon: how many wait for a person, or how many are on. */
+.bar-count,
+.menu-count,
+.round-count {
+  position: absolute;
+  min-width: 1.0625rem;
+  height: 1.0625rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.0625rem;
+  text-align: center;
+}
+
+.bar-count {
+  top: 4px;
+  left: calc(50% + 6px);
+  box-shadow: 0 0 0 2px var(--color-paper-raised);
+}
+
+.round-count {
+  top: -4px;
+  right: -4px;
+  box-shadow: 0 0 0 2px var(--color-paper);
+}
+
+/* A short window, or text so large that the five names touch: icons only, their names still read out. */
+@media (height < 34em), (width < 11em) {
+  .shell {
+    --bar: calc(2.75rem + env(safe-area-inset-bottom));
+  }
+
+  .bar-item {
+    justify-content: center;
+    min-height: 2.6875rem;
+    padding-block: 0;
+  }
+
+  .bar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (width < 40em) {
+  html {
+    /* What is scrolled to stays clear of the page's head and the bar. */
+    scroll-padding-block: 4.75rem calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  /* The name of what was opened can take three lines there. */
+  html:has(.head.is-record) {
+    scroll-padding-top: 6.25rem;
+  }
+
+  /* No menu there, so the page itself keeps clear of the notch. */
+  .page {
+    --left: max(var(--gut), env(safe-area-inset-left));
+  }
+}
+
+@media (width >= 40em) {
+  .shell {
+    --icons: calc(4rem + max(0px, env(safe-area-inset-left) - 10px));
+    --menu: var(--icons);
+    --bar: 0px;
+    grid-template-columns: var(--menu) minmax(0, 1fr);
+  }
+
+  .bar {
+    display: none;
+  }
+
+  .menu {
+    container: menu / inline-size;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    height: 100vh;
+    height: 100dvh;
+    padding: 12px 10px 10px max(10px, env(safe-area-inset-left));
+    overflow: hidden auto;
+    background: var(--color-menu);
+    color: var(--color-menu-ink);
+    scrollbar-width: none;
+  }
+}
+
+/* An icon says nothing under a finger, where no name shows beside it. */
+@media (width >= 40em) and (height >= 34em) and (any-pointer: coarse) {
+  .shell {
+    --icons: calc(4.75rem + max(0px, env(safe-area-inset-left) - 8px));
+  }
+
+  .menu {
+    padding-inline: max(8px, env(safe-area-inset-left)) 8px;
+  }
+}
+
+@media (width >= 80em) {
+  .shell:not([data-folded]) {
+    --menu: 14.5rem;
+  }
+}
+
+.menu > * {
+  flex: none;
+}
+
+.menu :focus-visible {
+  outline-color: var(--color-menu-ink);
+}
+
+.menu-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: var(--h);
+  margin-bottom: 8px;
+  border-radius: 6px;
+}
+
+/* The word "Dan", in the brand's own type. */
+.menu-name {
+  display: none;
+  font-family: var(--font-wordmark);
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.menu-tag {
+  display: none;
+  padding: 1px 7px;
+  border: 1px solid var(--color-menu-line);
+  border-radius: 999px;
+  color: var(--color-menu-soft);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+
+.menu-group,
+.menu-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-second {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-menu-line);
+}
+
+.menu-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-menu-line);
+}
+
+.menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--h);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--color-menu-soft);
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background-color 120ms var(--ease-arrive),
+    color 120ms var(--ease-arrive);
+}
+
+.menu-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-row > svg {
+  flex: none;
+}
+
+@media (hover: hover) {
+  .menu-row:hover {
+    background: color-mix(in srgb, var(--color-menu-raised) 60%, transparent);
+    color: var(--color-menu-ink);
+  }
+}
+
+.menu-row[aria-current],
+.menu-row[aria-current]:hover {
+  background: var(--color-menu-raised);
+  color: var(--color-menu-ink);
+}
+
+.menu-row[aria-current]::before {
+  content: "";
+  position: absolute;
+  inset: 9px auto 9px -1px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-menu-mark);
+}
+
+.menu-find {
+  margin-bottom: 6px;
+  border-color: var(--color-menu-line);
+}
+
+.menu kbd {
+  display: none;
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--color-menu-line);
+  border-radius: 5px;
+  font: 500 0.6875rem/1rem var(--font-body);
+}
+
+.menu-count {
+  top: 0;
+  right: 0;
+  box-shadow: 0 0 0 2px var(--color-menu);
+}
+
+.menu .avatar {
+  width: 24px;
+  height: 24px;
+  background: var(--color-menu-raised);
+  color: var(--color-menu-ink);
+}
+
+/* A newer version of this app is live. */
+.menu-update {
+  color: var(--color-menu-ink);
+}
+
+.menu-update > svg {
+  color: var(--color-menu-mark);
+}
+
+/* On the corner of More, where the row for it is behind that. */
+.update-dot {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 8px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-paper-raised);
+}
+
+.menu .update-dot {
+  background: var(--color-menu-mark);
+  box-shadow: 0 0 0 2px var(--color-menu);
+}
+
+/* More has what the icons leave out: see the two shapes below. */
+.menu-more {
+  display: none;
+}
+
+/* Nothing to fold: it is icons only here. */
+@media (width < 80em) {
+  .menu-fold {
+    display: none;
+  }
+}
+
+/* Icons alone: their names are still read out, and show beside them (`.menu-tip`). */
+@container menu (width < 12rem) {
+  .menu-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* With their words under them, for a finger. */
+@media (height >= 34em) and (any-pointer: coarse) {
+  @container menu (width < 12rem) {
+    .menu-row {
+      flex-direction: column;
+      gap: 3px;
+      min-height: 3.375rem;
+    }
+
+    .menu-label {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      font-size: 0.6875rem;
+      line-height: 0.875rem;
+      text-align: center;
+      white-space: normal;
+    }
+
+    .menu-second,
+    .menu-me,
+    .menu-update {
+      display: none;
+    }
+
+    .menu-more {
+      display: flex;
+    }
+
+    .menu-count {
+      top: 2px;
+      right: 3px;
+    }
+  }
+}
+
+/* With their words beside them. */
+@container menu (width >= 12rem) {
+  .menu-brand {
+    justify-content: flex-start;
+    margin-left: 9px;
+  }
+
+  .menu-name,
+  .menu kbd,
+  .menu-tag {
+    display: block;
+  }
+
+  .menu-row {
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+
+  .menu-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .menu .avatar {
+    margin-left: -3px;
+  }
+
+  .menu-count {
+    position: static;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    margin-left: auto;
+    padding: 0 0.375rem;
+    box-shadow: none;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
+}
+
+/* A phone on its side, or a window zoomed until it is short: nothing falls off. */
+@media (height < 34em) {
+  .menu {
+    gap: 2px;
+    padding-block: 8px;
+  }
+
+  .menu-brand,
+  .menu-second,
+  .menu-me,
+  .menu-update,
+  .menu-fold {
+    display: none;
+  }
+
+  .menu-more {
+    display: flex;
+  }
+
+  .menu-find {
+    margin-bottom: 4px;
+  }
+
+  .menu-foot {
+    padding-top: 4px;
+  }
+}
+
+/* The name of an icon, beside it: drawn over the page, so the menu cannot cut it. */
+@media (width >= 40em) {
+  .menu-tip {
+    position: fixed;
+    left: calc(var(--menu) + 8px);
+    z-index: 40;
+    display: block;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: var(--color-ink);
+    color: var(--color-menu-ink);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1rem;
+    pointer-events: none;
+    translate: 0 -50%;
+    white-space: nowrap;
+  }
+}
+
+/* A round button with only an icon in it. Its name is in `aria-label`. */
+.round {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--h);
+  height: var(--h);
+  padding: 0;
+  border: 1px solid var(--color-edge);
+  border-radius: 50%;
+  background: var(--color-paper-raised);
+  color: var(--color-ink);
+  transition: border-color 120ms var(--ease-arrive);
+}
+
+.round:active {
+  background: var(--color-tint-2);
+}
+
+@media (hover: hover) {
+  .round:hover {
+    border-color: var(--color-edge-strong);
+  }
+}
+
+/* The first letters of a name. */
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-tint-2);
+  color: var(--color-ink-soft);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+/*
+ * A state: a dot to find it by, and its word (`StateWord`). Green is for what is
+ * on, amber for what waits, red for what is stopped. The word always says it too.
+ */
+.state {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.state::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-edge-strong);
+}
+
+.state[data-tone="ok"]::before {
+  background: var(--color-ok);
+}
+
+.state[data-tone="warn"]::before {
+  background: var(--color-warn);
+}
+
+.state[data-tone="bad"]::before {
+  background: var(--color-accent);
+}
+
+/* Something that is not there yet, or not known. */
+.state[data-tone="none"]::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--color-edge-strong);
+}
+
+/* The top of a page. On a phone it stays in view, with the page's own button and Search. */
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 3.75rem;
+  margin: 0 calc(-1 * var(--right)) -12px calc(-1 * var(--left));
+  padding: max(8px, env(safe-area-inset-top)) var(--right) 8px var(--left);
+  background: color-mix(in srgb, var(--color-paper) 94%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+/* A page's own title is never broken inside a word: what stands beside it gives way. */
+.head h1 {
+  min-width: min-content;
+  margin-right: auto;
+  overflow-wrap: normal;
+}
+
+/* The name of a shop, or an email, can be long and be one word. */
+.head.is-record h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.head .tabs {
+  align-self: center;
+}
+
+.head-tools {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+@container main (width < 45rem) {
+  .head.is-record h1 {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 1.25rem;
+    line-height: 1.5rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+
+@media (width >= 40em) {
+  .head {
+    position: static;
+    min-height: 0;
+    margin-bottom: 0;
+    padding-block: 28px 2px;
+    background: none;
+    backdrop-filter: none;
+  }
+
+  .head-tools {
+    display: none;
+  }
+}
+
+@media (height < 34em) {
+  .head {
+    min-height: 0;
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+}
+
+@media (height < 30em) {
+  .head {
+    position: static;
+  }
+}
+
+/* What a page is for, under its name. */
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 68ch;
+  color: var(--color-ink-soft);
+}
+
+.lead > .tabs {
+  margin-bottom: 4px;
+}
+
+@media (width >= 40em) {
+  .head + .lead {
+    margin-top: -6px;
+  }
+
+  .head + .lead:has(> .tabs) {
+    margin-top: 0;
+  }
+}
+
+/* A page: its head, then its parts. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.meta {
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+/* A number that is read, not pressed: ink, and every digit as wide as the next. */
+.figure {
+  color: var(--color-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

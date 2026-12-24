@@ -1,0 +1,865 @@
+/*
+ * The inbox (`Inbox`). The list has what is open beside it from 49.5rem of page,
+ * and both then scroll in themselves. In a narrower page one of the two has all
+ * of it. The code reads from `--panes` which of these it is, and says with
+ * `data-open` that an item has the page.
+ *
+ * Home shows the same rows under Needs you.
+ */
+.inbox-page {
+  --side: clamp(1rem, 3.5cqi, 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inbox-choose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inbox-choose > .tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Only a phone's width is shared out between them. */
+@media (width >= 40em) {
+  .inbox-choose > .tabs {
+    flex-grow: 0;
+  }
+
+  .inbox-choose .tab {
+    padding-inline: 13px;
+  }
+}
+
+.inbox-rows {
+  container: rows / inline-size;
+  overflow: clip;
+  border-radius: var(--radius-panel);
+  background: var(--color-paper-raised);
+  box-shadow: var(--shadow-card);
+}
+
+/* A part of the list, not a card in it. */
+.inbox-rows > .problem-line {
+  border-radius: 0;
+}
+
+.inbox-group + .inbox-group {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.inbox-group > h2 {
+  display: flex;
+  gap: 8px;
+  padding: 14px 16px 6px;
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+.inbox-group > h2 > span {
+  color: var(--color-ink-soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-group > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-group li {
+  position: relative;
+}
+
+.inbox-group li + li {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+/* Ready for Dan, or waiting longest. The words say it too. */
+.inbox-group li[data-tone]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--color-warn);
+}
+
+.inbox-group li[data-tone="ok"]::before {
+  background: var(--color-ok);
+}
+
+.inbox-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 0 12px;
+  align-items: start;
+  padding: 11px 16px;
+  outline-offset: -2px;
+}
+
+/* The one that was opened last. */
+.inbox-row[data-opened] {
+  background: var(--color-tint-1);
+}
+
+@media (hover: hover) {
+  .inbox-row:hover {
+    background: var(--color-tint-1);
+  }
+}
+
+/* The one beside the list. */
+.inbox-row[aria-current] {
+  background: var(--color-tint-1);
+  box-shadow: inset 3px 0 var(--color-accent);
+}
+
+.inbox-group li[data-tone]:has(> [aria-current])::before {
+  display: none;
+}
+
+.inbox-kind {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-tile);
+  background: var(--color-tint-1);
+  color: var(--color-ink-soft);
+}
+
+.inbox-text {
+  display: grid;
+}
+
+.inbox-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inbox-title,
+.inbox-reason,
+.inbox-words {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.inbox-title {
+  font-weight: 600;
+}
+
+.inbox-words {
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+  -webkit-line-clamp: 1;
+}
+
+.inbox-reason {
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+/* The third line, which Home does without, says more than the rest of a shop's name. */
+.inbox-rows .inbox-reason {
+  -webkit-line-clamp: 1;
+}
+
+.inbox-ago,
+.inbox-due {
+  flex: none;
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.inbox-due {
+  font-weight: 600;
+}
+
+.inbox-due[data-tone="warn"] {
+  color: var(--color-warn-ink);
+}
+
+.inbox-due[data-tone="ok"] {
+  color: var(--color-ok-ink);
+}
+
+.inbox-due[data-tone="bad"] {
+  color: var(--color-accent-deep);
+}
+
+/*
+ * On a phone a state beside it would leave a name 20 letters. So the name has the
+ * first line alone, and the state takes the place of the kind, which its icon
+ * shows. In the narrowest list no more than the state has room. A screen reader
+ * hears all of it everywhere.
+ */
+@container main (width < 49.5rem) {
+  @container rows (width < 24rem) {
+    .inbox-text:has(.inbox-due) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      column-gap: 10px;
+    }
+
+    .inbox-text:has(.inbox-due) > .inbox-line {
+      display: contents;
+    }
+
+    .inbox-text:has(.inbox-due) :is(.inbox-title, .inbox-words) {
+      grid-column: 1 / -1;
+    }
+
+    .inbox-text:has(.inbox-due) .inbox-ago {
+      grid-column-end: -1;
+    }
+
+    .inbox-text:has(.inbox-due) .inbox-tag {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @container rows (width < 20rem) {
+    .inbox-text:has(.inbox-due) .inbox-reason,
+    .inbox-tag:not(:last-child) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+
+/* Letters twice as large: each part has a line of its own. */
+@container rows (width < 14rem) {
+  .inbox-line {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+
+  .inbox-text:has(.inbox-due) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* For someone with a keyboard, where the list has room for it. */
+.inbox-keys {
+  display: none;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: 61px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--color-rule-faint);
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+}
+
+.inbox-page kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--color-edge);
+  border-radius: 5px;
+  color: var(--color-ink-soft);
+  font: 500 0.6875rem/1rem var(--font-body);
+}
+
+.inbox-keys kbd:not(:first-child) {
+  margin-left: 6px;
+}
+
+/* What is open. What people type can be one long word. */
+.inbox-pane {
+  display: none;
+  min-width: 0;
+}
+
+.inbox-item {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.inbox-item > .problem-line {
+  margin: 16px var(--side);
+}
+
+.inbox-item-in {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  max-width: 48rem;
+  padding: 22px var(--side);
+}
+
+.inbox-item h2 {
+  font-size: 1.25rem;
+  line-height: 1.625rem;
+  letter-spacing: -0.015em;
+}
+
+/* The keyboard leads here from the list, and once something is done. */
+.inbox-item h2:focus-visible,
+.inbox-rows > .list-empty:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--color-edge-strong);
+  outline-offset: 4px;
+}
+
+.inbox-rows > .list-empty:focus-visible {
+  outline-offset: -10px;
+}
+
+.inbox-item h3 {
+  font-size: 0.9375rem;
+}
+
+.inbox-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.inbox-top > .meta {
+  color: var(--color-ink-soft);
+}
+
+/* A name in large letters, with Copy beside it while there is room. */
+.inbox-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.inbox-name > h2 {
+  min-width: 0;
+}
+
+/* What people wrote, each time they sent the form. */
+.inbox-answers {
+  display: grid;
+  gap: 14px;
+}
+
+.inbox-earlier {
+  display: grid;
+  gap: 16px;
+}
+
+.inbox-earlier > * + * {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.inbox-said {
+  display: grid;
+  gap: 8px;
+}
+
+.inbox-said > * + .facts {
+  margin-top: 6px;
+}
+
+.inbox-said > blockquote {
+  max-width: 62ch;
+  margin: 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--color-edge);
+  font-size: 1rem;
+  line-height: 1.5625rem;
+  white-space: pre-wrap;
+}
+
+/* A part of an open item, under a line and a small name. */
+.inbox-part {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+/* A card's own parts, which bring no space of their own here. */
+.inbox-item :is(.time-line, .card-note) {
+  padding: 0;
+  border: 0;
+}
+
+.inbox-item .card-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* The way so far has first things first, so the red dot is where they are now. What is still to come has an empty one. */
+.is-way > li::before,
+.is-way > li:first-child::before {
+  background: var(--color-edge-strong);
+}
+
+.is-way > li[aria-current]::before {
+  background: var(--color-accent);
+}
+
+.is-way > li[data-ahead]::before {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--color-edge-strong);
+}
+
+/* Type, Name and Value: what an owner types in somewhere else, so every character counts. */
+.inbox-record {
+  max-width: 32rem;
+}
+
+.inbox-record > div {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-height: max(var(--h), 2.5rem);
+}
+
+.inbox-record > div + div {
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.inbox-record dt {
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.inbox-record dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.inbox-record dd > span {
+  min-width: 0;
+  padding-block: 8px;
+}
+
+.inbox-causes {
+  display: grid;
+  gap: 4px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+
+@container main (width >= 27rem) {
+  .facts {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+}
+
+.facts dt {
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.inbox-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+@media (any-pointer: coarse) {
+  .inbox-from {
+    row-gap: 0;
+  }
+
+  .inbox-from > a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: 0;
+    padding-block: 0;
+  }
+}
+
+/* The plan stands after the last word of the shop's name. */
+.inbox-shop > span {
+  margin-left: 6px;
+}
+
+/* What to do with it, always in reach. */
+.inbox-foot {
+  flex: none;
+  border-top: 1px solid var(--color-rule-faint);
+  background: var(--color-paper-raised);
+}
+
+.inbox-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 12px var(--side);
+}
+
+.inbox-more {
+  margin-left: auto;
+}
+
+/* Beside a long button, or together on the line under it. */
+.inbox-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: inherit;
+}
+
+/* The dots are at the far side. */
+.inbox-pair:has(> .inbox-more) {
+  flex: 1 1 auto;
+}
+
+.inbox-state {
+  flex: 1 1 8rem;
+  color: var(--color-ink-soft);
+}
+
+/* What was just done, over the buttons, so they stay where they are. */
+.inbox-note:not(:empty) {
+  padding: 12px var(--side) 0;
+}
+
+.inbox-note > .toast {
+  max-width: none;
+  padding-left: 14px;
+  border-radius: var(--radius-field);
+  background: var(--color-tint-2);
+  box-shadow: none;
+  color: var(--color-ink);
+}
+
+.inbox-note > .toast.is-error {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
+
+.inbox-note > .toast :is(button, a) {
+  outline-color: var(--color-accent-ink);
+}
+
+.inbox-steps {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+}
+
+.inbox-steps > [aria-disabled="true"] {
+  border-color: var(--color-rule);
+  color: var(--color-edge-strong);
+  cursor: default;
+}
+
+/* The page has the list, and nothing or something open beside it. */
+@container main (width >= 49.5rem) {
+  .page:has(> .inbox-page) {
+    display: flex;
+    flex-direction: column;
+    height: max(34rem, 100vh);
+    height: max(34rem, 100dvh);
+    padding-bottom: 24px;
+  }
+
+  .inbox-page {
+    --panes: 2;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .inbox {
+    display: grid;
+    flex: 1;
+    grid-template: minmax(0, 1fr) / clamp(19rem, 40%, 23rem) minmax(0, 1fr);
+    min-height: 0;
+    overflow: clip;
+    border-radius: var(--radius-panel);
+    background: var(--color-paper-raised);
+    box-shadow: var(--shadow-card);
+  }
+
+  .inbox-list,
+  .inbox-pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .inbox-list {
+    border-right: 1px solid var(--color-rule-faint);
+  }
+
+  /* `relative`: words only for a screen reader would otherwise make the page as high as all that is in here. */
+  .inbox-rows,
+  .inbox-item {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .inbox-rows {
+    border-radius: 0;
+    box-shadow: none;
+    scroll-padding-bottom: 3rem;
+  }
+
+  /* With nothing in the list nothing is open either. What it says has all of the card, and that is no higher than it needs. */
+  .inbox[data-empty] {
+    flex: none;
+    grid-template: auto / minmax(0, 1fr);
+  }
+
+  .inbox[data-empty] > .inbox-list {
+    border: 0;
+  }
+
+  .inbox[data-empty] > .inbox-pane {
+    display: none;
+  }
+}
+
+/* The line goes round the whole card, and not round its list. */
+@media (forced-colors: active) {
+  @container main (width >= 49.5rem) {
+    .inbox {
+      border: 1px solid CanvasText;
+    }
+
+    .inbox .inbox-rows {
+      border: 0;
+    }
+  }
+}
+
+/* The two parts are higher than this window. The buttons stay at its foot, and what gets the focus stays clear of them. */
+@media (20em <= height < 34em) {
+  @container main (width >= 49.5rem) {
+    .inbox-foot {
+      position: sticky;
+      bottom: 0;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .inbox-item :is(h2, a, button, summary) {
+      scroll-margin-bottom: 4.5rem;
+    }
+  }
+}
+
+/* An item has the page: its head on top, and its buttons at the foot. */
+.page:has(> .inbox-page[data-open]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 0;
+}
+
+.inbox-page[data-open] {
+  flex: 1;
+  gap: 0;
+}
+
+.inbox-page[data-open] > .head {
+  position: sticky;
+  margin: 0;
+  padding-block: max(8px, env(safe-area-inset-top)) 8px;
+  background: var(--color-paper);
+  backdrop-filter: none;
+}
+
+@media (width >= 40em) {
+  .inbox-page[data-open] > .head {
+    padding-block: 16px 12px;
+  }
+}
+
+.inbox-page[data-open] > .inbox {
+  display: flex;
+  flex: 1;
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper-raised);
+}
+
+.inbox-page[data-open] .inbox-list {
+  display: none;
+}
+
+.inbox-page[data-open] .inbox-pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.inbox-page[data-open] .inbox-item-in {
+  gap: 14px;
+  padding-top: 16px;
+}
+
+.inbox-page[data-open] .inbox-foot {
+  position: sticky;
+  bottom: var(--kb, 0px);
+  z-index: 4;
+}
+
+.inbox-page[data-open] :is(.inbox-bar, .inbox-pair) > :not(.round, .inbox-state) {
+  flex: 1 1 auto;
+}
+
+@container main (width < 22rem) {
+  .inbox-page[data-open] .inbox-bar {
+    gap: 6px;
+  }
+
+  .inbox-page[data-open] .inbox-bar :not(.round) > svg {
+    display: none;
+  }
+}
+
+/* What gets the focus stays clear of the head and of the buttons, also with a line over those. */
+html:has(.inbox-page[data-open]) {
+  scroll-padding-block: 5.5rem;
+}
+
+html:has(.inbox-page[data-open] .inbox-note:not(:empty)) {
+  scroll-padding-bottom: 9rem;
+}
+
+/* On a phone its own row takes the place of the bar with the pages. */
+@media (width < 40em) {
+  .shell:has(.inbox-page[data-open]) {
+    --bar: 0px;
+  }
+
+  .shell:has(.inbox-page[data-open]) > .bar {
+    display: none;
+  }
+
+  /* The buttons can take two lines here. */
+  html:has(.inbox-page[data-open]) {
+    scroll-padding-bottom: 11rem;
+  }
+
+  html:has(.inbox-page[data-open] .inbox-note:not(:empty)) {
+    scroll-padding-bottom: 14.5rem;
+  }
+
+  .inbox-page[data-open] .inbox-bar {
+    padding-bottom: 8px;
+  }
+}
+
+.inbox-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.375rem;
+  padding: 0 max(var(--side), env(safe-area-inset-right))
+    env(safe-area-inset-bottom) max(var(--side), env(safe-area-inset-left));
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.inbox-nav > .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: -4px;
+  font-size: 0.875rem;
+}
+
+/* The keyboard takes its place. */
+[data-keyboard] .inbox-nav {
+  display: none;
+}
+
+/* A short window has room for one bar that stays: what to do. */
+@media (height < 30em) {
+  html:has(.inbox-page[data-open]) {
+    scroll-padding-top: 8px;
+  }
+
+  .inbox-page[data-open] > .head {
+    position: static;
+    padding-block: 8px;
+  }
+
+  .inbox-page[data-open] .inbox-bar {
+    padding-block: 8px;
+  }
+}
+
+/* And here for none. What was just done is still said in view. */
+@media (height < 20em) {
+  html:has(.inbox-page[data-open]) {
+    scroll-padding-bottom: 8px;
+  }
+
+  html:has(.inbox-page[data-open] .inbox-note:not(:empty)) {
+    scroll-padding-bottom: 5rem;
+  }
+
+  .inbox-page[data-open] .inbox-foot {
+    display: contents;
+  }
+
+  .inbox-page[data-open] .inbox-note:not(:empty) {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    background: var(--color-paper-raised);
+  }
+
+  .inbox-page[data-open] .inbox-bar:not(:empty) {
+    border-top: 1px solid var(--color-rule);
+  }
+}
+
+/* Letters are for someone with a mouse and a keyboard, beside the list. */
+@media (hover: hover) and (pointer: fine) and (height >= 40em) {
+  @container main (width >= 49.5rem) {
+    .inbox-keys {
+      display: flex;
+    }
+  }
+}

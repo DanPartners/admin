@@ -1,0 +1,776 @@
+/*
+ * Layers: a question, a menu, the filters, a form at the side and the search
+ * (`Layer`). Each is the browser's own dialog, as large as the window: the
+ * dialog is what dims the page, and in it is the part people see. On a phone
+ * that part is a sheet from the foot, and a form or the search is all of it.
+ */
+html:has(.layer[open]) {
+  overflow: hidden;
+}
+
+/*
+ * The place of the scrollbar belongs to no layer, so it is dimmed here. Only the
+ * strip shows this colour: the page itself is painted by `body`.
+ */
+html:has(.layer[open]:not(.is-menu)) {
+  background: color-mix(in srgb, var(--color-paper), rgb(27 25 22) 36%);
+}
+
+/* A form at the side reaches the edge of the window, so there it is the form's. */
+html:has(.layer.is-side[open]):not(:has(.layer.is-sheet[open])) {
+  background: var(--color-paper-raised);
+}
+
+.layer {
+  position: fixed;
+  /* Only what is seen of the page while an iPhone's keyboard is open. */
+  inset: var(--seen-top, 0px) 0 var(--kb, 0px);
+  z-index: 60;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  /*
+   * Not `hidden`: that can still be scrolled, and the browser does so to show
+   * what gets the focus. A sheet would then jump to its place, not slide.
+   */
+  overflow: clip;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-ink);
+  touch-action: pinch-zoom;
+  /* It takes a moment to go away: `LEAVE_MS` in layer.tsx. */
+  transition:
+    background-color 240ms var(--ease-arrive),
+    overlay 240ms allow-discrete,
+    display 240ms allow-discrete;
+}
+
+.layer[open] {
+  display: grid;
+  background-color: var(--scrim);
+}
+
+.layer:not([open]) {
+  pointer-events: none;
+}
+
+.layer::backdrop {
+  background: none;
+}
+
+.layer-panel {
+  place-self: end stretch;
+  max-height: 90%;
+  padding: 8px max(8px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: 18px 18px 0 0;
+  background: var(--color-paper-raised);
+  touch-action: pan-y pinch-zoom;
+  translate: 0 100%;
+  transition: translate 240ms var(--ease-arrive);
+}
+
+.layer[open] .layer-panel {
+  translate: 0 0;
+}
+
+.layer-panel[data-held] {
+  transition: none;
+}
+
+.layer-grip {
+  position: relative;
+  height: 28px;
+  margin-top: -8px;
+  touch-action: none;
+}
+
+.layer-grip::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: calc(50% - 18px);
+  width: 36px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-edge);
+}
+
+:is(.is-question, .is-sheet) .layer-panel {
+  --pad-side: 20px;
+  padding-inline: max(20px, env(safe-area-inset-left))
+    max(20px, env(safe-area-inset-right));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+:is(.is-question, .is-sheet) .layer-grip {
+  height: 40px;
+}
+
+.layer h2 {
+  font-size: 1.125rem;
+}
+
+/* What it is about, and under that what will happen. */
+.question-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  outline: none;
+}
+
+.question-head > svg {
+  flex: none;
+}
+
+/* It stops or removes something: the head says so, before a word is read. */
+.question-head.is-danger {
+  /* To the edges of the sheet, and up behind its grip. */
+  margin: -40px calc(-1 * var(--pad-side)) 0;
+  padding: 40px var(--pad-side) 12px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-deep);
+}
+
+.question-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--color-ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.4375rem;
+  overflow-wrap: anywhere;
+}
+
+.question-body strong {
+  color: var(--color-ink);
+}
+
+.layer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.layer-actions > * {
+  flex: 1 1 auto;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: max(44px, 2.75rem);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-weight: 500;
+  outline-offset: -2px;
+  text-align: left;
+}
+
+.layer-row > svg {
+  flex: none;
+  color: var(--color-ink-soft);
+}
+
+.layer-row.is-danger,
+.layer-row.is-danger > svg {
+  color: var(--color-accent-deep);
+}
+
+.layer-row.is-update > svg {
+  color: var(--color-accent);
+}
+
+.layer-line {
+  margin: 6px 12px;
+  border: 0;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+.layer-row[aria-current],
+.layer-row[aria-selected="true"] {
+  background: var(--color-tint-2);
+}
+
+.layer-row-words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.layer-row-count {
+  color: var(--color-ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .layer-row:hover {
+    background: var(--color-tint-2);
+  }
+}
+
+:is(.layer-row, .layer-group) + .layer-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+/* Over a group of choices, and under all of them. */
+.layer-name,
+.layer-note {
+  padding: 6px 12px 4px;
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.layer-note {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-rule-faint);
+}
+
+/* The filters of a list. The buttons at the foot stay in view. */
+.is-sheet .layer-panel {
+  container: sheet / inline-size;
+  padding-bottom: 0;
+}
+
+.filter-fields {
+  display: grid;
+  gap: 16px;
+  padding: 12px 0 20px;
+}
+
+.filter-fields > * {
+  min-width: 0;
+}
+
+@container sheet (width >= 20.5rem) {
+  .filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-fields > .is-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@container sheet (width >= 40rem) {
+  .filter-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+
+  .filter-fields > .is-wide {
+    grid-column: span 2;
+  }
+}
+
+.sheet-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  margin-inline: -20px;
+  padding: 12px 20px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-paper-raised);
+}
+
+.sheet-foot > :first-child {
+  flex: 1;
+}
+
+.layer-me {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 40em) {
+  .layer-panel {
+    border-radius: 16px;
+    box-shadow: var(--shadow-float);
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      opacity 160ms var(--ease-arrive),
+      translate 160ms var(--ease-arrive);
+  }
+
+  .layer[open] .layer-panel {
+    opacity: 1;
+  }
+
+  .layer-grip {
+    display: none;
+  }
+
+  .is-question .layer-panel {
+    --pad-side: 24px;
+    place-self: center;
+    width: min(27.5rem, 100% - 32px);
+    max-height: calc(100% - 32px);
+    padding: 24px;
+  }
+
+  .question-head.is-danger {
+    margin-top: -24px;
+    padding-block: 18px 16px;
+  }
+
+  .layer-actions > * {
+    flex: none;
+  }
+
+  /* They belong to their button, so the page is not dimmed for them. */
+  .layer.is-menu {
+    background-color: transparent;
+  }
+
+  .is-menu .layer-panel {
+    position: absolute;
+    top: var(--top, 12px);
+    left: var(--left, 12px);
+    width: 15rem;
+    max-height: calc(100% - 24px);
+    padding: 6px;
+    border-radius: 14px;
+  }
+
+  /* Still from the bottom: it is asked for with one round button. */
+  .is-sheet .layer-panel {
+    place-self: end center;
+    width: min(48rem, 100% - 32px);
+    padding-top: 20px;
+    border-radius: 18px 18px 0 0;
+    opacity: 1;
+    translate: 0 100%;
+    transition: translate 240ms var(--ease-arrive);
+  }
+
+  .is-menu .layer-row {
+    min-height: var(--h);
+    font-size: 0.8125rem;
+  }
+}
+
+/* The search: all of a phone, or a box near the top of the window. */
+.is-search .layer-panel {
+  display: flex;
+  flex-direction: column;
+  place-self: stretch;
+  max-height: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.find-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 3.5rem;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--color-rule-faint);
+  color: var(--color-ink-soft);
+}
+
+.find-field svg {
+  flex: none;
+}
+
+.find-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--color-ink);
+  font: 400 max(16px, 1rem) / 1.5rem var(--font-body);
+}
+
+.find-input::placeholder {
+  color: var(--color-ink-soft);
+  opacity: 1;
+}
+
+.find-cancel {
+  min-height: 44px;
+  margin-right: -8px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--color-ink-soft);
+  font-weight: 500;
+}
+
+.find-results {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.find-group {
+  transition: opacity 160ms var(--ease-arrive);
+}
+
+/* What was found for the text before this one. */
+.find-group.is-loading {
+  opacity: 0.45;
+}
+
+.find-name {
+  padding: 10px 12px 4px;
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: max(44px, 2.75rem);
+  padding: 6px 12px;
+  border-radius: 10px;
+}
+
+/* A row that opens a form instead of a page is a button. */
+button.find-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+
+.find-row[aria-selected="true"] {
+  background: var(--color-tint-2);
+}
+
+.find-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  color: var(--color-ink-soft);
+}
+
+.find-row[aria-selected="true"] .avatar {
+  background: var(--color-rule);
+}
+
+.find-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.find-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-words > :first-child {
+  font-weight: 500;
+}
+
+/* The one thing that matters most about it, in the colour of its state. */
+.find-mark {
+  flex: none;
+  max-width: 45%;
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.find-mark[data-tone="warn"] {
+  color: var(--color-warn-ink);
+}
+
+.find-mark[data-tone="bad"] {
+  color: var(--color-accent-deep);
+}
+
+.find-mark[data-tone="ok"] {
+  color: var(--color-ok-ink);
+}
+
+.find-none {
+  padding: 24px 12px;
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.find-results > .problem-line {
+  margin: 8px;
+}
+
+@media (width >= 40em) {
+  .is-search .layer-panel {
+    place-self: start center;
+    width: min(38rem, 100% - 48px);
+    max-height: min(34rem, 80%);
+    margin-top: clamp(16px, 10vh, 88px);
+    padding: 0;
+    border-radius: 16px;
+  }
+
+  .find-cancel {
+    display: none;
+  }
+}
+
+/*
+ * A form beside the page it changes (`SideSheet`): all of a phone, or a panel
+ * at the right of the window.
+ */
+.is-side .layer-panel {
+  display: flex;
+  place-self: stretch;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.side-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right)) 12px
+    max(20px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--color-rule-faint);
+}
+
+.side-head > h2 {
+  min-width: 0;
+  outline: none;
+}
+
+.side-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 20px;
+  min-height: 0;
+  padding: 20px max(20px, env(safe-area-inset-right)) 20px
+    max(20px, env(safe-area-inset-left));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  /* All of a field that gets the focus comes into view, with its edge. */
+  scroll-padding-block: 16px;
+}
+
+.side-body > * {
+  min-width: 0;
+}
+
+.side-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px max(20px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  border-top: 1px solid var(--color-rule);
+}
+
+.side-foot > p {
+  flex: 1 0 100%;
+}
+
+.side-foot > [type="submit"],
+.side-foot.is-leaving > button {
+  flex: 1;
+}
+
+.side-foot.is-leaving {
+  border-color: var(--color-warn);
+  background: var(--color-warn-soft);
+}
+
+/* Two short fields on a line, also with a scrollbar beside them. */
+.side-body .grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+}
+
+@media (width >= 40em) {
+  .is-side .layer-panel {
+    place-self: stretch end;
+    width: 30rem;
+    border-radius: 0;
+    opacity: 1;
+    translate: 100% 0;
+    transition: translate 240ms var(--ease-arrive);
+  }
+
+  .side-foot > [type="submit"],
+  .side-foot.is-leaving > button {
+    flex: none;
+  }
+
+  .side-foot.is-leaving > p {
+    flex: 1 1 12rem;
+  }
+}
+
+/* From where each of them comes. After the rules above, or it would not count. */
+@starting-style {
+  .layer[open] {
+    background-color: transparent;
+  }
+
+  .layer[open] .layer-panel {
+    translate: 0 100%;
+  }
+
+  @media (width >= 40em) {
+    .layer[open] .layer-panel {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+
+    .is-sheet[open] .layer-panel {
+      opacity: 1;
+      translate: 0 100%;
+    }
+
+    .is-side[open] .layer-panel {
+      opacity: 1;
+      translate: 100% 0;
+    }
+  }
+
+  .is-side:not([open]) ~ .is-side[open] {
+    background-color: var(--scrim);
+  }
+
+  .is-side:not([open]) ~ .is-side[open] .layer-panel {
+    translate: 0 0;
+  }
+}
+
+/* A form that follows another one is its next step: in its place, at once. */
+.is-side:not([open]):has(~ .is-side[open]) {
+  transition: none;
+}
+
+/*
+ * What was just done, over the foot of the page (`Notices`): one line at a time.
+ * The inbox has it over its own buttons.
+ */
+.toast-region {
+  position: fixed;
+  inset: auto 0 calc(var(--bar) + var(--kb, 0px) + 12px) var(--menu);
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  padding-inline: 12px;
+  pointer-events: none;
+}
+
+@media (width >= 40em) {
+  .toast-region {
+    bottom: calc(var(--kb, 0px) + 24px);
+  }
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  max-width: 36rem;
+  padding: 0 4px 0 18px;
+  border-radius: 14px;
+  background: var(--color-ink);
+  box-shadow: var(--shadow-float);
+  color: var(--color-menu-ink);
+  pointer-events: auto;
+  animation: toast-in 200ms var(--ease-arrive);
+}
+
+.toast.is-error {
+  background: var(--color-accent-deep);
+}
+
+.toast p {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 5.5rem;
+  padding: 12px 6px 12px 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.toast :is(button, a) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: none;
+  color: inherit;
+  outline-color: var(--color-menu-ink);
+  outline-offset: -4px;
+}
+
+.toast a {
+  padding-inline: 10px;
+  font-weight: 600;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .layer-panel,
+  .find-group {
+    transition: none;
+  }
+
+  .toast {
+    animation: none;
+  }
+}
