@@ -392,6 +392,8 @@ export const getActivity = (token: string) =>
  */
 export type EmailDelivery = { status: string; message?: string | null };
 export type LinkResult = { link: string; email: string; emailDelivery?: EmailDelivery | null };
+/** An owner's way to a new password goes to the owner alone (DAN-294): `link` is null, but for a cloud that sends no email. */
+export type ResetLinkResult = Omit<LinkResult, "link"> & { link: string | null };
 
 /** An unknown `emailDelivery` field is refused before a link is made, so asking again without it does not issue a second token. */
 function cloudHasNoEmailDelivery(error: unknown): boolean {
@@ -413,7 +415,7 @@ async function linkResult<T>(ask: (fields: string) => Promise<T>): Promise<T> {
 export const invite = (token: string, email: string) =>
   linkResult((fields) => gql<{ invite: LinkResult }>(`mutation($e: String!) { invite(email: $e) { ${fields} } }`, { e: email }, token).then((d) => d.invite));
 export const resetLink = (token: string, shop: string) =>
-  linkResult((fields) => gql<{ resetLink: LinkResult }>(`mutation($s: String!) { resetLink(shop: $s) { ${fields} } }`, { s: shop }, token).then((d) => d.resetLink));
+  linkResult((fields) => gql<{ resetLink: ResetLinkResult }>(`mutation($s: String!) { resetLink(shop: $s) { ${fields} } }`, { s: shop }, token).then((d) => d.resetLink));
 export const setDeal = (token: string, shop: string, deal: Deal) =>
   gql<{ setDeal: Deal }>(`mutation($s: String!, $d: DealInput!) { setDeal(shop: $s, deal: $d) { ${DEAL} } }`, { s: shop, d: deal }, token).then((d) => d.setDeal);
 /** Puts a shop on Dan Basic or Dan Pro (DAN-109). Dan sets it by hand until Pro has a price. */

@@ -39,8 +39,8 @@ Owners on Dan Pro connect their own domains from the dashboard's Settings, Domai
 ### A shop's page
 
 - **Whether customers can order** (`src/lib/can-order.ts`). It says that a shop has nothing for sale or no way to order that works, why it is closed (the owner's own switch, DAN-88, or by itself when no dashboard was open for five minutes) and since when, and that a shop which sells food cannot open without a phone number (DAN-273). A suspended shop is never asked, because the question starts it.
-- **Open as owner** (DAN-62) makes a one-time link, to be opened within 5 minutes, that opens the shop's dashboard in a new tab as a support session: the owner in everything but the owner's own money and legal acts (terms and deal, Stripe, cancelling an order paid by card), for 30 minutes, in that tab only. A band at the top of the dashboard says it is Dan support and ends it. It is recorded here, and everything changed shows in the shop's own Activity as Dan support. For every shop Dan has not suspended, the demo shops included.
-- **Reset link**: for an owner who forgot the password. It works once, for 24 hours, and a new one stops the one before.
+- **Open as owner** (DAN-62) makes a one-time link, to be opened within 5 minutes, that opens the shop's dashboard in a new tab as a support session: the owner in everything but the owner's own money and legal acts (terms and deal, Stripe, the bank details, cancelling an order paid by card), for 30 minutes, in that tab only. A band at the top of the dashboard says it is Dan support and ends it. It is recorded here, and everything changed shows in the shop's own Activity as Dan support. For every shop Dan has not suspended, the demo shops included.
+- **Reset link**: for an owner who forgot the password. It works once, for 24 hours, and a new one stops the one before. The cloud emails it to the owner's own address, and Dan never sees it, also when the email did not go (DAN-294): whoever has it can take over the shop. Only a cloud with no email service gives the link here.
 - **Its plan** (DAN-109), Dan Basic or Dan Pro. Pro unlocks every Pro feature at once; it has no price yet, so nothing is charged. Before a move to Dan Basic, when the shop's QR codes carry its own dan.partners address or domain, the question says that the printed cards stop working, so that Dan can tell the owner to print new ones (DAN-258).
 - **Its own deal**, said in words before it is saved. It counts once the owner accepts it.
 - **Save a menu draft** (DAN-144): a CSV in Dan's menu columns, up to 1 MB, saved as a draft on the shop's Menu page, which its owner checks and publishes; nothing reaches customers until they do. Not for a suspended shop.
@@ -91,7 +91,7 @@ A provider signs what its model thought, together with the rules, the tools and 
 ### How every action works
 
 - **It says what will happen, and asks.** Every question of the app is written in `src/components/asks.tsx`, so that the same act has the same words everywhere. The focus is on the safe answer, and the second press of a double click is never a yes. Nothing that stops or removes something is one press away: it is behind the round button with three dots, and red (DAN-226).
-- **A link that the cloud has emailed is not shown.** "Invite emailed at 18:42" stays beside that person or shop, with **Copy the link** for somebody who says that it has not come. It is in the memory of that tab only (`src/lib/sent-links.ts`).
+- **A link that the cloud has emailed is not shown.** "Invite emailed at 18:42" stays beside that person or shop, and an invite has **Copy the link** for somebody who says that it has not come. It is in the memory of that tab only (`src/lib/sent-links.ts`).
 - **A link that was not emailed, and an AI key, are shown once**, with a copy button. Closing them before they are copied asks once more. They are never recorded.
 - **What was done stands in one line over the foot of the page** for 8 seconds. What went wrong stays in the question.
 - **Something that could not be read says so**, with Try again, and never as 0. Each card and each list fails by itself.
@@ -201,6 +201,6 @@ Without `DAN_E2E_DNS` the test of own domains is skipped.
 | `e2e/ask-ai.spec.ts` | Ask AI: its keys, that no change is made without a yes to the very card, that an answer loads nothing, the keyboard, what it says before it is set up, and the chat beside and over a page at 15 sizes. The model's words are made up in the test: no provider is ever asked. |
 | `e2e/frame.spec.ts` | What is round every page: the menu, the bar on a phone, names of tabs and old addresses, Search, nothing wider than the window at 15 sizes, a silent cloud, and questions that no slip answers. |
 | `e2e/installed.spec.ts` | The installed app: its name and icons, the sign-in on an iPhone, a newer version, and the page for no connection. That last one needs a production build: `DAN_E2E_BUILT=1`. |
-| `e2e/signing-in.spec.ts` | Only the admin accounts, 30 days, all tabs together, Sign out everywhere, and a sign-in that has ended. |
+| `e2e/signing-in.spec.ts` | The company line on the sign-in page, only the admin accounts, 30 days, all tabs together, Sign out everywhere, and a sign-in that has ended. |
 
 Every test makes the shops and people it needs (`e2e/dan.ts`), so they run in any order and on a database that is kept. All but the ones about signing in share one sign-in, because the cloud takes ten in five minutes from one caller, and it lets one address join 20 times an hour: "Too many tries" goes when the local cloud is started again.

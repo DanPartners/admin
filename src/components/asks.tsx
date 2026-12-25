@@ -171,7 +171,7 @@ export function openAsOwner(shop: Pick<Shop, "id" | "name">): Action {
       <>
         <p>You can then change what its owner can, for 30 minutes. A band at the top of the dashboard says that it is Dan support.</p>
         <p>
-          Only its owner can accept terms or a deal, choose or connect Stripe or Square, import a menu or publish a draft of one, use the assistant, change the password or the AI key, or cancel an order paid by card.
+          Only its owner can accept terms or a deal, choose or connect Stripe or Square, change the bank details, import a menu or publish a draft of one, use the assistant, change the password or the AI key, or cancel an order paid by card.
         </p>
         <p>The visit is in the activity log here, and what you change is in the shop&apos;s own Activity as Dan support, with your email.</p>
       </>
@@ -191,7 +191,7 @@ export function openAsOwner(shop: Pick<Shop, "id" | "name">): Action {
   };
 }
 
-/** For an owner who cannot sign in. Whoever has the link has the shop, so the question says how to be sure. */
+/** For an owner who cannot sign in. Whoever has the link has the shop, so it goes to the owner's own email and Dan does not see it (DAN-294). */
 export function resetLinkFor(shop: Pick<Shop, "id" | "name" | "ownerEmail">): Action {
   const again = sentLinks.of(resetKey(shop.id)) !== null;
   return {
@@ -200,20 +200,29 @@ export function resetLinkFor(shop: Pick<Shop, "id" | "name" | "ownerEmail">): Ac
     body: (
       <>
         <p>
-          Makes a link for <strong>{shop.ownerEmail}</strong> to choose a new password. It works once, for {RESET_HOURS} hours. {again ? "The link you made before stops working." : "Any reset link from before stops working."}
+          Emails <strong>{shop.ownerEmail}</strong> a link to choose a new password. It works once, for {RESET_HOURS} hours. {again ? "The link you made before stops working." : "Any reset link from before stops working."}
         </p>
         <p>Once it is used, every other device of the shop is signed out, the one at the counter too, and so is any AI app the owner connected.</p>
         <p>
-          <strong>Whoever has the link can take over the shop.</strong> Ask the caller which email they sign in with, and do not read it out to them.
+          <strong>Whoever has the link can take over the shop</strong>, so it goes only to that mailbox and you do not see it. Ask the caller which email they sign in with, and do not read it out to them.
         </p>
-        <p>The cloud emails it to that address, or you get it here to send yourself.</p>
       </>
     ),
-    confirm: again ? "Send again" : "Make the link",
+    confirm: again ? "Send again" : "Email the link",
     run: async (token) => {
-      const made = await resetLink(token, shop.id);
-      const note = `For ${made.email}. It works once, for ${RESET_HOURS} hours, and is not shown again.`;
-      return linkMade(token, made, { key: resetKey(shop.id), hours: RESET_HOURS, title: `Reset link for ${shop.name}`, note });
+      const { link, ...made } = await resetLink(token, shop.id);
+      const key = resetKey(shop.id);
+      if (link !== null) {
+        const note = `For ${made.email}. It works once, for ${RESET_HOURS} hours, and is not shown again.`;
+        return linkMade(token, { ...made, link }, { key, hours: RESET_HOURS, title: `Reset link for ${shop.name}`, note });
+      }
+      const delivery = emailDeliveryWords(made.emailDelivery);
+      if (delivery.code !== "sent") {
+        sentLinks.drop(key);
+        throw new AdminError("not_emailed", `${delivery.text} Nobody has this link, and any reset link from before has stopped working. Try again in a few minutes.`);
+      }
+      if (isSignedInWith(token)) sentLinks.keep(key, null, RESET_HOURS);
+      return { say: `Emailed to ${made.email}.` };
     },
     refused: (code) => (code === "rate_limited" ? (again ? LAST_WORKS : "No new link was made.") : null),
   };

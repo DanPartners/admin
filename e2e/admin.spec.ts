@@ -418,35 +418,61 @@ test("Dan makes a reset link, and another one that stops the first, which are re
   await expect(loggedOf(page, "reset_link", shop.id)).toContainText(EMAIL);
 });
 
-test("a link the cloud has emailed is not shown, and stays to copy for whoever says that it has not come (DAN-227)", async ({ page, join }) => {
-  const stamp = stampOf();
-  const shop = await join(`Emailed ${stamp}`, `emailed-${stamp}`);
+test("an invite the cloud has emailed is not shown, and stays to copy for whoever says that it has not come (DAN-227)", async ({ page }) => {
+  const email = `emailed-${stampOf()}@e2e.example`;
   // No mail leaves this cloud, so the page is told that one did.
   let link = "";
   await change(page, {
-    resetLink: (made: { link: string }) => {
+    invite: (made: { link: string }) => {
       link = made.link;
       return { ...made, emailDelivery: { status: "sent", message: null } };
     },
   });
+  await page.goto("/people");
+  await page.getByTestId("invite-new").click();
+  await page.getByTestId("invite-email").fill(email);
+  await sayYes(page, "invite-new");
+  await expect(said(page)).toContainText(`Emailed to ${email}.`);
+  await expect(page.getByTestId("shown-value")).toHaveCount(0);
+  await page.getByRole("searchbox").fill(email);
+  await page.getByRole("link", { name: email }).click();
+  const sent = page.getByTestId("sent-link").filter({ visible: true });
+  await expect(sent).toContainText(/Invite emailed at \d\d:\d\d/);
+  await sent.getByRole("button").click();
+  await expect(sent.getByRole("button")).toContainText("Copied");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  // It is in this tab's memory only.
+  await page.reload();
+  await expect(page.getByTestId("invite")).toBeVisible();
+  await expect(sent).toHaveCount(0);
+});
+
+test("a reset link goes to the owner alone: Dan reads when it was emailed, or that it did not go (DAN-294)", async ({ page, join }) => {
+  const stamp = stampOf();
+  const shop = await join(`Emailed ${stamp}`, `emailed-${stamp}`);
+  // As a cloud that sends email answers: never with the link.
+  let status = "sent";
+  await change(page, { resetLink: (made: object) => ({ ...made, link: null, emailDelivery: { status, message: null } }) });
   await page.goto(`/shops/${shop.address}`);
   await page.getByTestId("reset-link").click();
+  await expect(question(page, "reset-link")).toContainText("so it goes only to that mailbox and you do not see it.");
   await sayYes(page, "reset-link");
   await expect(said(page)).toContainText(`Emailed to ${shop.email}.`);
   await expect(page.getByTestId("shown-value")).toHaveCount(0);
   await expect(page.getByTestId("sent-link")).toContainText(/Reset link emailed at \d\d:\d\d/);
-  await page.getByTestId("sent-link").getByRole("button").click();
-  await expect(page.getByTestId("sent-link").getByRole("button")).toContainText("Copied");
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await expect(page.getByTestId("sent-link").getByRole("button")).toHaveCount(0);
 
-  // The next question says that this one stops.
+  // The next question says that this one stops. When its email does not go, the question stays and can be answered again.
+  status = "failed";
   await page.getByTestId("reset-link").click();
   await expect(question(page, "reset-link")).toContainText("The link you made before stops working.");
-  await page.keyboard.press("Escape");
-  // It is in this tab's memory only.
-  await page.reload();
-  await expect(page.getByTestId("reset-link")).toBeVisible();
+  await sayYes(page, "reset-link");
+  await expect(question(page, "reset-link")).toContainText("The cloud could not email it. Nobody has this link, and any reset link from before has stopped working. Try again in a few minutes.");
   await expect(page.getByTestId("sent-link")).toHaveCount(0);
+  status = "sent";
+  await sayYes(page, "reset-link");
+  await expect(question(page, "reset-link")).toHaveCount(0);
+  await expect(page.getByTestId("sent-link")).toContainText(/Reset link emailed at \d\d:\d\d/);
 });
 
 /* ---- Demos and test shops ---- */
