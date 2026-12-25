@@ -134,8 +134,16 @@ test("Search opens with Ctrl K and finds a shop, a person and a page with the ke
   await expect(page).toHaveTitle("A person · Dan admin");
   await expect(page.getByRole("main")).toContainText(`search-${stamp}@e2e.example`);
 
-  // A page, by what it was called before.
+  // Opened again while it still leaves, it has none of the words from before.
   await page.keyboard.press("Control+k");
+  await page.keyboard.type("zzz");
+  await expect(page.getByTestId("search-none")).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByTestId("search-text")).toBeFocused();
+  await expect(page.getByTestId("search-text")).toHaveValue("");
+
+  // A page, by what it was called before.
   await page.keyboard.type("waiting list");
   await page.keyboard.press("Enter");
   await expect(heading(page, "People")).toBeVisible();
