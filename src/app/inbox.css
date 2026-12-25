@@ -398,6 +398,10 @@
   border-top: 1px solid var(--color-rule-faint);
 }
 
+.inbox-part > button {
+  justify-self: start;
+}
+
 /* A card's own parts, which bring no space of their own here. */
 .inbox-item :is(.time-line, .card-note) {
   padding: 0;

@@ -18,6 +18,7 @@ import { WithCopy } from "./shop-about";
 import { Button, Folded } from "./ui";
 import { useAnswer } from "./use-answer";
 import { useFocusAfter } from "./use-focus-after";
+import { useKeyTabs } from "./use-key-tabs";
 import { useNow } from "./use-now";
 
 /** How many can work at once: the cloud's own number (its `MAX_AI_KEYS`), which refuses one more. */
@@ -36,17 +37,19 @@ const CLOUD_HOST = URL.canParse(API_URL) ? new URL(API_URL).host : API_URL;
 export function AiKeysView() {
   const { actions } = useAdmin();
   const make = () => actions.ask(newAiKey());
+  const tabs = useKeyTabs();
   return (
     <div className="stack">
       <Head
         title="AI keys"
+        tabs={tabs}
         actions={
           <Button variant="accent" className="not-on-phone" onClick={make} data-testid="make-ai-key">
             Make a key
           </Button>
         }
       >
-        <p>A key lets an AI assistant, such as Claude Code, do a few of the jobs in this app for you.</p>
+        <p>Keys we give out. Each lets an AI assistant outside this app, such as Claude Code, do a few of its jobs for you.</p>
       </Head>
       <Button variant="accent" className="on-phone w-full" onClick={make}>
         Make a key
@@ -81,7 +84,7 @@ function Keys() {
         )
       ) : working.length === 0 ? (
         <p className="card-none" data-testid="no-ai-keys">
-          {revoked.length === 0 ? "There is no AI key yet" : "No AI key works now"}, so no assistant can use this app.
+          {revoked.length === 0 ? "There is no AI key yet" : "No AI key works now"}, so no assistant outside this app can use it.
         </p>
       ) : (
         <>

@@ -2,8 +2,8 @@
 /*
  * The shapes, a file for each: the frame, what opens over a page, what is
  * pressed, cards, lists, one shop or person, the inbox, Home, the pages behind
- * More and the sign-in; the last one is for less motion, the system's own
- * colours and paper. In this layer a utility class in a component still wins.
+ * More, Ask AI and the sign-in; the last one is for less motion, the system's
+ * own colours and paper. In this layer a utility class in a component still wins.
  */
 @import "./frame.css" layer(components);
 @import "./layers.css" layer(components);
@@ -14,6 +14,7 @@
 @import "./inbox.css" layer(components);
 @import "./home.css" layer(components);
 @import "./more.css" layer(components);
+@import "./ask-ai.css" layer(components);
 @import "./sign-in.css" layer(components);
 @import "./modes.css" layer(components);
 

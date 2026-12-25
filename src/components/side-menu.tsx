@@ -11,6 +11,7 @@ import { DAILY, isOpenItem, MORE, type NavItem } from "@/lib/nav";
 import { useNewVersion } from "@/lib/new-version";
 import { DOMAINS, WAITLIST } from "@/lib/questions";
 import { useAdmin } from "./admin-context";
+import { AskAiButton } from "./ask-ai-button";
 import { signOutEverywhereOf, updateApp } from "./asks";
 import { Layer } from "./layer";
 import { DanMark } from "./mark";
@@ -64,7 +65,7 @@ function Brand() {
  * The menu down the side: icons with their words where there is room, or icons.
  * It asks its own width which of the two it is (src/app/frame.css).
  */
-export function SideMenu({ folded, onFold }: { folded: boolean; onFold: () => void }) {
+export function SideMenu({ folded, onFold, inert }: { folded: boolean; onFold: () => void; /** Ask AI lies over it. */ inert: boolean }) {
   const [tip, setTip] = useState<{ text: string; top: number } | null>(null);
 
   // An icon alone says nothing, so its name shows beside it.
@@ -81,6 +82,7 @@ export function SideMenu({ folded, onFold }: { folded: boolean; onFold: () => vo
     <>
       <aside
         className="menu"
+        inert={inert}
         onPointerOver={showTip}
         onPointerLeave={() => setTip(null)}
         onFocus={(event) => {
@@ -104,6 +106,7 @@ export function SideMenu({ folded, onFold }: { folded: boolean; onFold: () => vo
           ))}
         </nav>
         <div className="menu-foot">
+          <AskAiButton />
           <UpdateButton />
           <MoreButton />
           <button type="button" className="menu-row menu-fold" onClick={onFold}>
@@ -263,11 +266,11 @@ function MoreButton() {
 }
 
 /** On a phone: the pages for every day under the thumb, and the rest behind More. */
-export function BottomBar() {
+export function BottomBar({ inert }: { inert: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   return (
-    <nav className="bar" aria-label="Main">
+    <nav className="bar" aria-label="Main" inert={inert}>
       {DAILY.map((item) => (
         <BarLink key={item.href} item={item} />
       ))}

@@ -88,10 +88,15 @@ export const test = base.extend<Dan>({
     await give(session);
   },
   page: async ({ page, session }, give) => {
+    const refused: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) refused.push(message.text());
+    });
     await signedInAs(page, session);
     await give(page);
     // An answer that `change` was still reading when the test ended is no fault.
     await page.unrouteAll({ behavior: "ignoreErrors" });
+    expect(refused, "what the app's own policy (next.config.ts) kept a page from loading").toEqual([]);
   },
   asDan: async ({ request, session }, give) => give(asker(request, APP, session.token)),
   join: async ({ request, asDan }, give) =>
@@ -142,6 +147,21 @@ export async function change(page: Page, changes: Record<string, (value: never) 
 
 /** A press right after something opened or closed is dropped (`src/lib/double-press.ts`), and a test is quicker than anybody's hand. */
 export const aMoment = (page: Page) => page.waitForTimeout(550);
+
+/** The question that a button opened, by its id in `src/components/asks.tsx`. */
+export const question = (page: Page, id: string) => page.getByTestId(`${id}-dialog`);
+export async function sayYes(page: Page, id: string) {
+  await expect(question(page, id)).toBeVisible();
+  await aMoment(page);
+  await page.getByTestId(`${id}-confirm`).click();
+}
+/** What was done, in the line over the foot of the page. */
+export const said = (page: Page) => page.getByTestId("notice");
+/** The newest line of the log that says this was done, with these words in it. On a database that is kept there are others. */
+export const logged = (page: Page, action: string, about: string | RegExp) => page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: about }).first();
+
+/** Upright phones, a phone on its side, tablets, a laptop at 200% and 400% zoom, computers. */
+export const SIZES = [[320, 568], [360, 640], [390, 844], [430, 932], [844, 390], [640, 360], [320, 256], [640, 900], [768, 1024], [820, 1180], [1024, 768], [1180, 820], [1280, 800], [1440, 900], [1920, 1080]] as const;
 
 /** Nothing sticks out of the window sideways, so nothing scrolls that way. */
 export async function fits(page: Page) {

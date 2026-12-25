@@ -55,6 +55,8 @@
   .inbox-rows,
   .layer-panel,
   .toast,
+  .ask-question,
+  .ask-send,
   .menu-count,
   .bar-count,
   .round-count {
@@ -79,6 +81,10 @@
 
   /* What lies over the page and dims it would leave every sheet blank. */
   .layer[open],
+  .ask-drawer,
+  .ask-picks,
+  .ask-foot,
+  .shell[data-asking]::after,
   .skip-link,
   .menu,
   .bar,
@@ -105,13 +111,15 @@
     overflow: visible;
   }
 
-  .page:has(> .inbox-page) {
+  .page:has(> .inbox-page),
+  .ask-page {
     height: auto;
   }
 
   .inbox,
   .inbox-rows,
-  .inbox-item {
+  .inbox-item,
+  .ask-log {
     overflow: visible;
   }
 }

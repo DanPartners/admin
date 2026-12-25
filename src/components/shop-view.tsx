@@ -4,12 +4,15 @@ import { ArrowLeftRight, Copy, ExternalLink, FileSpreadsheet, Link2, OctagonPaus
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
+import { questionsFor } from "@/lib/ai/questions";
+import type { NamedSubject } from "@/lib/ai/subject";
 import { FRESH_MS, type Answers, type Question } from "@/lib/answers";
 import { AdminError, type DomainRequest, type OneShop, type Shop, type ShopNow } from "@/lib/api";
 import { backStep } from "@/lib/back-step";
 import { canOrder, type CanOrder, type Part } from "@/lib/can-order";
 import { copyAndSay } from "@/lib/copy";
 import { planWords } from "@/lib/format";
+import { keepFocus } from "@/lib/keep-focus";
 import { listMemory } from "@/lib/list-memory";
 import { ACTIVITY, DEMOS, DOMAINS, nowOf, SHOPS, shopOf, TERMS, usageOf, WAITLIST } from "@/lib/questions";
 import { demoHit, shopHit } from "@/lib/search";
@@ -18,6 +21,8 @@ import { askNow, bare, kindOf, orderingPage, visitorDashboard } from "@/lib/shop
 import type { PeriodKey } from "@/lib/usage";
 import type { MenuAction } from "./action-menu";
 import { useAdmin } from "./admin-context";
+import { useAskAbout, useAskAi } from "./ask-ai";
+import { askActions } from "./ask-ai-question";
 import { changePlan, openAsOwner, removeDemo, removeForGood, resetLinkFor, restoreShop, suspendShop, switchOwnAddress } from "./asks";
 import { Breaks } from "./breaks";
 import { Bones, Card } from "./card";
@@ -86,6 +91,10 @@ export function ShopView({ shopId }: { shopId: string }) {
   const title = useIsCut<HTMLHeadingElement>(known?.name ?? "");
   useTitle(known?.name);
   useOpened(shop.data && !isGone ? (shop.data.status === "demo" ? demoHit(shop.data) : shopHit(shop.data)) : null);
+  const askAi = useAskAi();
+  const subject: NamedSubject | null = shop.data && !isGone ? { kind: "shop", id: shop.data.id, name: shop.data.name, isDemo: shop.data.status === "demo" } : null;
+  useAskAbout(subject);
+  const [check, ...otherQuestions] = subject ? questionsFor(subject) : [];
 
   const { tab, openTab } = useShopTab();
   const [period, setPeriod] = useState<PeriodKey>("week");
@@ -153,7 +162,7 @@ export function ShopView({ shopId }: { shopId: string }) {
         actions={
           <>
             {hasDoors ? <div className="head-wide">{doors("")}</div> : null}
-            {shop.data ? <MoreMenu label={`More for ${known.name}`} actions={moreFor(shop.data, domains.data ?? [], actions, openSheet)} /> : <span className="round invisible" aria-hidden />}
+            {shop.data ? <MoreMenu label={`More for ${known.name}`} actions={moreFor(shop.data, domains.data ?? [], { actions, openSheet, questions: askActions(askAi, otherQuestions) })} /> : <span className="round invisible" aria-hidden />}
           </>
         }
       />
@@ -210,6 +219,7 @@ export function ShopView({ shopId }: { shopId: string }) {
             ref={answerCard}
             answer={answer}
             page={page}
+            question={check}
             onRestore={() => actions.ask(restoreShop(known))}
             at={hasDoors ? asked.readAt : shop.readAt}
             busy={answerParts.some((one) => one.busy)}
@@ -256,31 +266,6 @@ function leadTo(part: HTMLElement) {
   part.dataset.led = "true";
   part.addEventListener("blur", () => delete part.dataset.led, { once: true });
   part.focus({ preventScroll: true });
-}
-
-/**
- * A button can go away once it was pressed: Restore shop, Try again, a reset.
- * The part of the page that it was in gets its focus then, so that the next Tab
- * starts there and not at the top of the page.
- */
-function keepFocus(page: HTMLElement | null) {
-  if (!page) return;
-  let last: { button: Element; part: HTMLElement } | null = null;
-  const remember = ({ target }: FocusEvent) => {
-    if (target instanceof Element) last = { button: target, part: target.closest<HTMLElement>('[tabindex="-1"]') ?? page };
-  };
-  const gone = new MutationObserver(() => {
-    if (!last || last.button.isConnected) return;
-    const { part } = last;
-    last = null;
-    if (document.activeElement === document.body) (part.isConnected ? part : page).focus({ preventScroll: true });
-  });
-  page.addEventListener("focusin", remember);
-  gone.observe(page, { childList: true, subtree: true });
-  return () => {
-    page.removeEventListener("focusin", remember);
-    gone.disconnect();
-  };
 }
 
 /** Which tab is open is in the address, so that Back to this page and a link to it show the same one. Changing it is no step of its own. */
@@ -330,8 +315,10 @@ const mailTo = (email: string) => `mailto:${encodeURIComponent(email).replace("%
 
 type Ask = ReturnType<typeof useAdmin>["actions"];
 
+type MoreNeeds = { actions: Ask; openSheet: (open: "deal" | "menu") => void; /** For Ask AI. */ questions: MenuAction[] };
+
 /** What is not needed on every call, with what stops the shop or takes it away last. */
-function moreFor(shop: OneShop, requests: DomainRequest[], actions: Ask, openSheet: (open: "deal" | "menu") => void): MenuAction[] {
+function moreFor(shop: OneShop, requests: DomainRequest[], { actions, openSheet, questions }: MoreNeeds): MenuAction[] {
   const isDemo = shop.status === "demo";
   const isSuspended = shop.status === "closed";
   const plan: MenuAction = {
@@ -352,6 +339,7 @@ function moreFor(shop: OneShop, requests: DomainRequest[], actions: Ask, openShe
         testId: "copy-visitor",
       },
       { label: `Switch ${shop.subdomain ? "off" : "on"} its own address`, icon: Link2, onChoose: () => actions.ask(switchOwnAddress(shop)), testId: "demo-own-address" },
+      ...questions,
       { label: "Remove this demo", icon: Trash2, onChoose: () => actions.ask(removeDemo(shop, "/shops?show=demo")), apart: true, danger: true, testId: "remove-demo" },
     ];
   }
@@ -361,6 +349,7 @@ function moreFor(shop: OneShop, requests: DomainRequest[], actions: Ask, openShe
     // The cloud refuses a draft for a suspended shop.
     ...(isSuspended ? [] : [draft]),
     { label: "Copy the id", icon: Copy, onChoose: () => void copyAndSay(shop.id, "The id is copied."), testId: "copy-id" },
+    ...questions,
     ...(isSuspended ? [] : [{ label: "Suspend shop", icon: OctagonPause, onChoose: () => actions.ask(suspendShop(shop)), apart: true, danger: true, testId: "close-shop" }]),
     { label: "Remove for good", icon: Trash2, onChoose: () => actions.ask(removeForGood(shop, requests)), apart: isSuspended, danger: true, testId: "remove-shop" },
   ];

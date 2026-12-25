@@ -22,20 +22,22 @@
  *   under 40em   a bar at the foot of the screen, under the thumb
  *   from 40em    a rail of icons down the side, with words under them for a finger
  *   from 80em    the menu with its words beside the icons, unless it is folded
- * `src/lib/frame.ts` has the one width that the code needs too.
+ * Ask AI lies over the page, and from 72em it stands beside it (DAN-281).
+ * `src/lib/frame.ts` has the two widths that the code needs too.
  *
  * Only this file and the inbox ask how wide the window is. What is in a page
  * asks how wide the page is (`@container main`), or the list or card it is in.
  * A width is where the words stop fitting (measured, 24 Dec 2026), never a
  * device, and it is in em or rem, so larger text in someone's browser counts.
  *
- * What lies over what: menu 2, page head 5, bar 20, results 30, the line of a
- * page on its way 45, the skip link 50, and dialogs in the browser's own top
- * layer.
+ * What lies over what: menu 2, page head 5, bar 20, results 30, Ask AI over the
+ * page 42, the line of a page on its way 45, the skip link 50, and dialogs in
+ * the browser's own top layer.
  */
 .shell {
   --menu: 0px;
   --bar: calc(3.375rem + env(safe-area-inset-bottom));
+  --ask: 0px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
@@ -198,9 +200,15 @@ html:has(.toast-region > .toast) .page:not(:has(> .inbox-page)) {
     scroll-padding-block: 4.75rem calc(4.5rem + env(safe-area-inset-bottom));
   }
 
-  /* The name of what was opened can take three lines there. */
+  /* The name of what was opened can take three lines there, or two under its buttons. */
   html:has(.head.is-record) {
     scroll-padding-top: 6.25rem;
+  }
+
+  @media (width < 23em) {
+    html:has(.head.is-record) {
+      scroll-padding-top: 7.75rem;
+    }
   }
 
   /* And clear of what was just said, which stands over the bar (`.toast-region`). */
@@ -744,7 +752,7 @@ html:has(.toast-region > .toast) .page:not(:has(> .inbox-page)) {
   }
 }
 
-/* Text so large that a name breaks beside its buttons: it has a line of its own, and of what was opened the way back comes first. */
+/* Text so large that a name breaks beside its buttons: it has a line of its own. */
 @container main (width < 17rem) {
   .head {
     flex-wrap: wrap;
@@ -753,9 +761,18 @@ html:has(.toast-region > .toast) .page:not(:has(> .inbox-page)) {
   .head h1 {
     flex: 1 0 100%;
   }
+}
+
+/* The same for what was opened, on a phone of up to 360 px too, as it has a button more and a longer name. The way back comes first. */
+@container main (width < 23rem) {
+  .head.is-record {
+    flex-wrap: wrap;
+  }
 
   .head.is-record h1 {
+    flex: 1 0 100%;
     order: 1;
+    -webkit-line-clamp: 2;
   }
 
   .head.is-record > .round:first-child {
@@ -803,4 +820,80 @@ html:has(.toast-region > .toast) .page:not(:has(> .inbox-page)) {
   color: var(--color-ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Ask AI (DAN-281). Over the page it dims it, and nothing under it can be
+ * pressed. Beside the page both can be used. What is in it: ask-ai.css.
+ */
+.ask-drawer {
+  position: fixed;
+  /* Only what is seen of the page while an iPhone's keyboard is open. */
+  inset: var(--seen-top, 0px) 0 var(--kb, 0px);
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
+  overflow: hidden auto;
+  background: var(--color-paper-raised);
+  animation: ask-in 240ms var(--ease-arrive);
+}
+
+@keyframes ask-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+.shell[data-asking="over"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  background: var(--scrim);
+}
+
+html:has(.shell[data-asking="over"]) {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-paper), rgb(27 25 22) 36%);
+}
+
+@media (width >= 40em) {
+  .ask-drawer {
+    left: auto;
+    width: 25rem;
+    padding-left: 0;
+    box-shadow: var(--shadow-float);
+  }
+}
+
+@media (width >= 72em) {
+  .shell[data-asking="beside"] {
+    --ask: 25rem;
+    grid-template-columns: var(--menu) minmax(0, 1fr) var(--ask);
+  }
+
+  .ask-drawer {
+    position: sticky;
+    inset: var(--seen-top, 0px) auto auto;
+    width: auto;
+    height: calc(100vh - var(--kb, 0px));
+    height: calc(100dvh - var(--kb, 0px));
+    border-left: 1px solid var(--color-edge);
+    box-shadow: none;
+  }
+}
+
+/* The page keeps more of its width when the menu gives up its words. */
+@media (80em <= width < 94em) {
+  .shell[data-asking="beside"]:not([data-folded]) {
+    --menu: var(--icons);
+  }
+
+  .shell[data-asking="beside"] .menu-fold {
+    display: none;
+  }
 }

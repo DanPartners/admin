@@ -10,13 +10,13 @@ import { notices, NOTICE_MS, type Notice } from "@/lib/notices";
  * newest place shows it. The place is always there, so a screen reader reads
  * what appears in it.
  */
-export function Notices({ className = "toast-region" }: { className?: string }) {
+export function Notices({ className = "toast-region", inert }: { className?: string; /** Under Ask AI, with the rest of the page. */ inert?: boolean }) {
   const [place] = useState(() => Symbol("notices"));
   useEffect(() => notices.claim(place), [place]);
   const notice = useSyncExternalStore(notices.subscribe, notices.read, () => null);
   const holder = useSyncExternalStore(notices.subscribe, notices.holder, () => null);
   return (
-    <div className={className} role="status">
+    <div className={className} role="status" inert={inert}>
       {notice && holder === place ? <NoticeBar key={notice.id} notice={notice} /> : null}
     </div>
   );
@@ -33,8 +33,8 @@ function NoticeBar({ notice: { id, text, tone, stays } }: { notice: Notice }) {
     if (held || stays) return;
     let left = NOTICE_MS;
     const timer = window.setInterval(() => {
-      // Only the time in which Dan can have seen it counts: not in a tab behind another, nor under a form or a question.
-      if (document.visibilityState !== "visible" || document.querySelector("dialog[open]")) return;
+      // Only the time in which Dan can have seen it counts: not in a tab behind another, nor under a form, a question or Ask AI.
+      if (document.visibilityState !== "visible" || document.querySelector('dialog[open], [data-asking="over"]')) return;
       left -= LOOK_MS;
       if (left <= 0) notices.clear(id);
     }, LOOK_MS);

@@ -17,9 +17,22 @@ describe("the menu", () => {
     expect(open("/shops/lotus-house")).toEqual(["Shops"]);
     expect(open("/people/2k9x")).toEqual(["People"]);
     expect(open("/shopsome")).toEqual([]);
+    // The keys of Ask AI are a tab of AI keys. Its own page is on no list.
+    expect(open("/ai/keys")).toEqual(["AI keys"]);
+    expect(open("/ai")).toEqual([]);
   });
 
   it("names the page that Back goes to", () => {
-    expect(["/", "/inbox", "/shops", "/shops/lotus-house", "/people/2k9x", "/ai-keys", "/nowhere"].map(pageName)).toEqual(["Home", "Inbox", "Shops", "the shop", "the person", "AI keys", null]);
+    expect(["/", "/inbox", "/shops", "/shops/lotus-house", "/people/2k9x", "/ai-keys", "/ai/keys", "/ai", "/nowhere"].map(pageName)).toEqual([
+      "Home",
+      "Inbox",
+      "Shops",
+      "the shop",
+      "the person",
+      "AI keys",
+      "AI keys",
+      "Ask AI",
+      null,
+    ]);
   });
 });

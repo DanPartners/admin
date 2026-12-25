@@ -3,7 +3,7 @@ import type { DemoShop, DomainRequest, Shop, WaitingEntry } from "./api";
 import type { Mark } from "./format";
 import { domainItems, domainMark, inboxPath, isDans } from "./inbox";
 import { matches, matchShop, plain, wantedOf } from "./match";
-import { DAILY, MORE } from "./nav";
+import { ASK_AI, DAILY, MORE, PROVIDER_KEYS_PATH } from "./nav";
 import { personMark, personName, personPath, shopNameGiven, wordsOf } from "./person";
 import { kindOf, shopMark, shopPath } from "./shop";
 
@@ -102,9 +102,10 @@ const TABS: { title: string; href: string; also: string; of: string }[] = [
   { title: "Domains", href: "/inbox?tab=domains", also: "own domains", of: "/inbox" },
   { title: "Test shops", href: "/shops?show=test", also: "", of: "/shops" },
   { title: "Demo shops", href: "/shops?show=demo", also: "demos", of: "/shops" },
+  { title: "Keys for Ask AI", href: PROVIDER_KEYS_PATH, also: "provider keys anthropic claude openai gpt google gemini xai grok openrouter", of: "/ai-keys" },
 ];
 
-const PAGES: (Hit & { also: string })[] = [...DAILY, ...MORE].flatMap(({ label, href, icon, also = "" }) => [
+const PAGES: (Hit & { also: string })[] = [...DAILY, ASK_AI, ...MORE].flatMap(({ label, href, icon, also = "" }) => [
   { kind: "page" as const, title: label, href, icon, also },
   ...TABS.filter((tab) => tab.of === href).map((tab) => ({ kind: "page" as const, title: tab.title, href: tab.href, icon: tab.title === "Domains" ? Globe : icon, also: tab.also })),
 ]);

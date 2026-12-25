@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { aMoment, change, cloud, EMAIL, expect, fits, OFF, on, stampOf, test } from "./dan";
+import { aMoment, change, cloud, EMAIL, expect, fits, OFF, on, SIZES, stampOf, test } from "./dan";
 
 /* The frame round every page: the menu, the bar on a phone, Search, the questions, and what it says when somebody is silent (DAN-227). */
 
@@ -97,11 +97,9 @@ test("a phone has a bar of five places, More has the rest, and Sign out everywhe
 
 test("nothing is wider than the window, at any size from a small phone or 400% zoom to a big screen", async ({ page }) => {
   test.setTimeout(180_000);
-  // Upright phones, a phone on its side, tablets, a laptop at 200% and 400% zoom, computers.
-  const sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [844, 390], [640, 360], [320, 256], [640, 900], [768, 1024], [820, 1180], [1024, 768], [1180, 820], [1280, 800], [1440, 900], [1920, 1080]];
-  for (const path of [...PAGES.map(([, path]) => path), "/shops?show=test", "/shops?show=demo", "/shops/pearl-party", "/people?tab=invited", "/inbox?show=theirs"]) {
+  for (const path of [...PAGES.map(([, path]) => path), "/shops?show=test", "/shops?show=demo", "/shops/pearl-party", "/people?tab=invited", "/inbox?show=theirs", "/ai", "/ai/keys"]) {
     await page.goto(path);
-    for (const [width, height] of sizes) {
+    for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
       await fits(page);
     }

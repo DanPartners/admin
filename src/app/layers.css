@@ -730,7 +730,7 @@ button.find-row {
  */
 .toast-region {
   position: fixed;
-  inset: auto 0 calc(var(--bar) + var(--kb, 0px) + 12px) var(--menu);
+  inset: auto var(--ask) calc(var(--bar) + var(--kb, 0px) + 12px) var(--menu);
   z-index: 30;
   display: grid;
   justify-items: center;

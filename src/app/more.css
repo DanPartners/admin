@@ -195,7 +195,7 @@
   }
 }
 
-/* AI keys: what each is called, when it was last used, and Revoke at the end of its row. */
+/* AI keys: what each is called, when it was last used, and at the end of its row Revoke, or all that can be done with it. */
 .key-list {
   container: keys / inline-size;
   font-size: 0.8125rem;
@@ -229,9 +229,13 @@
   grid-column: 1;
 }
 
+.key-revoke,
+.key-more {
+  grid-area: 1 / 2 / span 2;
+}
+
 /* It asks first. Over both lines, so that a finger finds it. */
 .key-revoke {
-  grid-area: 1 / 2 / span 2;
   min-height: var(--h);
   margin-right: -8px;
   padding-inline: 8px;
@@ -251,7 +255,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .key-revoke {
+  .key-revoke,
+  .key-more {
     grid-area: 1 / 3;
     justify-self: end;
   }

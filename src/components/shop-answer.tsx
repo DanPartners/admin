@@ -1,7 +1,9 @@
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode, Ref } from "react";
+import type { ReadyQuestion } from "@/lib/ai/questions";
 import type { CanOrder } from "@/lib/can-order";
+import { AskAiQuestion } from "./ask-ai-question";
 import { Breaks } from "./breaks";
 import { buttonClass } from "./button-style";
 import { Card } from "./card";
@@ -17,6 +19,7 @@ export function ShopAnswer({
   ref,
   answer,
   page,
+  question,
   onRestore,
   at,
   busy,
@@ -26,6 +29,8 @@ export function ShopAnswer({
   answer: CanOrder;
   /** Where its customers order. */
   page: string | null;
+  /** For Ask AI. Undefined until the shop is read. */
+  question: ReadyQuestion | undefined;
   onRestore: () => void;
   at: number | null;
   busy: boolean;
@@ -35,7 +40,7 @@ export function ShopAnswer({
   // For the owner's ears, or only for Dan's.
   const toTheOwner = kind === "closed" || kind === "suspended" || kind === "not_ready";
   return (
-    <Card title="Can customers order?" ref={ref} testId="can-order">
+    <Card title="Can customers order?" beside={question ? <AskAiQuestion question={question} size="sm" /> : null} ref={ref} testId="can-order">
       <ul className="in-the-way">
         <Line tone={tone} what={words} tell={tell} isSaid={toTheOwner} isAnswer={kind}>
           {kind === "suspended" ? (

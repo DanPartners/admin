@@ -34,7 +34,11 @@ const WHAT: { value: What; label: string; actions: string[] }[] = [
   { value: "menus", label: "Menu drafts", actions: ["menu_draft", "menu_names_draft"] },
   { value: "demos", label: "Demo shops", actions: ["created_demo", "removed_demo", "demo_subdomain", "remade_demos"] },
   { value: "terms", label: "Terms", actions: ["published_terms", "withdrew_terms"] },
-  { value: "keys", label: "AI keys", actions: ["made_ai_key", "revoked_ai_key"] },
+  {
+    value: "keys",
+    label: "AI keys",
+    actions: ["made_ai_key", "revoked_ai_key", "added_provider_key", "edited_provider_key", "replaced_provider_key", "default_provider_key", "removed_provider_key"],
+  },
 ];
 
 export const WHO_OPTIONS: { value: Who; label: string }[] = [

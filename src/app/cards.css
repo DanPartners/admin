@@ -41,6 +41,18 @@
   font-size: 0.8125rem;
 }
 
+/* One press on a question for Ask AI: the name takes a second line for it, and it never takes one of its own. */
+.card-head:has(> .card-beside > .ask-ready-one) {
+  flex-wrap: nowrap;
+}
+
+/* Under this the button has two lines too, or the name would have three. */
+@container main (width >= 21.5rem) {
+  .card-beside:has(> .ask-ready-one) {
+    flex: none;
+  }
+}
+
 .card-after {
   display: flex;
   flex-wrap: wrap;

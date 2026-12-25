@@ -64,13 +64,20 @@ export function Problem({ children }: { children: React.ReactNode }) {
   );
 }
 
-type FieldProps = { label: string; hint?: React.ReactNode; problem?: string | null; className?: string };
+type FieldProps = {
+  label: string;
+  /** The label is only heard: what stands in the field says what it is. */
+  hideLabel?: boolean;
+  hint?: React.ReactNode;
+  problem?: string | null;
+  className?: string;
+};
 
 /** What a field, a choice and a text area share: the label over it, and the hint and what is wrong under it. */
-function Field({ id, label, hint, problem, className = "", children }: FieldProps & { id: string; children: React.ReactNode }) {
+function Field({ id, label, hideLabel, hint, problem, className = "", children }: FieldProps & { id: string; children: React.ReactNode }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block type-label text-ink-soft">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "mb-1.5 block type-label text-ink-soft"}>
         {label}
       </label>
       {children}
@@ -95,25 +102,25 @@ function ties(id: string, hint: React.ReactNode, problem: string | null | undefi
 }
 
 /** `mono`: letters of one width, for an address or an id, where every character counts. */
-export function TextField({ label, hint, problem, className, mono = false, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "className" | "id"> & FieldProps & { mono?: boolean }) {
+export function TextField({ label, hideLabel, hint, problem, className, mono = false, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "className" | "id"> & FieldProps & { mono?: boolean }) {
   const id = useId();
   return (
-    <Field id={id} label={label} hint={hint} problem={problem} className={className}>
+    <Field id={id} label={label} hideLabel={hideLabel} hint={hint} problem={problem} className={className}>
       <input {...props} {...ties(id, hint, problem)} className={`field placeholder:text-ink-soft ${mono ? "font-mono" : ""} ${props.type === "file" ? "py-[3px] any-pointer-coarse:py-[7px]" : ""}`} />
     </Field>
   );
 }
 
-export function SelectField({ label, hint, problem, className, ...props }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "className" | "id"> & FieldProps) {
+export function SelectField({ label, hideLabel, hint, problem, className, ...props }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "className" | "id"> & FieldProps) {
   const id = useId();
   return (
-    <Field id={id} label={label} hint={hint} problem={problem} className={className}>
+    <Field id={id} label={label} hideLabel={hideLabel} hint={hint} problem={problem} className={className}>
       <select {...props} {...ties(id, hint, problem)} className="field" />
     </Field>
   );
 }
 
-export function TextArea({ label, hint, problem, className, mono = false, ...props }: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className" | "id"> & FieldProps & { mono?: boolean }) {
+export function TextArea({ label, hint, problem, className, mono = false, ...props }: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className" | "id"> & Omit<FieldProps, "hideLabel"> & { mono?: boolean }) {
   const id = useId();
   return (
     <Field id={id} label={label} hint={hint} problem={problem} className={className}>

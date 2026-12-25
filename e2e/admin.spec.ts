@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { aMoment, change, cloud, dashboard, EMAIL, expect, joinWith, OFF, on, putOnSale, sendTheForm, stampOf, test } from "./dan";
+import { aMoment, change, cloud, dashboard, EMAIL, expect, joinWith, logged, OFF, on, putOnSale, question, said, sayYes, sendTheForm, stampOf, test } from "./dan";
 
 /* What Dan does in the admin app, one job after the other, as a real cloud lets him (DAN-46). Each test makes the shops and people it needs. */
 
@@ -12,16 +12,6 @@ test.beforeEach(async ({ page, context }) => {
 const JOIN_LINK = /\/join#[0-9a-f]{64}$/;
 const RESET_LINK = /\/reset#[0-9a-f]{64}$/;
 const SUPPORT_LINK = new RegExp(`^${dashboard}/support#[0-9a-f]+$`);
-
-/** The question that a button opened, by its id in `src/components/asks.tsx`. */
-const question = (page: Page, id: string) => page.getByTestId(`${id}-dialog`);
-async function sayYes(page: Page, id: string) {
-  await expect(question(page, id)).toBeVisible();
-  await aMoment(page);
-  await page.getByTestId(`${id}-confirm`).click();
-}
-/** What was done, in the line over the foot of the page. */
-const said = (page: Page) => page.getByTestId("notice");
 
 /** What a question shows only once. It is copied, and then the question is closed. */
 async function takeIt(page: Page): Promise<string> {
@@ -44,8 +34,6 @@ async function fromMore(page: Page, name: string, row: string, within: Page | Lo
   await menu.getByTestId(row).click();
 }
 
-/** The newest line of the log that says this was done, with these words in it. On a database that is kept there are others. */
-const logged = (page: Page, action: string, about: string | RegExp) => page.locator(`[data-testid="activity-entry"][data-action="${action}"]`).filter({ hasText: about }).first();
 /** The newest line about one shop. */
 const loggedOf = (page: Page, action: string, shopId: string) => page.locator(`[data-testid="activity-entry"][data-action="${action}"][data-shop="${shopId}"]`).first();
 

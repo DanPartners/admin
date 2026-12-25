@@ -1,3 +1,4 @@
+import { domainSubject, type NamedSubject } from "./ai/subject";
 import type { DomainRequest, WaitingEntry } from "./api";
 import { ago, clock, domainFoundWords, domainStatusWords, lasting, planWords, shortDay, type Mark } from "./format";
 import {
@@ -176,6 +177,12 @@ export function badgeText(count: number): string {
 /** What it is about: a shop's name, an email or a domain. */
 export function itemTitle(item: InboxItem): string {
   return item.kind === "person" ? personName(item.entry) : item.request.domain;
+}
+
+/** What Ask AI is told is open: a person by their code, never by their email. */
+export function itemSubject(item: InboxItem): NamedSubject {
+  const name = itemTitle(item);
+  return item.kind === "person" ? { kind: "person", id: item.code, name } : { ...domainSubject(item.request.shop, item.request.domain), name };
 }
 
 /** What it is, for its tag. Somebody whom Dan invited by hand has asked for nothing. */

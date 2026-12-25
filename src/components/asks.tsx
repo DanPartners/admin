@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Action, Done } from "@/lib/action";
+import { providerName } from "@/lib/ai/providers";
 import {
   AdminError,
   approveDomain,
@@ -14,6 +15,7 @@ import {
   remakeBuiltInDemos,
   removeDemoShop,
   removeFromWaitlist,
+  removeProviderKey,
   removeShop,
   reopenShop,
   resetLink,
@@ -21,6 +23,7 @@ import {
   resetStripe,
   resetUber,
   revokeAiKey,
+  setDefaultProviderKey,
   setDemoSubdomain,
   setPlan,
   signOutEverywhere,
@@ -30,6 +33,7 @@ import {
   type DomainRequest,
   type LinkResult,
   type OneShop,
+  type ProviderKey,
   type Shop,
   type WaitingEntry,
 } from "@/lib/api";
@@ -661,6 +665,40 @@ export function revokeKey(key: Pick<AiKey, "id" | "name">): Action {
     run: async (token) => {
       await revokeAiKey(token, key.id);
       return { say: `${key.name} is revoked.` };
+    },
+  };
+}
+
+export function startWithKey({ id, label }: Pick<ProviderKey, "id" | "label">): Action {
+  return {
+    id: "default-provider-key",
+    title: `Start with ${label}?`,
+    body: <p>Ask AI then starts with it, for every admin. In a chat you can still pick another key.</p>,
+    confirm: "Make it the default",
+    run: async (token) => {
+      await setDefaultProviderKey(token, id);
+      return { say: `Ask AI starts with ${label}.` };
+    },
+  };
+}
+
+export function deleteProviderKey({ id, label, provider }: Pick<ProviderKey, "id" | "label" | "provider">): Action {
+  return {
+    id: "delete-provider-key",
+    title: `Delete ${label}?`,
+    body: (
+      <>
+        <p>Ask AI can no longer use it, for any admin.</p>
+        <p>
+          <strong>{providerName(provider)} still takes this key.</strong> To end it for good, delete it there too.
+        </p>
+      </>
+    ),
+    confirm: "Delete this key",
+    danger: true,
+    run: async (token) => {
+      await removeProviderKey(token, id);
+      return { say: `${label} is deleted.` };
     },
   };
 }

@@ -9,9 +9,11 @@ import { getMe, signOut, watchCalls, type Session } from "@/lib/api";
 import { backStep, dropOldStep } from "@/lib/back-step";
 import { AGAIN_MS, createConnection, FINE } from "@/lib/connection";
 import { readFolded, saveFolded } from "@/lib/folded-menu";
+import { BESIDE } from "@/lib/frame";
 import { HAND_OVER_PATH, isApple, isInstalled } from "@/lib/hand-over";
 import { watchKeyboard } from "@/lib/keyboard";
 import { listMemory } from "@/lib/list-memory";
+import { ASK_AI } from "@/lib/nav";
 import { useNewVersion, watchVersion } from "@/lib/new-version";
 import { notices } from "@/lib/notices";
 import { sentLinks } from "@/lib/sent-links";
@@ -19,12 +21,15 @@ import { endSession, isSignedInWith, renewSession, signedOutHereOnly, useSession
 import { startWorker } from "@/lib/worker";
 import { Questions } from "./action";
 import { AdminContext, type Admin } from "./admin-context";
+import { AskAiProvider, useAskAi, useAskAiState } from "./ask-ai";
+import { AskAiDrawer } from "./ask-ai-drawer";
 import { ConnectionLine } from "./connection-line";
 import { Notices } from "./notices";
 import { OpeningLine } from "./opening-line";
 import { QuickSearchProvider } from "./quick-search";
 import { BareMenu, BottomBar, SideMenu } from "./side-menu";
 import { SignIn } from "./sign-in";
+import { useMediaQuery } from "./use-media-query";
 
 /** Away for longer than this, and what is on the screen is asked for again. */
 const AWAY_MS = 60_000;
@@ -189,19 +194,22 @@ function SignedIn({ session, children }: { session: Session; children: ReactNode
 
   return (
     <AdminContext value={admin}>
-      <QuickSearchProvider>
-        <Frame admin={admin}>{children}</Frame>
-      </QuickSearchProvider>
+      <AskAiProvider>
+        <QuickSearchProvider>
+          <Frame admin={admin}>{children}</Frame>
+        </QuickSearchProvider>
+      </AskAiProvider>
     </AdminContext>
   );
 }
 
-/** The frame round every page: the menu, the page, and what is said and asked. The styles decide its shape from the window (src/app/frame.css). */
+/** The frame round every page: the menu, the page, Ask AI beside it, and what is said and asked. The styles decide its shape from the window (src/app/frame.css). */
 function Frame({ admin, children }: { admin: Admin; children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   // Drawn in the browser only, once it is known who is there, so it can be read.
   const [folded, setFolded] = useState(readFolded);
   const isBehind = useNewVersion();
+  const { isAsking, isCovered, closeAskAi } = useAskAiFrame();
 
   useEffect(watchKeyboard, []);
 
@@ -217,10 +225,19 @@ function Frame({ admin, children }: { admin: Admin; children: ReactNode }) {
   }
 
   return (
-    <div className="shell" data-folded={folded || undefined}>
+    <div
+      className="shell"
+      data-folded={folded || undefined}
+      data-asking={isAsking ? (isCovered ? "over" : "beside") : undefined}
+      onClick={(event) => {
+        // The dimmed page beside the drawer: nothing in it can be pressed, so a press on it is one on the frame. Not the second one of a double click.
+        if (isCovered && event.target === event.currentTarget && event.detail <= 1) closeAskAi();
+      }}
+    >
       <a
         className="skip-link"
         href="#main"
+        inert={isCovered}
         onClick={(event) => {
           // Not by the address: it would be a step in the browser's history.
           event.preventDefault();
@@ -229,24 +246,44 @@ function Frame({ admin, children }: { admin: Admin; children: ReactNode }) {
       >
         Skip to the page
       </a>
-      <SideMenu folded={folded} onFold={fold} />
-      <main ref={main} id="main" className="main" tabIndex={-1}>
+      <SideMenu folded={folded} onFold={fold} inert={isCovered} />
+      <main ref={main} id="main" className="main" tabIndex={-1} inert={isCovered}>
         <div className="page">
           <ConnectionLine connection={admin.connection} />
           {children}
         </div>
       </main>
-      <BottomBar />
+      {isAsking ? <AskAiDrawer isBeside={!isCovered} /> : null}
+      <BottomBar inert={isCovered} />
       <Suspense>
         <OpeningLine />
       </Suspense>
-      <Notices />
+      <Notices inert={isCovered} />
       <p className="sr-only" role="status">
         {isBehind ? "A new version is ready. Update is in the menu." : null}
       </p>
       <Questions actions={admin.actions} />
     </div>
   );
+}
+
+/** Whether Ask AI is open here, and whether it covers the page or has room beside it. */
+function useAskAiFrame() {
+  const pathname = usePathname();
+  const { close } = useAskAi();
+  const hasRoom = useMediaQuery(BESIDE);
+  // Its own page has the same chat.
+  const isAsking = useAskAiState((state) => state.isOpen) && pathname !== ASK_AI.href;
+
+  // Another page came up under it: that is what Dan wants to see. Beside a page it stays.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    if (!window.matchMedia(BESIDE).matches) close();
+  }, [pathname, close]);
+
+  return { isAsking, isCovered: isAsking && !hasRoom, closeAskAi: close };
 }
 
 /** The frame before it is known who is there. */

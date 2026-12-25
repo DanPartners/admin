@@ -11,6 +11,7 @@ import {
   INBOX_TABS,
   inboxPath,
   itemsOf,
+  itemSubject,
   itemTitle,
   parseInboxView,
   staysAfter,
@@ -20,6 +21,7 @@ import {
   type InboxView as View,
 } from "@/lib/inbox";
 import { AdminContext, useAdmin } from "./admin-context";
+import { useAskAbout } from "./ask-ai";
 import { Bones } from "./card";
 import { ChoiceMenu, type ChoiceGroup } from "./choice-menu";
 import { Head } from "./head";
@@ -48,6 +50,7 @@ export function InboxView() {
   const inbox = useInboxOpen({ page, panes, view, lists });
   const { items, isReady, code, open, isOne, step } = inbox;
   const letterKeys = useInboxKeys(step);
+  useAskAbout(open ? itemSubject(open.item) : null);
 
   const all = itemsOf(lists.groups[show]);
   const counts = lists.isWhole ? countsOf(all) : null;

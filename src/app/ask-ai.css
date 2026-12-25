@@ -1,0 +1,582 @@
+/*
+ * Ask AI (DAN-281): the chat, the same in the drawer beside a page and on its
+ * own page. Where the drawer is and how wide is the frame's to say (frame.css).
+ */
+.ask-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 18px;
+  border-bottom: 1px solid var(--color-rule-faint);
+}
+
+.ask-head > svg {
+  flex: none;
+  color: var(--color-accent-ink);
+}
+
+.ask-head h2 {
+  flex: 1;
+  min-width: min-content;
+}
+
+/* It fills a phone, so there is no page for it to be beside. */
+@media (width < 40em) {
+  .ask-head > a {
+    display: none;
+  }
+}
+
+.ask {
+  --edge: 18px;
+  display: flex;
+  /* As high as there is room. In a low window all of the drawer scrolls, once the chat has no less than .ask-log says. */
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The key and the model. One that is typed has a line of its own, with what there is to say about it. */
+.ask-picks {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px var(--edge);
+  border-bottom: 1px solid var(--color-rule-faint);
+}
+
+.ask-picks:has(input) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ask-picks > * {
+  min-width: 0;
+}
+
+.ask-picks .field {
+  text-overflow: ellipsis;
+}
+
+.ask-log {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 7rem;
+  padding: 18px var(--edge) 12px;
+  overflow: hidden auto;
+  outline-offset: -2px;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+/* The field stays in sight over the keyboard. */
+[data-keyboard] .ask-log {
+  min-height: 0;
+}
+
+.ask-log > * {
+  flex: none;
+}
+
+.ask-welcome {
+  display: grid;
+  gap: 14px;
+  text-wrap: pretty;
+}
+
+.ask-welcome .link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: var(--h);
+}
+
+.ask-ready {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.ask-ready svg,
+.ask-offer svg {
+  flex: none;
+  color: var(--color-accent-ink);
+}
+
+/* Words of two lines begin beside the picture. */
+.ask-ready button > span,
+.ask-offer > span {
+  text-align: left;
+}
+
+.ask-question {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 9px 14px;
+  border-radius: var(--radius-control);
+  background: var(--color-tint-2);
+  white-space: pre-wrap;
+}
+
+/* What the model writes: words, lists, headings and tables. */
+.ask-answer > :first-child {
+  margin-top: 0;
+}
+
+.ask-answer > :last-child {
+  margin-bottom: 0;
+}
+
+.ask-answer :is(p, ul, ol, pre, blockquote, .ask-table) {
+  margin-block: 8px;
+}
+
+.ask-answer :is(h3, h4, h5, h6) {
+  margin: 20px 0 4px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.ask-answer :is(ul, ol) {
+  padding-left: 22px;
+}
+
+.ask-answer ul {
+  list-style: disc;
+}
+
+.ask-answer ol {
+  list-style: decimal;
+}
+
+.ask-answer li + li,
+.ask-answer li > :is(ul, ol) {
+  margin-top: 4px;
+}
+
+.ask-answer li > p {
+  margin-block: 0;
+}
+
+.ask-answer li > p + p {
+  margin-top: 4px;
+}
+
+/* A list of things to do has boxes, which nobody can tick here. */
+.ask-answer li:has(> input[type="checkbox"]) {
+  list-style: none;
+}
+
+.ask-answer li > input[type="checkbox"] {
+  margin: 0 6px 0 -20px;
+}
+
+.ask-answer blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--color-edge);
+  color: var(--color-ink-soft);
+}
+
+.ask-answer hr {
+  margin-block: 16px;
+  border-color: var(--color-rule);
+}
+
+.ask-answer code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--color-tint-2);
+  font-family: var(--font-mono);
+  font-size: 0.8125em;
+}
+
+.ask-answer pre,
+.ask-whole pre {
+  overflow: auto;
+  border-radius: var(--radius-small);
+  background: var(--color-tint-1);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  white-space: pre-wrap;
+}
+
+.ask-answer pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.ask-table {
+  overflow-x: auto;
+}
+
+.ask-table table {
+  font-size: 0.8125rem;
+  overflow-wrap: normal;
+}
+
+.ask-table :is(th, td) {
+  min-width: 4.5rem;
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--color-rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ask-busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.ask-busy > svg {
+  animation: ask-turn 900ms linear infinite;
+}
+
+@keyframes ask-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Why nothing moves, and a way on. */
+.ask-halt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: var(--radius-field);
+  background: var(--color-tint-1);
+}
+
+.ask-halt > p {
+  flex: 1 1 10rem;
+}
+
+.ask-log > .problem-line {
+  padding: 10px 10px 10px 14px;
+  border-radius: var(--radius-field);
+}
+
+/* What was looked up or changed, a line each. */
+.ask-line {
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.ask-line + .ask-line {
+  margin-top: -8px;
+}
+
+.ask-line > summary,
+.ask-whole > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.ask-line > summary::-webkit-details-marker,
+.ask-whole > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ask-line > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 1.75rem;
+  border-radius: var(--radius-small);
+}
+
+.ask-line > summary > span:first-of-type {
+  min-width: 0;
+}
+
+.ask-line > summary > svg {
+  flex: none;
+}
+
+.ask-line .is-ok {
+  color: var(--color-ok);
+}
+
+.ask-line .is-bad {
+  color: var(--color-accent-ink);
+}
+
+.ask-line-more {
+  transition: rotate 200ms var(--ease-arrive);
+}
+
+.ask-line[open] > summary > .ask-line-more {
+  rotate: 90deg;
+}
+
+.ask-line-in {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0 8px 24px;
+}
+
+.ask-whole > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  color: var(--color-accent-deep);
+  font-weight: 600;
+}
+
+.ask-whole pre {
+  max-height: 13.75rem;
+  margin-top: 4px;
+  color: var(--color-ink);
+}
+
+@media (hover: hover) {
+  .ask-line > summary:hover {
+    color: var(--color-ink);
+  }
+
+  .ask-whole > summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (any-pointer: coarse) {
+  .ask-line > summary,
+  .ask-whole > summary {
+    min-height: var(--h);
+  }
+}
+
+/* Values, each beside what it is called. */
+.ask-facts-name {
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+
+.ask-facts {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  gap: 4px 12px;
+}
+
+.ask-facts > div {
+  display: contents;
+}
+
+.ask-facts dd {
+  color: var(--color-ink);
+  white-space: pre-wrap;
+}
+
+/* A change that waits for a yes. A line of ink round it, as nothing else here has. */
+.ask-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper-raised);
+}
+
+.ask-card h3 {
+  margin-top: -6px;
+}
+
+.ask-card .ask-facts-name {
+  color: var(--color-ink-soft);
+}
+
+.ask-card .ask-facts-name,
+.ask-card .ask-facts {
+  font-size: 0.8125rem;
+}
+
+.ask-card .ask-facts dt {
+  color: var(--color-ink-soft);
+}
+
+.ask-about {
+  display: grid;
+  gap: 2px;
+}
+
+.ask-about .meta {
+  margin-left: 8px;
+}
+
+.ask-will {
+  display: grid;
+  gap: 4px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.ask-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* Where Dan writes. */
+.ask-foot {
+  display: grid;
+  flex: none;
+  /* A long name of what is open is cut short, and never makes the field wider. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px max(14px, var(--edge) - 4px)
+    max(14px, env(safe-area-inset-bottom));
+}
+
+[data-keyboard] .ask-foot {
+  padding-bottom: 10px;
+}
+
+.ask-offer {
+  justify-self: start;
+}
+
+.ask-about-line {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  max-width: 100%;
+  padding-left: 12px;
+  border-radius: var(--radius-small);
+  background: var(--color-tint-1);
+  color: var(--color-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.ask-about-line > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-about-line strong {
+  color: var(--color-ink);
+}
+
+.ask-about-line .round {
+  width: max(2rem, var(--h));
+  height: max(2rem, var(--h));
+  border-color: transparent;
+  background: none;
+}
+
+.ask-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 5px 5px 5px 14px;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-panel);
+  background: var(--color-paper-raised);
+  transition: border-color 150ms var(--ease-arrive);
+}
+
+@media (hover: hover) {
+  .ask-form:hover {
+    border-color: var(--color-edge-strong);
+  }
+}
+
+.ask-form:has(textarea:focus) {
+  border-color: var(--color-accent-ink);
+  box-shadow: 0 0 0 1px var(--color-accent-ink);
+}
+
+.ask-form textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 10rem;
+  padding: calc((var(--h) - 1.25rem) / 2) 0;
+  border: 0;
+  /* The line round the form is red. This one is drawn only where the system picks the colours. */
+  outline-color: transparent;
+  background: none;
+  font-size: var(--field-text);
+  line-height: 1.25rem;
+  resize: none;
+  field-sizing: content;
+}
+
+.ask-form textarea::placeholder {
+  color: var(--color-ink-soft);
+  opacity: 1;
+}
+
+.ask-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--h);
+  height: var(--h);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.ask-send[aria-disabled] {
+  background: var(--color-tint-4);
+  color: var(--color-ink-soft);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .ask-send:not([aria-disabled]):hover {
+    background: var(--color-accent-deep);
+  }
+}
+
+/* No key yet, or the chat itself could not be fetched. */
+.ask-none {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 18px var(--edge, 18px);
+}
+
+/* On its own page it has all of the height, and its lines are no longer than can be read. */
+.ask-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--bar) - 16px);
+  height: calc(100dvh - var(--bar) - var(--kb, 0px) - 16px);
+  min-height: 20rem;
+  margin-bottom: calc(16px - var(--foot));
+}
+
+[data-keyboard] .ask-page {
+  min-height: 0;
+}
+
+.ask-page > .ask {
+  --edge: max(0px, (100% - 45rem) / 2);
+}
+
+.ask-page .ask-picks {
+  padding-top: 14px;
+}
+
+.ask-page .ask-foot {
+  padding: 8px max(0px, var(--edge) - 14px) 0;
+}
