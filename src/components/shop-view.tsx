@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Copy, ExternalLink, FileSpreadsheet, Link2, OctagonPause, Percent, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Copy, Download, ExternalLink, FileSpreadsheet, Link2, OctagonPause, Percent, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
@@ -30,6 +30,7 @@ import { Head } from "./head";
 import { LoadError } from "./load-error";
 import { MenuDraft } from "./menu-draft";
 import { MoreMenu } from "./more-menu";
+import { OrdersFile } from "./orders-file";
 import { OwnDeal } from "./own-deal";
 import { useOpened } from "./quick-search";
 import { SentLinkLine } from "./sent-link";
@@ -58,6 +59,9 @@ const TABS = [
   { value: "history", label: "History" },
 ] as const;
 type ShopTab = (typeof TABS)[number]["value"];
+
+/** A form at the side: its own deal, a menu draft, or its orders as a file. */
+type Sheet = "deal" | "menu" | "orders";
 
 /** What a list or Search knew of the shop already: enough for the top of its page. */
 type KnownShop = Pick<Shop, "id" | "name" | "addressName" | "status" | "test" | "ownerEmail">;
@@ -100,8 +104,8 @@ export function ShopView({ shopId }: { shopId: string }) {
 
   const { tab, openTab } = useShopTab();
   const [period, setPeriod] = useState<PeriodKey>("week");
-  const [sheet, setSheet] = useState<{ open: "deal" | "menu" | null; times: number }>({ open: null, times: 0 });
-  const openSheet = (open: "deal" | "menu") => setSheet(({ times }) => ({ open, times: times + 1 }));
+  const [sheet, setSheet] = useState<{ open: Sheet | null; times: number }>({ open: null, times: 0 });
+  const openSheet = (open: Sheet) => setSheet(({ times }) => ({ open, times: times + 1 }));
   const closeSheet = () => setSheet((now) => ({ ...now, open: null }));
 
   const answerCard = useRef<HTMLElement>(null);
@@ -256,7 +260,12 @@ export function ShopView({ shopId }: { shopId: string }) {
 
       {shop.data ? (
         <>
-          {shop.data.status === "demo" ? null : <OwnDeal key={`deal ${sheet.times}`} shop={shop.data} open={sheet.open === "deal"} onClose={closeSheet} />}
+          {shop.data.status === "demo" ? null : (
+            <>
+              <OwnDeal key={`deal ${sheet.times}`} shop={shop.data} open={sheet.open === "deal"} onClose={closeSheet} />
+              <OrdersFile key={`orders ${sheet.times}`} shop={shop.data} open={sheet.open === "orders"} onClose={closeSheet} />
+            </>
+          )}
           <MenuDraft key={`menu ${sheet.times}`} shop={shop.data} open={sheet.open === "menu"} onClose={closeSheet} />
         </>
       ) : null}
@@ -318,7 +327,7 @@ const mailTo = (email: string) => `mailto:${encodeURIComponent(email).replace("%
 
 type Ask = ReturnType<typeof useAdmin>["actions"];
 
-type MoreNeeds = { actions: Ask; openSheet: (open: "deal" | "menu") => void; /** For Ask AI. */ questions: MenuAction[] };
+type MoreNeeds = { actions: Ask; openSheet: (open: Sheet) => void; /** For Ask AI. */ questions: MenuAction[] };
 
 /** What is not needed on every call, with what stops the shop or takes it away last. */
 function moreFor(shop: OneShop, requests: DomainRequest[], { actions, openSheet, questions }: MoreNeeds): MenuAction[] {
@@ -351,6 +360,7 @@ function moreFor(shop: OneShop, requests: DomainRequest[], { actions, openSheet,
     { label: "Set its own deal", icon: Percent, onChoose: () => openSheet("deal"), testId: "set-deal" },
     // The cloud refuses a draft for a suspended shop.
     ...(isSuspended ? [] : [draft]),
+    { label: "Download its orders", icon: Download, onChoose: () => openSheet("orders"), testId: "open-orders-file" },
     { label: "Copy the id", icon: Copy, onChoose: () => void copyAndSay(shop.id, "The id is copied."), testId: "copy-id" },
     ...questions,
     ...(isSuspended ? [] : [{ label: "Suspend shop", icon: OctagonPause, onChoose: () => actions.ask(suspendShop(shop)), apart: true, danger: true, testId: "close-shop" }]),

@@ -32,7 +32,7 @@ export function Questions({ actions }: { actions: Actions }) {
 
 function Question({ asked, open, actions }: { asked: Asked; open: boolean; actions: Actions }) {
   const id = useId();
-  const { action, shown, busy, problem, code, leaves, testId } = asked;
+  const { action, shown, busy, problem, code, reasons, leaves, testId } = asked;
   const isDanger = !shown && action?.danger === true;
   // A finger does not get the keyboard at once: it would cover half of the question.
   const byFinger = useMediaQuery("(any-pointer: coarse)");
@@ -85,7 +85,7 @@ function Question({ asked, open, actions }: { asked: Asked; open: boolean; actio
             {problem ? (
               <div className="mt-4">
                 <Problem>
-                  {problem} {code ? action.refused?.(code, asked.typed.trim()) : null}
+                  {problem} {code ? action.refused?.(code, asked.typed.trim(), reasons) : null}
                 </Problem>
               </div>
             ) : null}

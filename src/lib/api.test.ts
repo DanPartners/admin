@@ -382,7 +382,16 @@ describe("test shops and removing a shop for good (DAN-160)", () => {
     await expect(removeShop("token", "s3", "test-cafe")).resolves.toBe(true);
     expect(asked[0].query).toContain("removeShop(shop: $s, confirmAddressName: $c)");
     expect(asked[0].variables).toEqual({ s: "s3", c: "test-cafe" });
-    await expect(removeShop("token", "s3", "test")).rejects.toMatchObject({ code: "confirm_address_name" });
+    await expect(removeShop("token", "s3", "test")).rejects.toMatchObject({ code: "confirm_address_name", reasons: [] });
+  });
+
+  it("passes on why a shop's records are still needed (DAN-318)", async () => {
+    const needed = { message: "The records of this shop are still needed, so it cannot be removed.", extensions: { code: "records_needed", reasons: ["orders_kept", "order_open"] } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => answer({ errors: [needed] })),
+    );
+    await expect(removeShop("token", "s3", "test-cafe")).rejects.toMatchObject({ code: "records_needed", message: needed.message, reasons: ["orders_kept", "order_open"] });
   });
 });
 

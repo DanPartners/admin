@@ -57,6 +57,10 @@ describe("a line of the log", () => {
     expect(LINES[9].detail).toBe("somebody who has since left the list");
   });
 
+  it("counts a file of a shop's orders among what was done with shops (DAN-318)", () => {
+    expect(whatOf(line("made_orders_file"))).toBe("shops");
+  });
+
   it("shows the cloud's own word for an action that has no words yet", () => {
     expect(logLines([line("sent_a_postcard")], [])[0].words).toBe("Sent a postcard");
     expect(whatOf(line("sent_a_postcard"))).toBe("other");

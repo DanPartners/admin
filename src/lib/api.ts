@@ -13,17 +13,19 @@ export class AdminError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** The cloud's codes for why, where it gives any: a shop whose records are still needed (`records_needed`). */
+    readonly reasons: string[] = [],
   ) {
     super(message);
   }
 }
 
-type Answer<T> = { data?: T | null; errors?: { message: string; extensions?: { code?: string } }[] };
+type Answer<T> = { data?: T | null; errors?: { message: string; extensions?: { code?: string; reasons?: string[] } }[] };
 
 /** The first error of an answer, as an AdminError, or the data. */
 export function unwrap<T>(answer: Answer<T> | null): T {
   const first = answer?.errors?.[0];
-  if (first) throw new AdminError(first.extensions?.code ?? "error", first.message);
+  if (first) throw new AdminError(first.extensions?.code ?? "error", first.message, first.extensions?.reasons);
   if (!answer?.data) throw new AdminError("bad_answer", "The Dan cloud answered in a way the admin app could not read.");
   return answer.data;
 }
@@ -512,7 +514,8 @@ export const makeTestShop = (token: string, input: NewTestShop) =>
 /**
  * Removes a real or test shop for good (DAN-160), once Dan typed its address
  * name: its record, database, photos, unused links and AI sign-ins. Its terms
- * acceptances stay. It cannot be undone. The cloud refuses a demo.
+ * acceptances stay. It cannot be undone. The cloud refuses a demo, and a real
+ * shop whose records are still needed (`records_needed`, with why; DAN-318).
  */
 export const removeShop = (token: string, shop: string, confirmAddressName: string) =>
   gql<{ removeShop: boolean }>("mutation($s: String!, $c: String!) { removeShop(shop: $s, confirmAddressName: $c) }", { s: shop, c: confirmAddressName }, token).then((d) => d.removeShop);

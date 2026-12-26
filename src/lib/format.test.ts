@@ -18,6 +18,7 @@ import {
   listed,
   londonDay,
   money,
+  neededWords,
   openOrdersWords,
   newDemoInput,
   newTestShopInput,
@@ -123,6 +124,23 @@ describe("the admin's words and numbers", () => {
     expect(said("signed_out_everywhere", "11 sign-ins ended")).toBe("11 sign-ins ended");
     expect(said("refused_domain", "shop.example: The name has a typing mistake.")).toBe("shop.example: The name has a typing mistake.");
     expect(said("removed_shop", "Old Mill at old-mill")).toBe("Old Mill at old-mill");
+  });
+
+  it("says for which days a file of orders was made (DAN-318)", () => {
+    expect(ACTION_WORDS.made_orders_file).toBe("Made a file of the shop's orders");
+    const said = (detail: string) => detailWords({ action: "made_orders_file", detail });
+    expect(said("2025-12-01 to 2026-12-26")).toBe("1 Dec 2025 to 26 Dec 2026");
+    expect(said("2026-12-26 to 2026-12-26")).toBe("26 Dec 2026");
+    expect(said("the whole year")).toBe("the whole year");
+  });
+
+  it("says why a shop's records are still needed, and leaves out a reason it does not know (DAN-318)", () => {
+    expect(neededWords(["orders_kept"])).toBe("It has an order of the last 7 years that was paid or accepted.");
+    expect(neededWords(["orders_kept", "refund_open", "payment_open", "order_open"])).toBe(
+      "It has an order of the last 7 years that was paid or accepted, a refund that is not settled, a payment that is not settled and an order that is not finished.",
+    );
+    expect(neededWords(["order_open", "moon_phase"])).toBe("It has an order that is not finished.");
+    expect([neededWords([]), neededWords(["moon_phase"])]).toEqual([null, null]);
   });
 
   it("keeps a note whose form it does not know", () => {

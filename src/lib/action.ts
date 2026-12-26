@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { problemOf } from "./answers";
+import { AdminError } from "./api";
 import type { EmailDeliveryWords } from "./format";
 
 /*
@@ -65,8 +66,8 @@ export type Action = {
   stopsShop?: boolean;
   field?: Field;
   run: (token: string, typed: string) => Promise<Done>;
-  /** What else there is to say when the cloud refuses it, by the code it gives: what still works, or a link to where it can be done. */
-  refused?: (code: string, typed: string) => ReactNode;
+  /** What else there is to say when the cloud refuses it, by the code it gives and its reasons: what still works, or a link to where it can be done. */
+  refused?: (code: string, typed: string, reasons: string[]) => ReactNode;
 };
 
 /** The question that is open. It is the same object until something about it changes. */
@@ -80,9 +81,10 @@ export type Asked = {
   /** What is wrong with what was typed. Said once Dan has tried, not while typing. */
   wrong: string | null;
   busy: boolean;
-  /** Why it was not done, in words, and the cloud's code. */
+  /** Why it was not done, in words, and the cloud's code and reasons. */
   problem: string | null;
   code: string | null;
+  reasons: string[];
   shown: Shown | null;
   /** What it shows has been copied or opened. */
   taken: boolean;
@@ -140,7 +142,7 @@ export function createActions({ act, say, where, go }: Ways) {
   function add(testId: string, action: Action | null, shown: Shown | null, next: string | null = null) {
     const { keep = "", start = "" } = action?.field ?? {};
     const typed = unsent.get(keep) ?? start;
-    set([...all, { id: ++last, testId, action, shown, typed, wrong: null, busy: false, problem: null, code: null, taken: false, leaves: false, away: false, from: where(), next }]);
+    set([...all, { id: ++last, testId, action, shown, typed, wrong: null, busy: false, problem: null, code: null, reasons: [], taken: false, leaves: false, away: false, from: where(), next }]);
   }
 
   /** It is over. What was made has a page, which opens now if Dan is still where he made it. */
@@ -196,7 +198,7 @@ export function createActions({ act, say, where, go }: Ways) {
         if (done.say) say(done.say, { stays: done.stays });
         if (done.go && where() === from) go(done.go, true);
       } catch (error) {
-        bring(id, { busy: false, ...problemOf(error) });
+        bring(id, { busy: false, ...problemOf(error), reasons: error instanceof AdminError ? error.reasons : [] });
       }
     },
 

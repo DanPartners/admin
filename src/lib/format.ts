@@ -175,6 +175,8 @@ export const ACTION_WORDS: Record<string, string> = {
   // Test shops and removing a shop for good (DAN-160): the detail names the shop and its address.
   made_test_shop: "Made a test shop",
   removed_shop: "Removed a shop for good",
+  // For an owner who asked and could not sign in (DAN-318): the detail says for which days.
+  made_orders_file: "Made a file of the shop's orders",
   // Somebody Dan took off the waiting list (DAN-227): never who, because their address has just been deleted (DAN-250).
   removed_from_waitlist: "Took somebody off the waiting list",
   // Dan's own keys at AI providers (DAN-281): the detail says which, by its name, its provider and its last 4 characters.
@@ -234,6 +236,10 @@ export function detailWords({ action, detail }: Pick<Activity, "action" | "detai
       const names = reads(/^Saved (\d+) (\w+) names as drafts \((.+)\)\. Nothing was published\.$/);
       return names ? `${counted(Number(names[0]), "name")} in ${LANGUAGES[names[1]] ?? names[1]}, ${names[2]}` : detail;
     }
+    case "made_orders_file": {
+      const days = reads(/^(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)$/)?.map((day) => DAY_AND_YEAR.format(Date.parse(`${day}T12:00:00Z`)));
+      return days ? [...new Set(days)].join(" to ") : detail;
+    }
     case "signed_out_everywhere":
       return detail.replace(/^1 sign-ins /, "1 sign-in ");
     default:
@@ -290,6 +296,20 @@ export function newTestShopInput(form: NewTestShop): NewTestShop | null {
 export function removeConfirmed(shop: Pick<Shop, "id" | "addressName">, typed: string): boolean {
   const typedName = typed.trim().toLowerCase();
   return typedName !== "" && typedName === (shop.addressName ?? shop.id).toLowerCase();
+}
+
+/** The cloud's codes for why a shop's records are still needed (DAN-318). */
+const NEEDED: Record<string, string> = {
+  orders_kept: "an order of the last 7 years that was paid or accepted",
+  refund_open: "a refund that is not settled",
+  payment_open: "a payment that is not settled",
+  order_open: "an order that is not finished",
+};
+
+/** "It has an order that is not finished.", or null when no reason is known here. */
+export function neededWords(reasons: string[]): string | null {
+  const known = reasons.flatMap((reason) => NEEDED[reason] ?? []);
+  return known.length > 0 ? `It has ${listed(known)}.` : null;
 }
 
 /** A shop counted in the platform's own figures: not a demo, and not a test shop (DAN-160). */

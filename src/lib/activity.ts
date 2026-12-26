@@ -25,7 +25,7 @@ const WHAT: { value: What; label: string; actions: string[] }[] = [
   {
     value: "shops",
     label: "Shops and plans",
-    actions: ["closed_shop", "reopened_shop", "set_plan", "made_test_shop", "removed_shop", "activated_shop_server", "deactivated_shop_server", "rotated_key"],
+    actions: ["closed_shop", "reopened_shop", "set_plan", "made_test_shop", "removed_shop", "made_orders_file", "activated_shop_server", "deactivated_shop_server", "rotated_key"],
   },
   { value: "links", label: "Reset and support links", actions: ["reset_link", "opened_support"] },
   { value: "cards", label: "Deals, cards and Uber", actions: ["set_deal", "reset_stripe", "reset_square", "reset_uber"] },

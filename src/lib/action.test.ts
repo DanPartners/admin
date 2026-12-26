@@ -57,7 +57,11 @@ describe("a question before every action", () => {
     void actions.confirm();
     one.fail(new AdminError("closed", "This shop is closed."));
     await settled();
-    expect(actions.read()).toMatchObject({ busy: false, problem: "This shop is closed.", code: "closed" });
+    expect(actions.read()).toMatchObject({ busy: false, problem: "This shop is closed.", code: "closed", reasons: [] });
+    void actions.confirm();
+    one.fail(new AdminError("records_needed", "Its records are needed.", ["orders_kept"]));
+    await settled();
+    expect(actions.read()).toMatchObject({ problem: "Its records are needed.", code: "records_needed", reasons: ["orders_kept"] });
     expect(said).toEqual([]);
     void actions.confirm();
     expect(actions.read()).toMatchObject({ busy: true, problem: null });

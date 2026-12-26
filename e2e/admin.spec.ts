@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { aMoment, change, cloud, dashboard, EMAIL, expect, joinWith, logged, OFF, on, putOnSale, question, said, saysWhoRunsIt, sayYes, sendTheForm, stampOf, test } from "./dan";
 
@@ -718,6 +719,74 @@ test("Dan makes a test shop from a demo on Dan Pro, it is marked Test and left o
   await expect(loggedOf(page, "made_test_shop", id)).toContainText(EMAIL);
   await expect(loggedOf(page, "removed_shop", id)).toContainText("Removed a shop for good");
   await expect(loggedOf(page, "removed_shop", id)).toContainText(address);
+});
+
+test("a suspended shop keeps its records: Dan downloads its orders for the owner who asks, and it is not removed for good while they are needed (DAN-318)", async ({ page, join, asDan }) => {
+  const stamp = stampOf();
+  const [name, address] = [`Records ${stamp}`, `records-${stamp}`];
+  const shop = await join(name, address);
+  await putOnSale(shop);
+  const order = async (pay: "paid" | "later", qty: number) => {
+    const { createOrder } = await shop.asOwner<{ createOrder: { id: string } }>(
+      'mutation($pay: StaffPay, $qty: Int!) { createOrder(input: { source: counter, fulfilment: collection, customerName: "Alexandra", phone: "07700 900123", pay: $pay, lines: [{ number: 81, qty: $qty }] }) { id } }',
+      { pay, qty },
+    );
+    return createOrder.id;
+  };
+  await order("paid", 2);
+  await shop.asOwner("mutation($id: ID!) { cancelOrder(id: $id) { id } }", { id: await order("later", 1) });
+  await asDan("mutation($s: String!) { closeShop(shop: $s) }", { s: shop.id });
+
+  await page.goto(`/shops/${address}`);
+  await expect(page.getByTestId("shop-status")).toHaveText("Suspended");
+  await fromMore(page, name, "open-orders-file");
+  const form = page.getByTestId("orders-file");
+  await expect(form).toContainText(shop.email);
+  const today = (await page.getByTestId("orders-file-to").inputValue())!;
+  expect(today).toMatch(/^\d{4}-\d\d-\d\d$/);
+  // What it starts with is the most that one file covers.
+  await expect(page.getByTestId("orders-file-from")).toHaveValue(`${Number(today.slice(0, 4)) - 1}${today.slice(4, 8)}01`);
+
+  // Days that cannot be are said at their field. Too many are the cloud's to refuse.
+  const press = () => form.getByRole("button", { name: "Download" }).click();
+  await page.getByTestId("orders-file-to").fill("2020-01-01");
+  await press();
+  await expect(form).toContainText("The last day is before the first.");
+  await page.getByTestId("orders-file-to").fill(today);
+  await page.getByTestId("orders-file-from").fill("2020-01-01");
+  await press();
+  await expect(form).toContainText("One file covers up to 13 months. Choose fewer days.");
+  await page.getByTestId("orders-file-to").fill("2020-01-02");
+  await press();
+  await expect(form).toContainText(`${name} has no order on those days, so there is no file.`);
+
+  await page.getByTestId("orders-file-from").fill(today);
+  await page.getByTestId("orders-file-to").fill(today);
+  const coming = page.waitForEvent("download");
+  await press();
+  const file = await coming;
+  expect(file.suggestedFilename()).toBe(`orders-${address}-${today}-to-${today}.csv`);
+  const text = await readFile(await file.path(), "utf8");
+  expect(text).toContain("Egg fried rice");
+  expect(text).not.toMatch(/Alexandra|900123/);
+  await expect(form).toHaveCount(0);
+  await expect(said(page)).toContainText(`Downloaded: 1 order, £8.40 in total, and 1 cancelled. Send the file only to ${shop.email}.`);
+  // The shop stays suspended, and what was done is on record.
+  await expect(page.getByTestId("shop-status")).toHaveText("Suspended");
+  await page.getByTestId("shop-tabs").getByRole("button", { name: "History" }).filter({ visible: true }).click();
+  await expect(page.getByTestId("shop-history")).toContainText("Made a file of the shop's orders");
+
+  // Its records are needed, so it is still there after a yes.
+  await fromMore(page, name, "remove-shop");
+  await expect(question(page, "remove-shop")).toContainText("for 7 years after an order that was paid or accepted");
+  await page.getByTestId("remove-shop-typed").fill(address);
+  await sayYes(page, "remove-shop");
+  await expect(question(page, "remove-shop")).toContainText("The records of this shop are still needed, so it cannot be removed.");
+  await expect(question(page, "remove-shop")).toContainText("It has an order of the last 7 years that was paid or accepted and an order that is not finished.");
+  await aMoment(page);
+  await page.getByTestId("remove-shop-cancel").click();
+  await page.goto(`/shops/${address}`);
+  await expect(page.getByTestId("shop-status")).toHaveText("Suspended");
 });
 
 /* ---- AI keys, and a menu for a shop ---- */

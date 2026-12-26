@@ -38,7 +38,7 @@ import {
   type WaitingEntry,
 } from "@/lib/api";
 import { STEP_MS } from "@/lib/back-step";
-import { domainFoundWords, emailDeliveryWords, listed, openOrdersWords, refuseReason, removeConfirmed } from "@/lib/format";
+import { domainFoundWords, emailDeliveryWords, listed, neededWords, openOrdersWords, refuseReason, removeConfirmed } from "@/lib/format";
 import { neverConnected, staysFor, type DomainItem } from "@/lib/inbox";
 import { readLeftToDo, saveLeftToDo } from "@/lib/left-to-do";
 import { INVITE_DAYS } from "@/lib/person";
@@ -377,6 +377,8 @@ export function removeForGood(shop: Pick<Shop, "id" | "name" | "addressName" | "
           <strong>This cannot be undone.</strong> The shop goes with everything in it: its menu, orders, settings and photos, its unused links and its AI sign-ins. Its owner can no longer sign in, and its address name is free again.
         </p>
         <p>The terms its owner accepted stay on record.</p>
+        {/* So that Dan knows before typing the name (DAN-318). */}
+        {shop.test ? null : <p>The cloud refuses this while the shop&apos;s records are needed: for 7 years after an order that was paid or accepted.</p>}
         {shop.cards.stripeConnected ? <p>Its Stripe account is not closed: that is done in Stripe.</p> : null}
         {there.length > 0 ? <p>Afterwards take {listed(there)} out of Vercel.</p> : null}
         {maybe.length > 0 ? <p>If you have added {listed(maybe)} in Vercel already, take {maybe.length === 1 ? "it" : "them"} out there too.</p> : null}
@@ -404,6 +406,7 @@ export function removeForGood(shop: Pick<Shop, "id" | "name" | "addressName" | "
       }
       return { say: `${shop.name} is removed for good.`, go: shop.test ? "/shops?show=test" : "/shops" };
     },
+    refused: (code, _typed, reasons) => (code === "records_needed" ? neededWords(reasons) : null),
   };
 }
 
