@@ -61,6 +61,11 @@ export async function putOnSale({ asOwner }: NewShop) {
   await asOwner('mutation($c: String!) { createItem(input: { number: 81, categoryId: $c, nameEn: "Egg fried rice", pricePence: 420 }) { id } }', { c: createCategory.id });
 }
 
+/** Its owner says who runs it. Until then the cloud opens no shop, and a new one is not open yet (DAN-312). */
+export async function saysWhoRunsIt({ asOwner }: NewShop) {
+  await asOwner('mutation { saveBusiness(input: { kind: sole_trader, legalName: "Pat Wong", businessAddress: "12 High Street, Reading, RG1 2AB", email: "orders@harbour.example", allowed: true }) { legalName } }');
+}
+
 /** What sets one run's shops and people apart from another's. */
 export const stampOf = () => Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36).padStart(2, "0");
 

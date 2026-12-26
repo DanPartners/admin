@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { aMoment, change, cloud, dashboard, EMAIL, expect, joinWith, logged, OFF, on, putOnSale, question, said, sayYes, sendTheForm, stampOf, test } from "./dan";
+import { aMoment, change, cloud, dashboard, EMAIL, expect, joinWith, logged, OFF, on, putOnSale, question, said, saysWhoRunsIt, sayYes, sendTheForm, stampOf, test } from "./dan";
 
 /* What Dan does in the admin app, one job after the other, as a real cloud lets him (DAN-46). Each test makes the shops and people it needs. */
 
@@ -168,6 +168,7 @@ test("Dan finds a shop, opens it as its owner, and suspends and restores it, whi
   const stamp = stampOf();
   const shop = await join(`Admin Test ${stamp}`, `admin-test-${stamp}`);
   await putOnSale(shop);
+  await saysWhoRunsIt(shop);
   await page.goto("/shops");
   await page.getByTestId("shop-search").fill(shop.address);
   const row = page.getByTestId("shop-row");
@@ -233,14 +234,20 @@ test("a shop says why nobody can order there and what to tell its owner: nothing
   const stamp = stampOf();
   const shop = await join(`Closed ${stamp}`, `closed-${stamp}`);
   const answer = page.getByTestId("answer");
-  // Whoever has just joined takes orders, but has nothing to order.
+  // Whoever has just joined has nothing to order.
   await page.goto(`/shops/${shop.address}`);
   await expect(answer).toHaveAttribute("data-answer", "not_ready");
   await expect(answer).toContainText("No. It has nothing for sale.");
   await expect(answer).toContainText("the dashboard says Not open yet");
 
-  // A shop that sells food cannot be opened without a phone number (DAN-273).
+  // No shop opens before its owner has said who runs it (DAN-312), and one that sells food not without a phone number (DAN-273).
   await putOnSale(shop);
+  await page.reload();
+  await expect(answer).toHaveAttribute("data-answer", "closed");
+  await expect(answer).toContainText("No. It is closed, and cannot open until it has a phone number and its owner says who runs it.");
+  await expect(answer).toContainText("add a phone number and say who runs the shop (Settings, Shop)");
+
+  await saysWhoRunsIt(shop);
   await shop.asOwner("mutation { setOpen(open: false) { open } }");
   await page.reload();
   await expect(answer).toHaveAttribute("data-answer", "closed");
@@ -263,6 +270,69 @@ test("a shop says why nobody can order there and what to tell its owner: nothing
   await page.clock.fastForward(31_000);
   await expect(page.getByTestId("shop-taking-orders")).toHaveText("Yes");
   await expect(answer).not.toContainText("No.");
+});
+
+test("a shop's page says who runs it, as its owner filled it in, also while it is suspended (DAN-312)", async ({ page, join, asDan }) => {
+  const stamp = stampOf();
+  const shop = await join(`Runs It ${stamp}`, `runs-it-${stamp}`);
+  const card = page.getByTestId("shop-business");
+  await page.goto(`/shops/${shop.address}`);
+  await expect(card).toContainText("Its owner has not said yet.");
+
+  await shop.asOwner("mutation($i: BusinessInput!) { saveBusiness(input: $i) { legalName } }", {
+    i: {
+      kind: "company",
+      legalName: "Harbour Kitchen Foods Ltd",
+      companyNumber: "SC123456",
+      registeredIn: "scotland",
+      registeredOffice: "1 Royal Mile, Edinburgh, EH1 1AA",
+      businessAddress: "12 High Street, Reading, RG1 2AB",
+      email: "orders@harbour.example",
+      vatNumber: "123 4567 89",
+      allowed: true,
+    },
+  });
+  const says = async () => {
+    for (const [name, ...words] of [
+      ["Legal name", "Harbour Kitchen Foods Ltd", "Limited company"],
+      ["Company number", "SC123456", "Registered in Scotland"],
+      ["Registered office", "1 Royal Mile, Edinburgh, EH1 1AA"],
+      ["Business address", "12 High Street, Reading, RG1 2AB"],
+      ["Email for customers", "orders@harbour.example"],
+      ["VAT number", "GB123456789"],
+      ["May agree for it", "Pat", "said so"],
+    ]) {
+      const row = card.locator("dl > div").filter({ has: page.getByText(name, { exact: true }) });
+      for (const word of words) await expect(row).toContainText(word);
+    }
+  };
+  await page.reload();
+  await says();
+
+  // What the cloud could not read is not "not said yet": the card says so, and asks again when it is told to.
+  let asleep = true;
+  await page.route(`${cloud}/graphql`, (route) =>
+    asleep && route.request().postData()?.includes("business {")
+      ? route.fulfill({ json: { data: null, errors: [{ message: "Something went wrong. Try again.", extensions: { code: "internal" } }] }, headers: { "access-control-allow-origin": "*" } })
+      : route.fallback(),
+  );
+  await page.reload();
+  await expect(card).toContainText("Who runs it could not be read.");
+  await expect(card).not.toContainText("has not said yet");
+  asleep = false;
+  await card.getByRole("button").click();
+  await says();
+
+  // Dan may have to write to them after it is suspended.
+  await asDan("mutation($s: String!) { closeShop(shop: $s) }", { s: shop.id });
+  await page.reload();
+  await expect(page.getByTestId("shop-status")).toHaveText("Suspended");
+  await says();
+
+  // A demo has nobody behind it.
+  await page.goto("/shops/demo");
+  await expect(page.getByTestId("shop-details")).toBeVisible();
+  await expect(card).toHaveCount(0);
 });
 
 test("Dan moves a shop up to Dan Pro and back, and gives it a deal of its own, which are recorded (DAN-109)", async ({ page, join, asDan }) => {
@@ -407,7 +477,7 @@ test("Dan makes a reset link, and another one that stops the first, which are re
     await page.getByTestId("reset-link").click();
     await expect(question(page, "reset-link")).toContainText(shop.email);
     await expect(question(page, "reset-link")).toContainText("from before stops working.");
-    await expect(question(page, "reset-link")).toContainText("Whoever has the link can take over the shop.");
+    await expect(question(page, "reset-link")).toContainText("Whoever has the link can take over the shop, so it goes only to that mailbox");
     await sayYes(page, "reset-link");
     await expect(page.getByTestId("email-status")).toBeVisible();
     links.push(await takeIt(page));

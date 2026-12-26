@@ -14,7 +14,7 @@ import { copyAndSay } from "@/lib/copy";
 import { planWords } from "@/lib/format";
 import { keepFocus } from "@/lib/keep-focus";
 import { listMemory } from "@/lib/list-memory";
-import { ACTIVITY, DEMOS, DOMAINS, nowOf, SHOPS, shopOf, TERMS, usageOf, WAITLIST } from "@/lib/questions";
+import { ACTIVITY, businessOf, DEMOS, DOMAINS, nowOf, SHOPS, shopOf, TERMS, usageOf, WAITLIST } from "@/lib/questions";
 import { demoHit, shopHit } from "@/lib/search";
 import { resetKey } from "@/lib/sent-links";
 import { askNow, bare, kindOf, orderingPage, visitorDashboard } from "@/lib/shop";
@@ -35,6 +35,7 @@ import { useOpened } from "./quick-search";
 import { SentLinkLine } from "./sent-link";
 import { ShopAbout, WithCopy } from "./shop-about";
 import { ShopAnswer } from "./shop-answer";
+import { ShopBusiness } from "./shop-business";
 import { ShopCards } from "./shop-cards";
 import { ShopFacts, type ShopPlace } from "./shop-facts";
 import { ShopHistory } from "./shop-history";
@@ -73,6 +74,7 @@ export function ShopView({ shopId }: { shopId: string }) {
   const [nowQuestion] = useState(() => nowAsked(answers, shopId));
   const asked = useAnswer(shop.data && askNow(shop.data) ? nowQuestion : null);
   const usage = useAnswer(usageOf(shopId));
+  const business = useAnswer(shop.data && shop.data.status !== "demo" ? businessOf(shopId) : null);
   const terms = useAnswer(TERMS);
   const domains = useAnswer(DOMAINS);
   const activity = useAnswer(ACTIVITY);
@@ -241,6 +243,7 @@ export function ShopView({ shopId }: { shopId: string }) {
             <>
               {shop.data.status === "demo" ? null : <ShopCards ref={cardsCard} shop={shop.data} hasUber={now.data?.uberConnected ?? false} onOwnDeal={() => openSheet("deal")} />}
               <ShopAbout ref={aboutCard} shop={shop.data} usage={usage} activity={activity} domains={domains} />
+              {shop.data.status === "demo" ? null : <ShopBusiness business={business} />}
               {shop.data.status === "demo" ? null : <ShopSaid shopId={shop.data.id} waitlist={waitlist} now={clock} />}
             </>
           ) : shop.problem ? null : (

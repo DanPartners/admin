@@ -163,9 +163,30 @@ export type ShopNow = {
     delivery: boolean;
     /** It sells food and has no phone number, and the cloud opens no such shop (DAN-273). One that is open stays open. */
     phoneNeeded: boolean;
+    /** Its owner has not said who runs it, and the cloud opens no such shop (DAN-312). One that is open stays open. */
+    businessNeeded: boolean;
   } | null;
   /** How many items customers can see, sold out or not: drafts are left out. Null when they cannot be read. */
   itemsForSale: number | null;
+};
+/**
+ * Who runs the shop (DAN-312), as its owner said it: the business that Dan's
+ * terms bind. A company has all three of its registration's lines, a sole
+ * trader and a partnership have none.
+ */
+export type Business = {
+  kind: "company" | "sole_trader" | "partnership" | "other";
+  legalName: string;
+  companyNumber: string | null;
+  registeredIn: "england_and_wales" | "scotland" | "northern_ireland" | null;
+  registeredOffice: string | null;
+  businessAddress: string;
+  /** Where customers write. Not always the address the owner signs in with. */
+  email: string;
+  vatNumber: string | null;
+  /** When and by whom it was ticked that they may agree to Dan's terms for this business. */
+  allowedAt: string;
+  allowedBy: string;
 };
 export type Plan = "BASIC" | "PRO";
 export type Order = { number: number; createdAt: string; status: string; source: string; fulfilment: string; totalPence: number; payment: string };
@@ -331,7 +352,15 @@ export const getOpenOrders = (token: string, id: string) =>
 
 /** What only the running shop can say. Never for a suspended shop: see `ShopNow`. */
 export const getShopNow = (token: string, id: string) =>
-  gql<{ shop: ShopNow }>("query($id: String!) { shop(id: $id) { opening { open reason since } dashboardOpen uberConnected waysReady { table collection delivery phoneNeeded } itemsForSale } }", { id }, token).then((d) => d.shop);
+  gql<{ shop: ShopNow }>("query($id: String!) { shop(id: $id) { opening { open reason since } dashboardOpen uberConnected waysReady { table collection delivery phoneNeeded businessNeeded } itemsForSale } }", { id }, token).then((d) => d.shop);
+
+/** Who runs it. Asked for its own page only, a suspended shop too: Dan may have to write to them. Null until its owner has said. */
+export const getBusiness = (token: string, id: string) =>
+  gql<{ shop: { business: Business | null } }>(
+    "query($id: String!) { shop(id: $id) { business { kind legalName companyNumber registeredIn registeredOffice businessAddress email vatNumber allowedAt allowedBy } } }",
+    { id },
+    token,
+  ).then((d) => d.shop.business);
 
 /** Orders and sales of one shop, for today, 7 and 30 days, split three ways (DAN-60). */
 export const getUsage = (token: string, id: string) =>

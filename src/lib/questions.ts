@@ -1,5 +1,5 @@
 import type { Question } from "./answers";
-import { getActivity, getAiKeys, getDemoShops, getDomainRequests, getMainAddress, getOpenOrders, getProviderKeys, getRecentOrders, getServices, getShop, getShopNow, getShops, getTerms, getUsage, getUsages, getWaitlist } from "./api";
+import { getActivity, getAiKeys, getBusiness, getDemoShops, getDomainRequests, getMainAddress, getOpenOrders, getProviderKeys, getRecentOrders, getServices, getShop, getShopNow, getShops, getTerms, getUsage, getUsages, getWaitlist } from "./api";
 
 /*
  * Everything the pages ask the cloud. Each is one object, so that every page
@@ -37,6 +37,8 @@ export const openOrdersOf = eachShop("open-orders", getOpenOrders);
 /** What only the running shop can say: never for a suspended one (`askNow` in src/lib/shop.ts). */
 export const nowOf = eachShop("now", getShopNow);
 export const usageOf = eachShop("usage", getUsage);
+/** Who runs it (DAN-312). A demo has nobody to name. */
+export const businessOf = eachShop("business", getBusiness);
 /** Its latest orders: 20 to begin with, and 100 when Dan asks for more. */
 export const ordersOf = eachShop("orders", (token, shop) => getRecentOrders(token, shop, 20));
 export const moreOrdersOf = eachShop("more-orders", (token, shop) => getRecentOrders(token, shop, 100));

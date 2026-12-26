@@ -114,7 +114,8 @@ export function ShopAbout({
   );
 }
 
-function Row({ name, testId, domain, children }: { name: string; testId?: string; domain?: string; children: ReactNode }) {
+/** One fact: its name, and what it says. */
+export function Row({ name, testId, domain, children }: { name: string; testId?: string; domain?: string; children: ReactNode }) {
   return (
     <div data-testid={testId} data-domain={domain}>
       <dt>{name}</dt>
@@ -134,7 +135,7 @@ export function WithCopy({ value, what, children }: { value: string; /** For a s
 }
 
 /** A second line of the same fact. */
-function Under({ testId, children }: { testId?: string; children: ReactNode }) {
+export function Under({ testId, children }: { testId?: string; children: ReactNode }) {
   return (
     <span className="line-under" data-testid={testId}>
       {children}

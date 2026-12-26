@@ -26,10 +26,10 @@ const OPEN: ShopNow = {
   opening: { open: true, reason: "owner", since: "2026-12-24T11:00:00Z" },
   dashboardOpen: true,
   uberConnected: false,
-  waysReady: { table: false, collection: true, delivery: true, phoneNeeded: false },
+  waysReady: { table: false, collection: true, delivery: true, phoneNeeded: false, businessNeeded: false },
   itemsForSale: 42,
 };
-const NO_WAY = { table: false, collection: false, delivery: false, phoneNeeded: false };
+const NO_WAY = { table: false, collection: false, delivery: false, phoneNeeded: false, businessNeeded: false };
 const closed = (reason: "owner" | "no_dashboard", since: string | null, dashboardOpen = false): Part<ShopNow> => read({ ...OPEN, opening: { open: false, reason, since }, dashboardOpen });
 const domain = (name: string, status: DomainRequest["status"], more: Partial<DomainRequest> = {}): DomainRequest => ({
   shop: "s1",
@@ -117,6 +117,23 @@ describe("can customers order?", () => {
     expect(shut("owner", { itemsForSale: 0 }).tell).toContain("After that they add a phone number (Settings, Shop), press Open the shop and leave that screen on.");
     // One that is open stays open without one.
     expect(ask({ now: read({ ...OPEN, waysReady }) }).answer).toBe("clear");
+  });
+
+  it("says that no shop can open before its owner has said who runs it (DAN-312)", () => {
+    const shut = (reason: "owner" | "no_dashboard", needs: { phoneNeeded?: boolean } = {}, since: string | null = "2026-12-24T14:20:00Z", more: Partial<ShopNow> = {}) =>
+      ask({ now: read({ ...OPEN, waysReady: { ...OPEN.waysReady!, businessNeeded: true, ...needs }, opening: { open: false, reason, since }, dashboardOpen: false, ...more }) });
+    expect(shut("owner").words).toBe("No. It closed at 14:20, and cannot open until its owner says who runs it.");
+    expect(shut("owner").tell).toBe("Tell the owner to sign in, say who runs the shop (Settings, Shop), press Open the shop and leave that screen on.");
+    expect(shut("no_dashboard").words).toBe("No. It closed by itself at 14:20, because no dashboard was open for five minutes. It cannot open again until its owner says who runs it.");
+    // A new shop, still in its set-up, was never open.
+    expect(shut("owner", {}, null).words).toBe("No. It is closed, and cannot open until its owner says who runs it.");
+    // Both are missing: said together, as both are in one place.
+    const both = shut("owner", { phoneNeeded: true });
+    expect(both.words).toBe("No. It closed at 14:20, and cannot open until it has a phone number and its owner says who runs it.");
+    expect(both.tell).toBe("Tell the owner to sign in, add a phone number and say who runs the shop (Settings, Shop), press Open the shop and leave that screen on.");
+    expect(shut("owner", {}, null, { itemsForSale: 0 }).tell).toContain("After that they say who runs the shop (Settings, Shop), press Open the shop and leave that screen on.");
+    // One that is open stays open.
+    expect(ask({ now: read({ ...OPEN, waysReady: { ...OPEN.waysReady!, businessNeeded: true } }) }).answer).toBe("clear");
   });
 
   it("does not take Dan's own visit for the owner's screen", () => {
@@ -223,6 +240,10 @@ describe("what is in the way", () => {
   it("is terms or a deal that wait for the owner", () => {
     expect(ask({ shop: cards({ termsAccepted: "2026-11-30" }) }).lines[0].what).toBe("The newest terms (2026-12-23) are not accepted yet.");
     expect(ask({ shop: cards({ termsAccepted: null }) }).lines[0].what).toBe("Dan's terms (2026-12-23) are not accepted yet.");
+    // They never take the orders away (DAN-270).
+    expect(ask({ shop: cards({ termsAccepted: null }) }).lines[0].tell).toBe(
+      "The dashboard asks the owner for that when it is next opened: in a band while customers can order, and with nothing else on the page once the shop is closed and nothing is left to finish.",
+    );
     expect(keys({ shop: cards({ ownDeal: { ...DEAL, percentBp: 25 } }) })).toEqual(["own-deal"]);
     expect(keys({ shop: cards({ ownDeal: DEAL }) })).toEqual([]);
     expect(sameDeal(DEAL, null)).toBe(false);
