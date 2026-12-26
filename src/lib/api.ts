@@ -280,13 +280,17 @@ export const getShops = (token: string) => gql<{ shops: Shop[] }>(`{ shops { ${S
 export const getShop = (token: string, id: string) =>
   gql<{ shop: OneShop }>(`query($id: String!) { shop(id: $id) { ${SHOP} subdomain subdomainAddress } }`, { id }, token).then((d) => d.shop);
 
+/** A shop's main address, with its own addresses as they were at the same moment. */
+export type MainAddress = Pick<OneShop, "domains" | "subdomainAddress"> & { mainAddress: string };
+
 /**
  * The address a shop's QR codes and links carry now, in full (DAN-258). Asked
  * apart, only for the question that says it: a cloud from before does not know
- * the field, and would refuse the whole shop with it.
+ * the field, and would refuse the whole shop with it. Its own addresses come in
+ * the same answer, so that a domain added a moment ago is known too.
  */
 export const getMainAddress = (token: string, id: string) =>
-  gql<{ shop: { mainAddress: string } }>("query($id: String!) { shop(id: $id) { mainAddress } }", { id }, token).then((d) => d.shop.mainAddress);
+  gql<{ shop: MainAddress }>("query($id: String!) { shop(id: $id) { mainAddress domains subdomainAddress } }", { id }, token).then((d) => d.shop);
 
 /** What only the running shop can say. Never for a suspended shop: see `ShopNow`. */
 export const getShopNow = (token: string, id: string) =>

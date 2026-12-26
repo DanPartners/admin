@@ -264,14 +264,19 @@ function proAddresses(shop: Pick<OneShop, "status" | "domains" | "subdomain" | "
  * address is asked for as the question opens. A cloud that does not say it
  * leaves the question as it was.
  */
-function CardsStop({ shop }: { shop: Pick<OneShop, "id" | "domains" | "subdomainAddress"> }) {
-  const { data } = useAnswer(mainAddressOf(shop.id));
+function CardsStop({ shop }: { shop: Pick<OneShop, "id" | "status"> }) {
+  // A demo keeps its own addresses on any plan: nothing is asked for it.
+  const { data, problem, busy } = useAnswer(shop.status === "demo" ? null : mainAddressOf(shop.id));
   const address = ownMainAddress(data, shop);
-  return address ? (
-    <p data-testid="cards-stop">
-      Cards printed with <Breaks text={address} /> stop working. Tell the owner to print new ones.
-    </p>
-  ) : null;
+  if (address) {
+    return (
+      <p data-testid="cards-stop">
+        Cards printed with <Breaks text={address} /> stop working. Tell the owner to print new ones.
+      </p>
+    );
+  }
+  // Nothing to read: it only says that the cloud has answered, for a test that waits to see no sentence.
+  return !busy && (data !== undefined || problem !== null) ? <span hidden data-testid="cards-asked" /> : null;
 }
 
 export function changePlan(shop: Pick<OneShop, "id" | "name" | "plan" | "status" | "domains" | "subdomain" | "subdomainAddress">): Action {
@@ -302,8 +307,7 @@ export function changePlan(shop: Pick<OneShop, "id" | "name" | "plan" | "status"
             )}
           </p>
         ) : null}
-        {/* A demo keeps its own addresses on any plan. */}
-        {toBasic && shop.status !== "demo" ? <CardsStop shop={shop} /> : null}
+        {toBasic ? <CardsStop shop={shop} /> : null}
       </>
     ),
     confirm: `Move to ${plan}`,

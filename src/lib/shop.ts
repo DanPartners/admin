@@ -1,4 +1,4 @@
-import type { DemoShop, OneShop, Shop } from "./api";
+import type { DemoShop, MainAddress, OneShop, Shop } from "./api";
 import type { Mark } from "./format";
 import type { Usage } from "./usage";
 
@@ -67,11 +67,14 @@ export function ownAddressWorks(shop: Pick<OneShop, "subdomain" | "plan" | "stat
 /**
  * The main address the cloud gives, when it is the shop's own dan.partners
  * address or one of its domains: the cards printed with it stop working on Dan
- * Basic. Null for the address that always works (DAN-258).
+ * Basic. Null for the address that always works, and for a demo, which keeps
+ * its own addresses on any plan (DAN-258). A suspended shop is told as well:
+ * its cards would not come back when it opens again.
  */
-export function ownMainAddress(mainAddress: string | undefined, shop: Pick<OneShop, "subdomainAddress" | "domains">): string | null {
-  const own = [shop.subdomainAddress, ...shop.domains.map((domain) => `https://${domain}`)];
-  return mainAddress !== undefined && own.includes(mainAddress) ? mainAddress : null;
+export function ownMainAddress(said: MainAddress | undefined, shop: Pick<OneShop, "status">): string | null {
+  if (!said || shop.status === "demo") return null;
+  const own = [said.subdomainAddress, ...said.domains.map((domain) => `https://${domain}`)];
+  return own.includes(said.mainAddress) ? said.mainAddress : null;
 }
 
 /** Whether a shop can take cards, and what is missing. `none`: its owner never started, which is no fault. */

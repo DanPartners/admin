@@ -167,10 +167,12 @@ describe("demo shops (DAN-105)", () => {
       vi.fn(async (_url: string, init: RequestInit) => {
         const { query } = JSON.parse(String(init.body)) as { query: string };
         asked.push(query);
-        return answer({ data: { shop: { mainAddress: "https://lotus.dan.partners" } } });
+        return answer({ data: { shop: { mainAddress: "https://lotus.example", domains: ["lotus.example"], subdomainAddress: "https://lotus.dan.partners" } } });
       }),
     );
-    await expect(getMainAddress("token", "s1")).resolves.toBe("https://lotus.dan.partners");
+    // Its own addresses come in the same answer as the main one.
+    await expect(getMainAddress("token", "s1")).resolves.toEqual({ mainAddress: "https://lotus.example", domains: ["lotus.example"], subdomainAddress: "https://lotus.dan.partners" });
+    expect(asked[0]).toMatch(/\bdomains\b/);
     await getShop("token", "s1");
     // As a word of its own: "subdomainAddress" ends the same way.
     expect(asked[0]).toMatch(/\bmainAddress\b/);

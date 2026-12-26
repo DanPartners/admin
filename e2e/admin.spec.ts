@@ -341,6 +341,8 @@ test("before a shop moves to Dan Basic, the box says when its cards are printed 
   await expect(page.getByTestId("shop-plan")).toHaveText("Dan Pro");
   expect(questions()).toHaveLength(0);
   await openBox();
+  // The cloud has answered and the box has drawn it: only then does no sentence mean anything.
+  await expect(box.getByTestId("cards-asked")).toBeAttached();
   await expect(box).not.toContainText("Cards printed with");
 
   // Its own, which no test cloud can be made to open: the answer is changed on its way.
@@ -360,6 +362,7 @@ test("before a shop moves to Dan Basic, the box says when its cards are printed 
     await route.fulfill({ response, json: { errors: [{ message: 'Unknown field "mainAddress" on type "AdminShop".' }] } });
   });
   await openBox();
+  await expect(box.getByTestId("cards-asked")).toBeAttached();
   await expect(box).not.toContainText("Cards printed with");
   await expect(box).not.toContainText("mainAddress");
   await sayYes(page, "change-plan");

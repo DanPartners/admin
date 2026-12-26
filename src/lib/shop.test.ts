@@ -72,14 +72,18 @@ describe("a shop's addresses", () => {
   });
 
   it("say which one the cards are printed with, when it is the shop's own (DAN-258)", () => {
-    const shop = { subdomainAddress: "https://lotus-house.dan.partners", domains: ["order.lotus.co.uk", "lotus.co.uk"] };
-    expect(ownMainAddress("https://lotus-house.dan.partners", shop)).toBe("https://lotus-house.dan.partners");
-    expect(ownMainAddress("https://lotus.co.uk", shop)).toBe("https://lotus.co.uk");
+    const said = (mainAddress: string) => ({ mainAddress, subdomainAddress: "https://lotus-house.dan.partners", domains: ["order.lotus.example", "lotus.example"] });
+    const shop = { status: "open" as const };
+    expect(ownMainAddress(said("https://lotus-house.dan.partners"), shop)).toBe("https://lotus-house.dan.partners");
+    expect(ownMainAddress(said("https://lotus.example"), shop)).toBe("https://lotus.example");
     // The address that always works, which is also what an own address that is stopped leaves behind.
-    expect(ownMainAddress("https://order.dan.partners/lotus-house", shop)).toBeNull();
-    expect(ownMainAddress("https://other.example", shop)).toBeNull();
+    expect(ownMainAddress(said("https://order.dan.partners/lotus-house"), shop)).toBeNull();
+    expect(ownMainAddress(said("https://other.example"), shop)).toBeNull();
     // A cloud that did not say.
     expect(ownMainAddress(undefined, shop)).toBeNull();
+    // A demo keeps its own addresses on any plan. A suspended shop is told: its cards would not come back.
+    expect(ownMainAddress(said("https://lotus.example"), { status: "demo" })).toBeNull();
+    expect(ownMainAddress(said("https://lotus.example"), { status: "closed" })).toBe("https://lotus.example");
   });
 
   it("can be made of its name, and are left empty when nothing usable is left", () => {
