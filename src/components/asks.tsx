@@ -307,6 +307,12 @@ export function changePlan(shop: Pick<OneShop, "id" | "name" | "plan" | "status"
             ? "Its Pro features lock again at once. Nothing is charged or refunded: Pro has no price yet."
             : "Every Pro feature unlocks for it at once. Nothing is charged: Pro has no price yet, and its features say Coming soon until each is built."}
         </p>
+        {/* What the move changes for the shop's customers: the owner hears it from Dan first (DAN-211, text 47). */}
+        {toBasic ? (
+          <p data-testid="plan-customers">
+            Every dish is served all day, and counted dishes sell without a limit. The shop&apos;s own address, online bookings, promo codes, menu languages and calls from tables stop for customers. Tell the owner first.
+          </p>
+        ) : null}
         {addresses.length > 0 ? (
           <p>
             {toBasic ? (
