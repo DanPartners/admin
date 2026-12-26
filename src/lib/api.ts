@@ -318,6 +318,17 @@ export type MainAddress = Pick<OneShop, "domains" | "subdomainAddress"> & { main
 export const getMainAddress = (token: string, id: string) =>
   gql<{ shop: MainAddress }>("query($id: String!) { shop(id: $id) { mainAddress domains subdomainAddress } }", { id }, token).then((d) => d.shop);
 
+/** The orders of a shop that are not finished yet, and the pence of them paid online: a payment on its way counts too. */
+export type OpenOrders = { count: number; paidOnlinePence: number };
+
+/**
+ * Asked apart, only for the questions that suspend or remove a shop (DAN-211,
+ * text 64): a cloud from before does not know the field, and would refuse the
+ * whole shop with it.
+ */
+export const getOpenOrders = (token: string, id: string) =>
+  gql<{ shop: { openOrders: OpenOrders } }>("query($id: String!) { shop(id: $id) { openOrders { count paidOnlinePence } } }", { id }, token).then((d) => d.shop.openOrders);
+
 /** What only the running shop can say. Never for a suspended shop: see `ShopNow`. */
 export const getShopNow = (token: string, id: string) =>
   gql<{ shop: ShopNow }>("query($id: String!) { shop(id: $id) { opening { open reason since } dashboardOpen uberConnected waysReady { table collection delivery phoneNeeded } itemsForSale } }", { id }, token).then((d) => d.shop);

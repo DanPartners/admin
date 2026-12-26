@@ -45,7 +45,7 @@ Owners on Dan Pro connect their own domains from the dashboard's Settings, Domai
 - **Its own deal**, said in words before it is saved. It counts once the owner accepts it.
 - **Save a menu draft** (DAN-144): a CSV in Dan's menu columns, up to 1 MB, saved as a draft on the shop's Menu page, which its owner checks and publishes; nothing reaches customers until they do. Not for a suspended shop.
 - **Its card payments**, with a reset of its Stripe, Uber Direct (DAN-61) or Square (DAN-243) connection. **Reset Square connection** ends Dan's access to its Square account, so the owner connects again.
-- **Suspend shop** and **Restore shop**: Dan's own, until DAN-88 called close and reopen.
+- **Suspend shop** and **Restore shop**: Dan's own, until DAN-88 called close and reopen. Before Dan suspends a shop or removes it for good, the question says first how many of its orders are still open and how much of them was paid online (DAN-211, text 64).
 - **Remove for good** (DAN-160), for a real or test shop, not a demo: after Dan types its address name, its record, database, photos, unused links and AI sign-ins are deleted and its address name is free again; its terms acceptances stay, and it is in the activity log. It cannot be undone. Its Stripe account and any own domains in Vercel are not touched: the question says so when it has them, and the Shops page keeps what is left to do until Dan ticks it off.
 
 ### Demo and test shops

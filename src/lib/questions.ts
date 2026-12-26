@@ -1,5 +1,5 @@
 import type { Question } from "./answers";
-import { getActivity, getAiKeys, getDemoShops, getDomainRequests, getMainAddress, getProviderKeys, getRecentOrders, getServices, getShop, getShopNow, getShops, getTerms, getUsage, getUsages, getWaitlist } from "./api";
+import { getActivity, getAiKeys, getDemoShops, getDomainRequests, getMainAddress, getOpenOrders, getProviderKeys, getRecentOrders, getServices, getShop, getShopNow, getShops, getTerms, getUsage, getUsages, getWaitlist } from "./api";
 
 /*
  * Everything the pages ask the cloud. Each is one object, so that every page
@@ -32,6 +32,8 @@ function eachShop<T>(name: string, ask: (token: string, shop: string) => Promise
 export const shopOf = eachShop("shop", getShop);
 /** The address its QR codes carry now: for the question that moves it to Dan Basic (DAN-258). */
 export const mainAddressOf = eachShop("main-address", getMainAddress);
+/** Its orders that are still open: for the questions that suspend or remove it (DAN-211, text 64). */
+export const openOrdersOf = eachShop("open-orders", getOpenOrders);
 /** What only the running shop can say: never for a suspended one (`askNow` in src/lib/shop.ts). */
 export const nowOf = eachShop("now", getShopNow);
 export const usageOf = eachShop("usage", getUsage);

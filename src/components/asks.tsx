@@ -38,11 +38,11 @@ import {
   type WaitingEntry,
 } from "@/lib/api";
 import { STEP_MS } from "@/lib/back-step";
-import { domainFoundWords, emailDeliveryWords, listed, refuseReason, removeConfirmed } from "@/lib/format";
+import { domainFoundWords, emailDeliveryWords, listed, openOrdersWords, refuseReason, removeConfirmed } from "@/lib/format";
 import { neverConnected, staysFor, type DomainItem } from "@/lib/inbox";
 import { readLeftToDo, saveLeftToDo } from "@/lib/left-to-do";
 import { INVITE_DAYS } from "@/lib/person";
-import { mainAddressOf, SHOPS } from "@/lib/questions";
+import { mainAddressOf, openOrdersOf, SHOPS } from "@/lib/questions";
 import { inviteKey, resetKey, RESET_HOURS, sentLinks } from "@/lib/sent-links";
 import { endSession, isSignedInWith } from "@/lib/session";
 import { bare, BUILT_IN_DEMOS, ownMainAddress, shopPath } from "@/lib/shop";
@@ -228,12 +228,29 @@ export function resetLinkFor(shop: Pick<Shop, "id" | "name" | "ownerEmail">): Ac
   };
 }
 
-export function suspendShop(shop: Pick<Shop, "id" | "name">): Action {
+/**
+ * The orders that are still open, said first (DAN-211, text 64): after this
+ * nobody at the shop can see, finish, reject or refund them in Dan. They are
+ * asked for as the question opens. A cloud that does not say them leaves the
+ * question as it was.
+ */
+function OpenOrders({ shop }: { shop: Pick<Shop, "id" | "cards"> }) {
+  const { data } = useAnswer(openOrdersOf(shop.id));
+  const words = data ? openOrdersWords(data, shop.cards.till) : null;
+  return words ? (
+    <p data-testid="open-orders">
+      <strong>{words}</strong>
+    </p>
+  ) : null;
+}
+
+export function suspendShop(shop: Pick<Shop, "id" | "name" | "cards">): Action {
   return {
     id: "close-shop",
     title: `Suspend ${shop.name}?`,
     body: (
       <>
+        <OpenOrders shop={shop} />
         <p>Customers can no longer order there, and its owner can no longer sign in, both at once. Everything in the shop stays, and you can restore it.</p>
         <p>This is yours alone. It is not the owner&apos;s own Open and Closed, and the owner cannot undo it.</p>
       </>
@@ -354,6 +371,8 @@ export function removeForGood(shop: Pick<Shop, "id" | "name" | "addressName" | "
     title: `Remove ${shop.name} for good?`,
     body: (
       <>
+        {/* It deletes them. */}
+        <OpenOrders shop={shop} />
         <p>
           <strong>This cannot be undone.</strong> The shop goes with everything in it: its menu, orders, settings and photos, its unused links and its AI sign-ins. Its owner can no longer sign in, and its address name is free again.
         </p>

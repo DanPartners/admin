@@ -18,6 +18,7 @@ import {
   listed,
   londonDay,
   money,
+  openOrdersWords,
   newDemoInput,
   newTestShopInput,
   orderLabel,
@@ -212,5 +213,27 @@ describe("the admin's words and numbers", () => {
     expect(ACTION_WORDS.approved_domain).toBe("Connected an own domain");
     expect(ACTION_WORDS.refused_domain).toBe("Refused an own domain");
     expect(ACTION_WORDS.cleared_domain).toBe("Took a removed domain out of Vercel");
+  });
+});
+
+describe("openOrdersWords, before a shop is suspended or removed (DAN-211, text 64)", () => {
+  it("says nothing when no order is open", () => {
+    expect(openOrdersWords({ count: 0, paidOnlinePence: 0 }, "none")).toBeNull();
+  });
+  it("counts the open orders and what was paid online", () => {
+    expect(openOrdersWords({ count: 2, paidOnlinePence: 780 }, "none")).toBe(
+      "2 orders are still open, £7.80 of it paid online. Ask the shop to finish or reject them first. After this, the shop can only refund them in Stripe.",
+    );
+  });
+  it("speaks of one order as one", () => {
+    expect(openOrdersWords({ count: 1, paidOnlinePence: 390 }, "none")).toBe(
+      "1 order is still open, £3.90 of it paid online. Ask the shop to finish or reject it first. After this, the shop can only refund it in Stripe.",
+    );
+  });
+  it("names Square for a shop that takes its cards there", () => {
+    expect(openOrdersWords({ count: 2, paidOnlinePence: 780 }, "square")).toContain("the shop can only refund them in Square.");
+  });
+  it("leaves the refund out when nothing was paid online", () => {
+    expect(openOrdersWords({ count: 2, paidOnlinePence: 0 }, "none")).toBe("2 orders are still open. Ask the shop to finish or reject them first.");
   });
 });

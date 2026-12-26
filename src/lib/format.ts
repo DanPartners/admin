@@ -88,6 +88,23 @@ export function money(pence: number): string {
 }
 
 /**
+ * What Dan reads first before a shop is suspended or removed for good (DAN-211,
+ * text 64): the orders nobody at the shop can finish, reject or refund in Dan
+ * afterwards. `till` is where the shop takes its cards. Null: none is open.
+ */
+export function openOrdersWords(open: { count: number; paidOnlinePence: number }, till: string): string | null {
+  if (open.count <= 0) return null;
+  const one = open.count === 1;
+  const them = one ? "it" : "them";
+  const paid = open.paidOnlinePence > 0;
+  return [
+    `${open.count} ${one ? "order is" : "orders are"} still open${paid ? `, ${money(open.paidOnlinePence)} of it paid online` : ""}.`,
+    `Ask the shop to finish or reject ${them} first.`,
+    ...(paid ? [`After this, the shop can only refund ${them} in ${till === "square" ? "Square" : "Stripe"}.`] : []),
+  ].join(" ");
+}
+
+/**
  * "0.5% + 10p on each order paid online, at most £1.00; 100 free orders a month
  * for 6 months" (DAN-247). Dan takes the smaller of the two, so "at most £0.00"
  * is no fee at all, and is said so: it can be typed to mean that there is no limit.
