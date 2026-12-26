@@ -4,6 +4,7 @@
  * admin's token; the cloud checks every rule. The pages ask through
  * src/lib/questions.ts, so that an answer is kept once for the whole app.
  */
+import type { KeyProvider } from "./ai/providers";
 import { USAGE, type Usage } from "./usage";
 
 export const API_URL = (process.env.NEXT_PUBLIC_DAN_CLOUD_URL ?? "http://localhost:2290").replace(/\/+$/, "");
@@ -47,6 +48,11 @@ export function watchCalls(listen: (end: CallEnd) => void): () => void {
   };
 }
 
+/** For a call that goes through this app's own server (src/lib/ai/calls.ts): the cloud said there that the sign-in is over. */
+export function heardEnded(token: string): void {
+  listener?.({ token, code: "unauthorized" });
+}
+
 export async function gql<T>(query: string, variables: Record<string, unknown> = {}, token?: string | null, seconds?: number): Promise<T> {
   const acts = query.startsWith("mutation");
   const limit = AbortSignal.timeout((seconds ?? (acts ? ACT_SECONDS : ASK_SECONDS)) * 1000);
@@ -83,12 +89,12 @@ async function post<T>(query: string, variables: Record<string, unknown>, token:
   }
 }
 
-/** Marks that turn the direction of the text after them. */
-const TURNING = /[\u202A-\u202E\u2066-\u2069]/g;
+/** Without the marks that turn the direction of the text after them. */
+export const unturned = (text: string): string => text.replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
 
 /** A stranger's name or message could show Dan other words with them than it has. An email keeps them: the cloud finds somebody by exactly that. */
 function withoutTurning(key: string, value: unknown): unknown {
-  return typeof value === "string" && key !== "email" && key !== "ownerEmail" ? value.replace(TURNING, "") : value;
+  return typeof value === "string" && key !== "email" && key !== "ownerEmail" ? unturned(value) : value;
 }
 
 /** There was no answer: its time was up, or the connection failed. */
@@ -194,6 +200,26 @@ export type DemoShop = Pick<OneShop, "id" | "name" | "addressName" | "createdAt"
 export type NewDemoShop = { addressName: string; name: string; nameZh: string; from: string };
 /** A new test shop (DAN-160): made from a demo (`from`), which gives it its kind of shop, on a plan, for an owner email no shop has. */
 export type NewTestShop = NewDemoShop & { plan: Plan; ownerEmail: string };
+/**
+ * A key of Dan's own at an AI provider, for Ask AI (DAN-281). The key itself
+ * never comes to a browser. Not an `AiKey`, which lets an outside assistant in.
+ */
+export type ProviderKey = {
+  id: string;
+  provider: KeyProvider;
+  label: string;
+  /** The key's last 4 characters. */
+  last4: string;
+  /** The model that a new chat starts with. */
+  defaultModel: string | null;
+  /** A new chat starts with this key. */
+  isDefault: boolean;
+  addedBy: string;
+  addedAt: string;
+  replacedBy: string | null;
+  replacedAt: string | null;
+  lastUsedAt: string | null;
+};
 /**
  * An AI key for Dan's admin MCP (DAN-116), never the key itself: the cloud
  * keeps only its hash. `hint` is its last 4 characters. Revoked keys stay listed.
@@ -370,6 +396,8 @@ export const getActivity = (token: string) =>
  */
 export type EmailDelivery = { status: string; message?: string | null };
 export type LinkResult = { link: string; email: string; emailDelivery?: EmailDelivery | null };
+/** An owner's way to a new password goes to the owner alone (DAN-294): `link` is null, but for a cloud that sends no email. */
+export type ResetLinkResult = Omit<LinkResult, "link"> & { link: string | null };
 
 /** An unknown `emailDelivery` field is refused before a link is made, so asking again without it does not issue a second token. */
 function cloudHasNoEmailDelivery(error: unknown): boolean {
@@ -391,7 +419,7 @@ async function linkResult<T>(ask: (fields: string) => Promise<T>): Promise<T> {
 export const invite = (token: string, email: string) =>
   linkResult((fields) => gql<{ invite: LinkResult }>(`mutation($e: String!) { invite(email: $e) { ${fields} } }`, { e: email }, token).then((d) => d.invite));
 export const resetLink = (token: string, shop: string) =>
-  linkResult((fields) => gql<{ resetLink: LinkResult }>(`mutation($s: String!) { resetLink(shop: $s) { ${fields} } }`, { s: shop }, token).then((d) => d.resetLink));
+  linkResult((fields) => gql<{ resetLink: ResetLinkResult }>(`mutation($s: String!) { resetLink(shop: $s) { ${fields} } }`, { s: shop }, token).then((d) => d.resetLink));
 export const setDeal = (token: string, shop: string, deal: Deal) =>
   gql<{ setDeal: Deal }>(`mutation($s: String!, $d: DealInput!) { setDeal(shop: $s, deal: $d) { ${DEAL} } }`, { s: shop, d: deal }, token).then((d) => d.setDeal);
 /** Puts a shop on Dan Basic or Dan Pro (DAN-109). Dan sets it by hand until Pro has a price. */
@@ -492,6 +520,27 @@ export const makeAiKey = (token: string, name: string) =>
 /** Stops an AI key for good: its next request is refused. */
 export const revokeAiKey = (token: string, id: string) =>
   gql<{ revokeAiKey: AiKey }>(`mutation($id: String!) { revokeAiKey(id: $id) { ${AI_KEY} } }`, { id }, token).then((d) => d.revokeAiKey);
+
+const PROVIDER_KEY = "id provider label last4 defaultModel isDefault addedBy addedAt replacedBy replacedAt lastUsedAt";
+
+/** Dan's keys from AI providers, the default first and then the newest (DAN-281). */
+export const getProviderKeys = (token: string) => gql<{ providerKeys: ProviderKey[] }>(`{ providerKeys { ${PROVIDER_KEY} } }`, {}, token).then((d) => d.providerKeys);
+/** Adds one. The cloud seals the key at once, and nothing gives it back to a browser. The first one is the default. */
+export const addProviderKey = (token: string, input: { provider: KeyProvider; label: string; secret: string }) =>
+  gql<{ addProviderKey: ProviderKey }>(`mutation($i: NewProviderKey!) { addProviderKey(input: $i) { ${PROVIDER_KEY} } }`, { i: input }, token).then((d) => d.addProviderKey);
+/** Its name, and the model that a new chat starts with, or none. */
+export const editProviderKey = (token: string, id: string, label: string, defaultModel: string | null) =>
+  gql<{ editProviderKey: ProviderKey }>(`mutation($id: String!, $l: String!, $m: String) { editProviderKey(id: $id, label: $l, defaultModel: $m) { ${PROVIDER_KEY} } }`, { id, l: label, m: defaultModel }, token).then(
+    (d) => d.editProviderKey,
+  );
+/** Puts another key of the same provider in its place. */
+export const replaceProviderKey = (token: string, id: string, secret: string) =>
+  gql<{ replaceProviderKey: ProviderKey }>(`mutation($id: String!, $s: String!) { replaceProviderKey(id: $id, secret: $s) { ${PROVIDER_KEY} } }`, { id, s: secret }, token).then((d) => d.replaceProviderKey);
+export const setDefaultProviderKey = (token: string, id: string) =>
+  gql<{ setDefaultProviderKey: ProviderKey }>(`mutation($id: String!) { setDefaultProviderKey(id: $id) { ${PROVIDER_KEY} } }`, { id }, token).then((d) => d.setDefaultProviderKey);
+/** Takes it out of the cloud. At the provider it works until Dan deletes it there. */
+export const removeProviderKey = (token: string, id: string) =>
+  gql<{ removeProviderKey: boolean }>("mutation($id: String!) { removeProviderKey(id: $id) }", { id }, token).then((d) => d.removeProviderKey);
 
 /** Where an AI assistant reaches Dan's admin MCP, with a key in the `X-Dan-Admin-Key` header (DAN-116). */
 export const MCP_URL = `${API_URL}/mcp`;

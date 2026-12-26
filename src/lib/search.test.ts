@@ -95,13 +95,15 @@ describe("domains in Search", () => {
 
 describe("pages in Search", () => {
   it("are all there before anything is typed, with their tabs", () => {
-    expect(pageHits("").map((hit) => hit.title)).toEqual(["Home", "Inbox", "Join requests", "Domains", "Shops", "Test shops", "Demo shops", "People", "Activity", "Terms", "AI keys"]);
+    expect(pageHits("").map((hit) => hit.title)).toEqual(["Home", "Inbox", "Join requests", "Domains", "Shops", "Test shops", "Demo shops", "People", "Ask AI", "Activity", "Terms", "AI keys", "Keys for Ask AI"]);
   });
 
   it("are found by the names they had before", () => {
     expect(pageHits("waiting list").map((hit) => hit.title)).toEqual(["People"]);
     expect(pageHits("own domains").map((hit) => hit.title)).toEqual(["Domains"]);
     expect(pageHits("OVERVIEW").map((hit) => hit.title)).toEqual(["Home"]);
+    expect(pageHits("ask ai").map((hit) => hit.title)).toEqual(["Ask AI", "Keys for Ask AI"]);
+    expect(pageHits("openrouter").map((hit) => hit.href)).toEqual(["/ai/keys"]);
     expect(pageHits("zzz")).toEqual([]);
   });
 });

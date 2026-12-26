@@ -21,6 +21,8 @@ type Props = {
   action: string;
   /** What that button says while it does it. */
   doing?: string;
+  /** What the other button says, where nothing is lost by it: "Not now". */
+  cancel?: string;
   /** Why it could not be done. A line about one field stands under that field. */
   problem: FormProblem | null;
   onSubmit: () => void;
@@ -56,7 +58,7 @@ export function SideSheet({ open, title, onClose, testId, ...rest }: Props) {
 
 type FormProps = Omit<Props, "open" | "isDirty"> & { id: string; asking: boolean; onLeave: () => void };
 
-function SideForm({ id, title, asking, busy, action, doing = "Working…", problem, onSubmit, onClose, onLeave, testId, children }: FormProps) {
+function SideForm({ id, title, asking, busy, action, doing = "Working…", cancel = "Cancel", problem, onSubmit, onClose, onLeave, testId, children }: FormProps) {
   const form = useRef<HTMLFormElement>(null);
   const wasAsking = useRef(false);
   useProblemFocus(form, problem);
@@ -105,7 +107,7 @@ function SideForm({ id, title, asking, busy, action, doing = "Working…", probl
             <Button type="submit" variant="accent" aria-disabled={busy || undefined} data-testid={testId && `${testId}-save`}>
               {busy ? doing : action}
             </Button>
-            <Button onClick={onClose}>{busy ? "Close" : "Cancel"}</Button>
+            <Button onClick={onClose}>{busy ? "Close" : cancel}</Button>
           </>
         )}
       </div>

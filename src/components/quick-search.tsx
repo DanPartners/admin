@@ -25,6 +25,9 @@ const LastOpenedContext = createContext<readonly Hit[]>([]);
 /** One search for the whole app (DAN-227). Ctrl K, or ⌘ K, opens it from any page. */
 export function QuickSearchProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  // It stays in view for a moment while it leaves. Opened again by then, it starts empty all the same.
+  const [box, setBox] = useState({ open, times: 0 });
+  if (box.open !== open) setBox({ open, times: box.times + (open ? 1 : 0) });
   // Shops and people: in this tab's memory only, and gone when Dan signs out.
   const [last, setLast] = useState<Hit[]>([]);
 
@@ -48,7 +51,7 @@ export function QuickSearchProvider({ children }: { children: ReactNode }) {
       <LastOpenedContext value={last}>
         {children}
         <Layer open={open} onClose={() => setOpen(false)} kind="search" label="Search" testId="search">
-          <SearchBox onClose={() => setOpen(false)} />
+          <SearchBox key={box.times} onClose={() => setOpen(false)} />
         </Layer>
       </LastOpenedContext>
     </QuickSearchContext>

@@ -1,12 +1,13 @@
 /*
  * The one-time links that the cloud has just emailed (DAN-227): an invite, or
  * a shop's reset link. Dan does not need them, until somebody says on the phone
- * that the email has not come. So they are not shown, and can still be copied
- * where that person or shop is open, as long as they work. In this tab's memory
- * only: gone when the app is loaded again, and when Dan signs out.
+ * that the email has not come. So they are not shown, and an invite can still
+ * be copied where that person is open, as long as it works. In this tab's
+ * memory only: gone when the app is loaded again, and when Dan signs out.
  */
 
-export type SentLink = { link: string; at: string };
+/** `link` is null when only the one it was emailed to has it: a reset link (DAN-294). */
+export type SentLink = { link: string | null; at: string };
 
 const HOUR_MS = 60 * 60_000;
 
@@ -30,7 +31,7 @@ export function createSentLinks(now: () => Date = () => new Date()) {
       return sent && now().getTime() < sent.ends ? sent : null;
     },
     /** `hours`: how long it works. The newest takes the place of the one before, which no longer does. */
-    keep(key: string, link: string, hours: number) {
+    keep(key: string, link: string | null, hours: number) {
       const at = now();
       links.set(key, { link, at: at.toISOString(), ends: at.getTime() + hours * HOUR_MS });
       tell();

@@ -5,5 +5,11 @@
       "**": false,
       "main": true
     }
+  },
+  "regions": ["lhr1"],
+  "functions": {
+    "src/app/api/ai/chat/route.ts": {
+      "supportsCancellation": true
+    }
   }
 }

@@ -3,13 +3,17 @@
 import { Mail } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
-import { mailLink, itemTag, personItem } from "@/lib/inbox";
+import { questionsFor } from "@/lib/ai/questions";
+import type { NamedSubject } from "@/lib/ai/subject";
+import { itemTag, mailLink, personItem } from "@/lib/inbox";
 import { listMemory } from "@/lib/list-memory";
 import { askedWords, nameOf, peopleOf, personCode, standingOf, type OwnedShop } from "@/lib/person";
 import { SHOPS, WAITLIST } from "@/lib/questions";
 import { personHit } from "@/lib/search";
 import { shopPath } from "@/lib/shop";
 import { useAdmin } from "./admin-context";
+import { useAskAbout, useAskAi } from "./ask-ai";
+import { askActions, AskAiQuestion } from "./ask-ai-question";
 import { buttonClass } from "./button-style";
 import { Bones, Card } from "./card";
 import { Head } from "./head";
@@ -46,6 +50,10 @@ export function PersonView({ code }: { code: string }) {
   // Never their email, which the browser would keep.
   useTitle(name.includes("@") ? null : name);
   useOpened(entry && isRead ? personHit(entry, shops.data ?? [], now) : null);
+  const askAi = useAskAi();
+  const subject: NamedSubject | null = entry && isRead ? { kind: "person", id: code, name } : null;
+  useAskAbout(subject);
+  const [look, ...otherQuestions] = subject ? questionsFor(subject) : [];
   useEffect(() => {
     if (entry) listMemory.open("/people", code);
   }, [entry, code]);
@@ -91,7 +99,7 @@ export function PersonView({ code }: { code: string }) {
         actions={
           <>
             <div className="head-wide">{write("write")}</div>
-            <MoreMenu label={`More for ${name}`} actions={personMore(entry, { shop, leadsTo: listMemory.addressOf("/people"), ask: actions.ask })} />
+            <MoreMenu label={`More for ${name}`} actions={personMore(entry, { shop, leadsTo: listMemory.addressOf("/people"), ask: actions.ask, questions: askActions(askAi, otherQuestions) })} />
           </>
         }
       />
@@ -119,7 +127,7 @@ export function PersonView({ code }: { code: string }) {
             </div>
             <PersonSent entry={entry} />
           </Card>
-          <Card title="What they said" testId="person-said">
+          <Card title="What they said" beside={look ? <AskAiQuestion question={look} size="sm" /> : null} testId="person-said">
             <div className="card-body person-said">
               <p className="inbox-top">
                 <Pill>{itemTag(personItem(entry))}</Pill>

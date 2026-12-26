@@ -2,10 +2,12 @@
 
 import { Mail } from "lucide-react";
 import type { Ref } from "react";
-import type { WaitingEntry } from "@/lib/api";
-import { itemTag, itemTitle, itemTop, mailLink, type DomainItem, type InboxItem, type PersonItem } from "@/lib/inbox";
+import { questionsFor } from "@/lib/ai/questions";
+import { itemSubject, itemTag, itemTitle, itemTop, mailLink, type DomainItem, type InboxItem, type PersonItem } from "@/lib/inbox";
 import { personMark, waitsForDan } from "@/lib/person";
 import { useAdmin } from "./admin-context";
+import { useAskAi } from "./ask-ai";
+import { askActions, AskAiQuestion } from "./ask-ai-question";
 import { Breaks } from "./breaks";
 import { buttonClass } from "./button-style";
 import { CopyButton } from "./copy-button";
@@ -82,7 +84,13 @@ function OwnDomain({ item, headingRef }: { item: DomainItem } & Heading) {
       <DomainShop request={request} />
       <DomainAdvice item={item} />
       {/* Nobody looks for the record of a removed or a refused one any more. */}
-      {status === "waiting" || status === "ready" ? <DomainRecord request={request} /> : null}
+      {status === "waiting" || status === "ready" ? (
+        <DomainRecord request={request}>
+          {questionsFor(itemSubject(item)).map((question) => (
+            <AskAiQuestion key={question.label} question={question} size="sm" />
+          ))}
+        </DomainRecord>
+      ) : null}
       {status === "waiting" ? <DomainCauses request={request} /> : null}
     </div>
   );
@@ -90,11 +98,13 @@ function OwnDomain({ item, headingRef }: { item: DomainItem } & Heading) {
 
 /** What can be done with an open item, for the bar at its foot. */
 export function ItemButtons({ item }: { item: InboxItem }) {
-  return item.kind === "person" ? <PersonButtons entry={item.entry} /> : <DomainButtons item={item} />;
+  return item.kind === "person" ? <PersonButtons item={item} /> : <DomainButtons item={item} />;
 }
 
-function PersonButtons({ entry }: { entry: WaitingEntry }) {
+function PersonButtons({ item }: { item: PersonItem }) {
   const { actions } = useAdmin();
+  const askAi = useAskAi();
+  const { entry } = item;
   return (
     <>
       <PersonMain entry={entry} />
@@ -102,7 +112,7 @@ function PersonButtons({ entry }: { entry: WaitingEntry }) {
         <Mail size={16} aria-hidden />
         Write to them
       </a>
-      <MoreMenu label={`More for ${entry.email}`} actions={personMore(entry, { shop: null, ask: actions.ask })} className="inbox-more" />
+      <MoreMenu label={`More for ${entry.email}`} actions={personMore(entry, { shop: null, ask: actions.ask, questions: askActions(askAi, questionsFor(itemSubject(item))) })} className="inbox-more" />
     </>
   );
 }

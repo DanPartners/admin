@@ -52,8 +52,10 @@
   gap: 8px;
 }
 
-.head-narrow > * {
-  flex: 1 1 auto;
+@container main (width < 40rem) {
+  .head-narrow > * {
+    flex: 1 1 auto;
+  }
 }
 
 @container main (width >= 63.5rem) {

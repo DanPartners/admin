@@ -9,7 +9,7 @@ import { useNow } from "./use-now";
 /** The cloud's clock and this device's own may differ by as much. */
 const CLOCKS_MS = 60_000;
 
-/** "Invite emailed at 18:42", with the link to copy for somebody who says it has not come. Where that person or that shop is open, and only while the link works. */
+/** "Invite emailed at 18:42", with the link to copy, if Dan may have it, for somebody who says it has not come. Where that person or that shop is open, and only while the link works. */
 export function SentLinkLine({
   of,
   name,
@@ -29,7 +29,7 @@ export function SentLinkLine({
   if (!sent || (newestAt && Date.parse(newestAt) - Date.parse(sent.at) > CLOCKS_MS)) return null;
   return (
     <p className="card-note sent-link" data-testid="sent-link">
-      {name} emailed {atOrOn(sent.at, now)} <CopyButton value={sent.link} label="Copy the link" size="sm" />
+      {name} emailed {atOrOn(sent.at, now)} {sent.link ? <CopyButton value={sent.link} label="Copy the link" size="sm" /> : null}
     </p>
   );
 }

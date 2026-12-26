@@ -17,6 +17,7 @@ async function signIn(page: Page, email = EMAIL) {
 
 test("only the admin accounts sign in, and signing out ends it in the cloud too (DAN-46)", async ({ page, request }) => {
   await page.goto("/");
+  await expect(page.getByTestId("company-line")).toContainText("Slashie Ltd, registered in England and Wales, company no. 17276315.");
   // Another Google account is refused by the cloud, in its own words.
   await signIn(page, "someone@gmail.com");
   await expect(page.getByTestId("problem")).toHaveText("That Google account cannot sign in to Dan's admin.");

@@ -1,5 +1,5 @@
 import type { Question } from "./answers";
-import { getActivity, getAiKeys, getDemoShops, getDomainRequests, getMainAddress, getRecentOrders, getServices, getShop, getShopNow, getShops, getTerms, getUsage, getUsages, getWaitlist } from "./api";
+import { getActivity, getAiKeys, getDemoShops, getDomainRequests, getMainAddress, getProviderKeys, getRecentOrders, getServices, getShop, getShopNow, getShops, getTerms, getUsage, getUsages, getWaitlist } from "./api";
 
 /*
  * Everything the pages ask the cloud. Each is one object, so that every page
@@ -16,6 +16,7 @@ export const SERVICES: Question<Awaited<ReturnType<typeof getServices>>> = { key
 export const TERMS: Question<Awaited<ReturnType<typeof getTerms>>> = { key: "terms", ask: getTerms };
 export const ACTIVITY: Question<Awaited<ReturnType<typeof getActivity>>> = { key: "activity", ask: getActivity };
 export const AI_KEYS: Question<Awaited<ReturnType<typeof getAiKeys>>> = { key: "ai-keys", ask: getAiKeys };
+export const PROVIDER_KEYS: Question<Awaited<ReturnType<typeof getProviderKeys>>> = { key: "provider-keys", ask: getProviderKeys };
 
 /** The same question for each shop, made once for each. */
 function eachShop<T>(name: string, ask: (token: string, shop: string) => Promise<T>): (shop: string) => Question<T> {

@@ -160,6 +160,12 @@ export const ACTION_WORDS: Record<string, string> = {
   removed_shop: "Removed a shop for good",
   // Somebody Dan took off the waiting list (DAN-227): never who, because their address has just been deleted (DAN-250).
   removed_from_waitlist: "Took somebody off the waiting list",
+  // Dan's own keys at AI providers (DAN-281): the detail says which, by its name, its provider and its last 4 characters.
+  added_provider_key: "Added a key for Ask AI",
+  edited_provider_key: "Changed a key for Ask AI",
+  replaced_provider_key: "Replaced a key for Ask AI",
+  default_provider_key: "Made a key the default for Ask AI",
+  removed_provider_key: "Deleted a key for Ask AI",
 };
 
 /** What was done, in words. An action the app does not know yet still reads as words. */

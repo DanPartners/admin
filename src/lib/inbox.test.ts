@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { isSubject } from "./ai/subject";
 import type { DomainRequest, WaitingAnswers, WaitingEntry } from "./api";
 import {
   afterSettling,
   badgeText,
   becameWords,
   countsOf,
+  domainItems,
   groupsOn,
   groupsWith,
   inboxPath,
@@ -13,6 +15,7 @@ import {
   itemMark,
   itemSince,
   itemsOf,
+  itemSubject,
   itemTag,
   itemTitle,
   itemTop,
@@ -315,6 +318,15 @@ describe("an open item", () => {
     expect(causes({ provider: "Cloudflare" })).toHaveLength(3);
     expect(causes({ provider: "GoDaddy" })).toHaveLength(2);
     expect(causes({ recordName: "@" })[0]).toContain("left empty");
+  });
+});
+
+describe("what Ask AI is told is open", () => {
+  it("is a person's code or a domain with its shop, and the name is for the screen", () => {
+    expect(itemSubject(personItem(person("Someone@Shop.example", 1)))).toEqual({ kind: "person", id: personCode("someone@shop.example"), name: "Someone@Shop.example" });
+    const [item] = domainItems([domain("order.lotus.example", "waiting")]);
+    expect(itemSubject(item)).toEqual({ kind: "domain", id: `${item.request.shop}/order.lotus.example`, name: "order.lotus.example" });
+    expect(isSubject(itemSubject(item))).toBe(true);
   });
 });
 

@@ -60,6 +60,12 @@ describe("invite and reset links", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("has no link to show once the cloud has emailed an owner's reset link (DAN-294)", async () => {
+    const made = { link: null, email: "owner@example.com", emailDelivery: { status: "sent", message: null } };
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { resetLink: made } })));
+    await expect(resetLink("token", "shop-1")).resolves.toEqual(made);
+  });
+
   it("asks again without the email field when the cloud does not have it, and does not retry a real refusal", async () => {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       const query = JSON.parse(String(init.body)).query as string;

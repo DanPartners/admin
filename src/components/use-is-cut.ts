@@ -9,7 +9,8 @@ export function useIsCut<T extends HTMLElement>(text: string) {
   useEffect(() => {
     const box = ref.current;
     if (!box) return;
-    const sizes = new ResizeObserver(() => setIsCut(box.scrollHeight > box.clientHeight + 1));
+    // What is cut is a whole line. Tall letters stand a little out of theirs, more so in large text.
+    const sizes = new ResizeObserver(() => setIsCut(box.scrollHeight - box.clientHeight > parseFloat(getComputedStyle(box).fontSize) / 2));
     // It answers at once too, so also when only the text is new.
     sizes.observe(box);
     return () => sizes.disconnect();

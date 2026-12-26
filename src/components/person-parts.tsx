@@ -154,10 +154,14 @@ export function PersonMain({ entry }: { entry: WaitingEntry }) {
  * page, which is gone once they are off the list. `ask` is the `actions.ask` of
  * the page, because this is no component and cannot look for it.
  */
-export function personMore(entry: WaitingEntry, { shop, leadsTo, ask }: { shop: TheirShop; leadsTo?: string; ask: (action: Action) => void }): MenuAction[] {
+export function personMore(
+  entry: WaitingEntry,
+  { shop, leadsTo, ask, questions }: { shop: TheirShop; leadsTo?: string; ask: (action: Action) => void; /** For Ask AI. */ questions: MenuAction[] },
+): MenuAction[] {
   return [
     { label: "Copy the email", icon: Copy, onChoose: () => void copyAndSay(entry.email, "The email is copied."), testId: "copy-email" },
     ...(entry.shopId ? [{ label: "See the shop", icon: Store, href: pathOf(entry.shopId, shop) }] : []),
+    ...questions,
     { label: "Take off the list", icon: UserMinus, danger: true, apart: true, onChoose: () => ask(takeOffTheList(entry, leadsTo)), testId: "take-off" },
   ];
 }

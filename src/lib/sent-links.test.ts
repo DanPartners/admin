@@ -15,6 +15,12 @@ describe("sent links", () => {
     expect(links.of(resetKey("b2"))).toBeNull();
   });
 
+  it("keeps when a reset link was emailed, and not the link: only the owner has it (DAN-294)", () => {
+    const links = createSentLinks(() => new Date("2026-12-25T21:30:00Z"));
+    links.keep(resetKey("a1"), null, 24);
+    expect(links.of(resetKey("a1"))).toMatchObject({ link: null, at: "2026-12-25T21:30:00.000Z" });
+  });
+
   it("gives none that has stopped working", () => {
     let now = "2026-12-24T18:42:00Z";
     const links = createSentLinks(() => new Date(now));

@@ -152,6 +152,10 @@ export function SignIn() {
           </div>
         </form>
       ) : null}
+      {/* The one page of this app that anybody can open: whose it is (DAN-289). */}
+      <p className="meta" data-testid="company-line">
+        Dan Partners is a trading name of Slashie Ltd, registered in England and Wales, company no. 17276315. Registered office: 66 Paul Street, London, EC2A 4NA.
+      </p>
     </main>
   );
 }

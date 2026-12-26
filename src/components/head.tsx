@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from "react";
+import { AskAiButton } from "./ask-ai-button";
 import { BackLink, type Back } from "./back-link";
 import { Breaks } from "./breaks";
 import { SearchButton } from "./quick-search";
@@ -6,8 +7,8 @@ import { Tabs, type TabsProps } from "./tabs";
 
 /**
  * The top of every page: its name, its tabs, and what can be done with all of
- * it. On a phone it stays in view and has Search at its end, as the menu that
- * has it elsewhere is not there (DAN-227).
+ * it. On a phone it stays in view and has Search and Ask AI at its end, as the
+ * menu that has them elsewhere is not there (DAN-227, DAN-281).
  */
 export function Head<T extends string>({
   title,
@@ -40,6 +41,7 @@ export function Head<T extends string>({
         {actions}
         <div className="head-tools">
           <SearchButton compact />
+          <AskAiButton compact />
         </div>
       </header>
       {tabs ? <Tabs {...tabs} className="under-head is-full" /> : null}

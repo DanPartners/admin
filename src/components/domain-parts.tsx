@@ -96,7 +96,7 @@ export function DomainAdvice({ item }: { item: DomainItem }) {
 }
 
 /** The one record that the owner adds, each part to copy, and what the cloud saw of it last. */
-export function DomainRecord({ request }: { request: DomainRequest }) {
+export function DomainRecord({ request, children }: { request: DomainRequest; /** Under the last check: a question about it. */ children?: ReactNode }) {
   const now = useNow();
   const found = domainFoundWords(request) || "Points at Dan.";
   const parts = [
@@ -134,6 +134,7 @@ export function DomainRecord({ request }: { request: DomainRequest }) {
           </dd>
         </div>
       </dl>
+      {children}
     </section>
   );
 }
